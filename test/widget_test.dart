@@ -11,10 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('home screen lists both games', (tester) async {
+  testWidgets('home screen lists all four games', (tester) async {
     await tester.pumpWidget(const MiniGamesApp());
     expect(find.text('Orbit Hop'), findsOneWidget);
     expect(find.text('Fruit Merge Garden'), findsOneWidget);
+    expect(find.text('Tile Rush'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Dungeon Dash'), 200);
+    expect(find.text('Dungeon Dash'), findsOneWidget);
   });
 
   group('Orbit Hop', () {
