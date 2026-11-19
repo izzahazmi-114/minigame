@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show KeyEventResult;
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'crystal_logic.dart';
 
 const List<Color> gemColors = [
@@ -70,6 +71,7 @@ class CrystalDriftGame extends FlameGame with DragCallbacks, KeyboardEvents, Min
     final result = board.swipe(s);
     if (!result.moved) return;
     addScore(result.points);
+    sfx(result.brokenRocks.isNotEmpty ? Sfx.crash : (result.mergedCells.isNotEmpty ? Sfx.merge : Sfx.slide), volume: 0.6);
     for (final g in board.gems) {
       if (g.justMerged) pop[g.id] = 0.25;
     }

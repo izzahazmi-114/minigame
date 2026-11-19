@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import 'mini_golf_game.dart';
@@ -30,6 +32,24 @@ class GolfScorecard extends StatelessWidget {
       ),
     );
 
+    Widget nine(int start) {
+      final part = card.sublist(start, min(card.length, start + 9));
+      return Table(
+        columnWidths: const {0: FlexColumnWidth(1.4)},
+        children: [
+          TableRow(children: [cell('HOLE', style: head), for (var i = 0; i < part.length; i++) cell('${start + i + 1}', style: head)]),
+          TableRow(children: [cell('PAR', style: head), for (final h in part) cell('${h.par}', color: const Color(0xFF7A7A86))]),
+          TableRow(
+            children: [
+              cell('YOU', style: head),
+              for (final h in part) cell(h.sunk ? '${h.strokes}' : '×', color: _colorFor(h)),
+            ],
+          ),
+        ],
+      );
+    }
+
+    final total = (par: totalPar, strokes: totalStrokes, sunk: true, points: 0);
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFFBF8EF),
@@ -37,28 +57,23 @@ class GolfScorecard extends StatelessWidget {
         border: Border.all(color: const Color(0xFFBFD7EA)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: Table(
-        columnWidths: const {0: FlexColumnWidth(1.4)},
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          TableRow(children: [cell('HOLE', style: head), for (var i = 0; i < card.length; i++) cell('${i + 1}', style: head)]),
-          TableRow(children: [cell('PAR', style: head), for (final h in card) cell('${h.par}', color: const Color(0xFF7A7A86))]),
-          TableRow(
-            children: [
-              cell('YOU', style: head),
-              for (final h in card) cell(h.sunk ? '${h.strokes}' : '×', color: _colorFor(h)),
-            ],
-          ),
-          if (card.isNotEmpty)
-            TableRow(
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFBFD7EA)))),
+          for (var start = 0; start < card.length; start += 9) ...[
+            if (start > 0) const Divider(height: 10, color: Color(0xFFBFD7EA)),
+            nine(start),
+          ],
+          if (card.isNotEmpty) ...[
+            const Divider(height: 10, color: Color(0xFFBFD7EA)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                cell('TOTAL', style: head),
-                for (var i = 0; i < card.length; i++)
-                  i == card.length - 1
-                      ? cell(_overUnder(totalStrokes - totalPar), color: _colorFor((par: totalPar, strokes: totalStrokes, sunk: true, points: 0)))
-                      : const SizedBox.shrink(),
+                const Text('TOTAL  ', style: head),
+                cell('$totalStrokes strokes · ${_overUnder(totalStrokes - totalPar)}', color: _colorFor(total)),
               ],
             ),
+          ],
         ],
       ),
     );

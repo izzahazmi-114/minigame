@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'fruit.dart';
 import 'jar.dart';
 
@@ -90,6 +91,7 @@ class FruitMergeGame extends Forge2DGame
   void _drop() {
     if (!canDrop || paused) return;
     addFruit(currentTier, Vector2(clampedAimX, spawnY));
+    sfx(Sfx.drop, volume: 0.6);
     currentTier = nextTier.value;
     nextTier.value = _randomTier();
     _cooldown = dropCooldown;
@@ -166,9 +168,11 @@ class FruitMergeGame extends Forge2DGame
     if (tier < last) {
       addFruit(tier + 1, at, velocity: velocity);
       addScore(fruitTypes[tier + 1].points);
+      sfx(Sfx.merge);
     } else {
       // Two of the biggest fruit clear each other for a big bonus.
       addScore(100);
+      sfx(Sfx.levelup);
     }
     world.add(
       Burst(

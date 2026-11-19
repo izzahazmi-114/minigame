@@ -10,6 +10,7 @@ import '../../shared/canvas_text.dart';
 import '../../shared/dice.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'ludo_logic.dart';
 
 enum LudoPhase { waitRoll, rolling, choose, moving, passing, done }
@@ -126,6 +127,7 @@ class LudoGame extends FlameGame with TapCallbacks, MiniGame<World> {
     phase = LudoPhase.rolling;
     _timer = 0;
     buzz();
+    sfx(Sfx.dice);
   }
 
   void _afterRoll() {
@@ -166,7 +168,9 @@ class LudoGame extends FlameGame with TapCallbacks, MiniGame<World> {
       }
       if (m.to == Ludo.home) addScore(30);
     }
+    sfx(Sfx.slide, volume: 0.5);
     _pendingEffects = () {
+      sfx(m.captured.isNotEmpty ? Sfx.hit : (m.to == Ludo.home ? Sfx.ding : Sfx.place));
       if (m.captured.isNotEmpty) {
         world.add(Burst(at: at, color: colours[colour], count: 18, speed: 160));
         world.add(FloatingText(colour == 0 ? 'Captured! +20' : 'Captured!', at: at - Vector2(0, 26), color: colours[colour]));
@@ -229,10 +233,12 @@ class LudoGame extends FlameGame with TapCallbacks, MiniGame<World> {
       _timer = 0;
       if (w == 0) {
         addScore(200);
+        sfx(Sfx.win);
         banner = 'You win!';
         world.add(FloatingText('+200', at: Vector2(0, 60), color: const Color(0xFFFFD447), fontSize: 32, rise: 60, life: 1.4));
       } else {
         banner = '${names[w]} wins';
+        sfx(Sfx.lose);
       }
       status.value = banner;
       return;

@@ -10,6 +10,7 @@ import 'package:flutter/painting.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'board.dart';
 
 const List<String> ingredients = ['☕', '🥐', '🍩', '🧁', '🍪', '🥞', '🍰', '🍓', '🥛', '🍫', '🧇', '🥯'];
@@ -101,6 +102,7 @@ class TileRushGame extends FlameGame with MiniGame<World> {
     if (_busy || isGameOver.value || paused) return;
     final result = board.pick(view.tile);
     if (result == null) return;
+    sfx(Sfx.tap);
 
     view
       ..inTray = true
@@ -109,6 +111,7 @@ class TileRushGame extends FlameGame with MiniGame<World> {
 
     if (result.matched.isNotEmpty) {
       addScore(10);
+      sfx(Sfx.coin);
       final matchedViews = [for (final t in result.matched) _views.remove(t)!];
       add(
         TimerComponent(
@@ -127,6 +130,7 @@ class TileRushGame extends FlameGame with MiniGame<World> {
     if (result.won) {
       _busy = true;
       addScore(50 * level);
+      sfx(Sfx.success);
       status.value = 'Level $level cleared!';
       add(
         TimerComponent(

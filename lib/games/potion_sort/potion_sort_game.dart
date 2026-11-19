@@ -8,6 +8,7 @@ import 'package:flutter/painting.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'potion_logic.dart';
 
 const List<Color> potionColors = [
@@ -115,7 +116,10 @@ class PotionSortGame extends FlameGame with TapCallbacks, MiniGame<World> {
     }
     final from = selected;
     if (from == null) {
-      if (board.bottles[hit].isNotEmpty) selected = hit;
+      if (board.bottles[hit].isNotEmpty) {
+        selected = hit;
+        sfx(Sfx.tap);
+      }
       return;
     }
     if (from == hit) {
@@ -125,6 +129,7 @@ class PotionSortGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final color = board.bottles[from].isNotEmpty ? potionColors[board.bottles[from].last] : null;
     if (board.pour(from, hit) > 0) {
       _moves++;
+      sfx(Sfx.pour);
       pourFx = (from, hit, color!, 0.35);
       selected = null;
       if (board.isSolved) _levelDone();
@@ -136,6 +141,7 @@ class PotionSortGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   void _levelDone() {
     addScore(10 * level + max(0, 30 - _moves));
+    sfx(Sfx.success);
     status.value = 'Level $level done!';
     _clearPause = 1.4;
     for (var i = 0; i < board.bottles.length; i++) {

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'laser_logic.dart';
 
 /// Laser Lab: tap mirrors to flip them and bounce the laser through every
@@ -71,13 +72,16 @@ class LaserLabGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     board.flip(c);
     flipAnim[c] = 0.15;
+    sfx(Sfx.click);
     final before = lit;
     lit = board.litTargets();
+    if (lit.difference(before).isNotEmpty) sfx(Sfx.ding, volume: 0.5);
     for (final t in lit.difference(before)) {
       world.add(Burst(at: cellCenter(t), color: const Color(0xFF7CFFCB), count: 10, speed: 110, size: 3));
     }
     if (board.isSolved) {
       addScore(10 * level + timeLeft.ceil());
+      sfx(Sfx.success);
       _clearPause = 1.3;
       status.value = 'Level $level done!';
     }

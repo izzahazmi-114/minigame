@@ -11,6 +11,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'wau_logic.dart';
 
 /// Wau Glide: tap to lift a traditional Malaysian kite through gaps between
@@ -51,6 +52,7 @@ class WauGlideGame extends FlameGame with TapCallbacks, KeyboardEvents, MiniGame
   void flap() {
     if (isGameOver.value || paused || _crashTimer != null) return;
     glide.flap();
+    sfx(Sfx.swing, volume: 0.45);
   }
 
   @override
@@ -82,16 +84,19 @@ class WauGlideGame extends FlameGame with TapCallbacks, KeyboardEvents, MiniGame
     if (gained > 0) {
       addScore(gained);
       buzz();
+      sfx(Sfx.tick, volume: 0.6);
       status.value = '${glide.passed} gaps';
     }
     if (glide.treats > treatsBefore) {
       addScore(3);
+      sfx(Sfx.coin);
       world.add(FloatingText('Ketupat +3', at: Vector2(WauGlide.kiteX, glide.y - 30), color: const Color(0xFF2E7D32), fontSize: 18));
       world.add(Burst(at: Vector2(WauGlide.kiteX + 10, glide.y), color: const Color(0xFFC5E1A5), count: 12, speed: 120));
     }
     if (glide.crashed) {
       _crashTimer = 0;
       shake(10);
+      sfx(Sfx.crash);
       buzz(heavy: true);
       world.add(Burst(at: Vector2(WauGlide.kiteX, glide.y), color: const Color(0xFFE53935), count: 26, speed: 200, size: 5));
       status.value = 'Crashed after ${glide.passed} gaps';

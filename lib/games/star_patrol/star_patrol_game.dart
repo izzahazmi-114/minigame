@@ -10,6 +10,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'space_logic.dart';
 
 /// Star Patrol: steer your ship and blast waves of invaders. It fires on
@@ -95,6 +96,7 @@ class StarPatrolGame extends FlameGame with DragCallbacks, KeyboardEvents, MiniG
 
     for (final e in ev.destroyed) {
       addScore(e.points);
+      sfx(e.kind == EnemyKind.boss ? Sfx.explosion : Sfx.pop, volume: e.kind == EnemyKind.boss ? 1 : 0.5);
       final at = Vector2(e.x, e.y);
       if (e.kind == EnemyKind.boss) {
         shake(14);
@@ -112,22 +114,27 @@ class StarPatrolGame extends FlameGame with DragCallbacks, KeyboardEvents, MiniG
     }
     for (final p in ev.powerUps) {
       buzz();
+      sfx(Sfx.powerup);
       world.add(FloatingText(p == PowerKind.shield ? 'Shield!' : 'Triple shot!', at: Vector2(battle.shipX, SpaceBattle.shipY - 50), color: const Color(0xFF80DEEA)));
     }
     if (ev.shieldBroke) {
       shake(5);
+      sfx(Sfx.hit);
       world.add(Burst(at: Vector2(battle.shipX, SpaceBattle.shipY), color: const Color(0xFF80DEEA), count: 20, speed: 160));
     }
     if (ev.playerHit) {
       shake(10);
+      sfx(Sfx.crash);
       buzz(heavy: true);
       world.add(Burst(at: Vector2(battle.shipX, SpaceBattle.shipY), color: const Color(0xFFFF5252), count: 24, speed: 200, size: 5));
     }
     if (ev.bossArrived) {
       _showBanner('Boss incoming!');
+      sfx(Sfx.engine);
       shake(6);
     } else if (battle.wave != waveBefore && battle.wave > 1) {
       _showBanner('Wave ${battle.wave}');
+      sfx(Sfx.levelup, volume: 0.6);
     }
     _updateStatus();
 

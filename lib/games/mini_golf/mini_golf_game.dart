@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'golf_logic.dart';
 
 /// How one finished hole went, for the scorecard.
@@ -109,6 +110,7 @@ class MiniGolfGame extends FlameGame with DragCallbacks, MiniGame<World> {
         ..clear()
         ..add(golf.ball.clone());
       buzz();
+      sfx(Sfx.hit);
       _updateStatus();
     }
   }
@@ -139,11 +141,23 @@ class MiniGolfGame extends FlameGame with DragCallbacks, MiniGame<World> {
     }
 
     final wasSunk = golf.sunk;
+    final splashes = golf.splashes;
     final hits = golf.step(min(dt, 1 / 30));
+    if (golf.splashes > splashes) {
+      final at = trail.isNotEmpty ? trail.last : golf.ball.clone();
+      world.add(Burst(at: at, color: const Color(0xFF4FA3E0), count: 18, speed: 140, size: 4));
+      world.add(FloatingText('Splash! +${MiniGolf.waterPenalty}', at: at - Vector2(0, 20), color: const Color(0xFF2E86DE), fontSize: 22));
+      shake(4);
+      buzz();
+      sfx(Sfx.splash);
+      trail.clear();
+      _updateStatus();
+    }
     for (final b in hits) {
       world.add(Burst(at: b.center.clone(), color: const Color(0xFFE5404F), count: 6, speed: 90, size: 3, life: 0.35));
       shake(3);
       buzz();
+      sfx(Sfx.bounce);
     }
     if (golf.moving && trail.isNotEmpty && trail.last.distanceTo(golf.ball) > 10) {
       trail.add(golf.ball.clone());
@@ -157,10 +171,12 @@ class MiniGolfGame extends FlameGame with DragCallbacks, MiniGame<World> {
         world.add(FloatingText('+${golf.holePoints}', at: golf.hole.cup - Vector2(0, 24), color: const Color(0xFF2E86DE), fontSize: 26));
       }
       buzz(heavy: golf.strokes <= golf.hole.par);
+      sfx(golf.strokes <= golf.hole.par ? Sfx.cheer : Sfx.ding);
       _record();
       holeEnded = 0;
     } else if (golf.outOfStrokes) {
       banner = 'Out of strokes';
+      sfx(Sfx.error);
       _record();
       holeEnded = 0;
     }
@@ -199,6 +215,9 @@ class CourseView extends Component with HasGameReference<MiniGolfGame> {
     final view = g.camera.visibleWorldRect;
 
     _drawPaper(canvas, view);
+    for (final p in hole.patches) {
+      _drawPatch(canvas, p);
+    }
 
     // Cup and flag.
     final cup = hole.cup.toOffset();
@@ -231,6 +250,10 @@ class CourseView extends Component with HasGameReference<MiniGolfGame> {
         canvas.drawCircle(c.translate(k * 1.2 - 0.6, k * -1.0 + 0.5), b.radius + boing - k * 1.5, _stroke(_pencil, 1.6));
       }
       canvas.drawCircle(c, (b.radius + boing) * 0.45, _stroke(const Color(0xFFE5404F), 2));
+    }
+
+    for (final sp in hole.spinners) {
+      _drawSpinner(canvas, sp, golf.time);
     }
 
     _drawTrail(canvas);
@@ -278,9 +301,60 @@ class CourseView extends Component with HasGameReference<MiniGolfGame> {
     canvas.drawRRect(note, Paint()..color = const Color(0xFFFFF3A3));
     canvas.drawRRect(note, _stroke(_pencil, 1.6));
     canvas.drawRect(Rect.fromCenter(center: const Offset(0, -55), width: 60, height: 16), Paint()..color = const Color(0x99BFD7EA));
-    _text(canvas, 'Hole ${golf.holeIndex + 1}', const Offset(0, -16), 36);
-    _text(canvas, 'Par ${golf.hole.par}', const Offset(0, 26), 22);
+    final name = golf.hole.name;
+    _text(canvas, 'Hole ${golf.holeIndex + 1}', Offset(0, name.isEmpty ? -16 : -24), 36);
+    if (name.isNotEmpty) _text(canvas, name, const Offset(0, 8), 16);
+    _text(canvas, 'Par ${golf.hole.par}', Offset(0, name.isEmpty ? 26 : 32), name.isEmpty ? 22 : 18);
     canvas.restore();
+  }
+
+  /// Sand as a speckled patch; water as pale blue with moving ripples.
+  void _drawPatch(Canvas canvas, Patch p) {
+    final r = Rect.fromLTRB(p.left, p.top, p.right, p.bottom);
+    final shape = RRect.fromRectAndRadius(r, const Radius.circular(10));
+    if (p.ground == Ground.sand) {
+      canvas.drawRRect(shape, Paint()..color = const Color(0xFFF3E2B3));
+      final rng = Random(p.left.toInt() * 13 + p.top.toInt());
+      final dot = Paint()..color = const Color(0xFFC9A96A);
+      final count = (r.width * r.height / 260).round();
+      for (var i = 0; i < count; i++) {
+        canvas.drawCircle(Offset(r.left + rng.nextDouble() * r.width, r.top + rng.nextDouble() * r.height), 1.1, dot);
+      }
+      canvas.drawRRect(shape, _stroke(const Color(0xFFB08D4F), 1.6));
+    } else {
+      canvas.drawRRect(shape, Paint()..color = const Color(0xFFBFE1F7));
+      canvas.save();
+      canvas.clipRRect(shape);
+      final wave = _stroke(const Color(0xFF6BB3E3), 1.4);
+      for (var y = r.top + 10; y < r.bottom; y += 14) {
+        final path = Path()..moveTo(r.left, y);
+        for (var x = r.left; x <= r.right; x += 8) {
+          path.lineTo(x, y + sin(x * 0.08 + _time * 2 + y) * 2.5);
+        }
+        canvas.drawPath(path, wave);
+      }
+      canvas.restore();
+      canvas.drawRRect(shape, _stroke(const Color(0xFF2E86DE), 1.6));
+    }
+  }
+
+  /// A windmill-style wooden blade on a hub.
+  void _drawSpinner(Canvas canvas, Spinner sp, double t) {
+    final (a, b) = sp.endsAt(t);
+    final shadow = Paint()
+      ..color = const Color(0x22000000)
+      ..strokeWidth = MiniGolf.barThickness * 2 + 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(a.toOffset().translate(2, 3), b.toOffset().translate(2, 3), shadow);
+    canvas.drawLine(a.toOffset(), b.toOffset(), Paint()
+      ..color = const Color(0xFFD7A86E)
+      ..strokeWidth = MiniGolf.barThickness * 2
+      ..strokeCap = StrokeCap.round);
+    _sketchLine(canvas, a, b, sp.center.y.toInt());
+    final c = sp.center.toOffset();
+    canvas.drawCircle(c, 9, Paint()..color = const Color(0xFFE5404F));
+    canvas.drawCircle(c, 9, _stroke(_pencil, 1.8));
+    canvas.drawCircle(c, 3, Paint()..color = _pencil);
   }
 
   void _drawPaper(Canvas canvas, Rect view) {

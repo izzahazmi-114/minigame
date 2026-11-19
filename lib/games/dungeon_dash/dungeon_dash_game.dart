@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'dungeon.dart';
 import 'pixel_art.dart';
 
@@ -71,22 +72,28 @@ class DungeonDashGame extends FlameGame
     final result = state.move(dir);
     if (!result.moved) {
       view.bump(dir);
+      sfx(Sfx.thud, volume: 0.4);
       return;
     }
+    sfx(Sfx.tap, volume: 0.35);
 
     if (result.coin) {
       addScore(1);
+      sfx(Sfx.coin);
       world.add(Burst(at: cellCenter(step(from, dir)), color: const Color(0xFFFFD447), count: 10, speed: 110));
     }
+    if (result.popped.isNotEmpty) sfx(Sfx.pop);
     for (final slime in result.popped) {
       world.add(Burst(at: cellCenter(slime.pos), color: const Color(0xFF4CC75A), count: 16, speed: 150));
     }
     if (result.damage > 0) {
       _hurtFlash = 0.35;
+      sfx(Sfx.hit);
     }
 
     if (result.descended) {
       addScore(10);
+      sfx(Sfx.levelup);
       view.resetVisuals();
       view.showBanner('Floor ${state.floor}');
       _updateStatus();
@@ -95,6 +102,7 @@ class DungeonDashGame extends FlameGame
 
     if (result.died) {
       world.add(Burst(at: cellCenter(state.player), color: const Color(0xFF3F6FD8), count: 30, speed: 200, size: 5));
+      sfx(Sfx.lose);
       endGame();
     }
   }

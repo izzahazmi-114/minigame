@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'nonogram_logic.dart';
 
 /// Picture Logic: use the number clues to fill in the hidden picture.
@@ -109,6 +110,7 @@ class PictureLogicGame extends FlameGame with TapCallbacks, DragCallbacks, MiniG
       if (modeButton(mark).contains(p.toOffset())) {
         markMode = mark;
         buzz();
+        sfx(Sfx.select);
         return;
       }
     }
@@ -173,16 +175,22 @@ class PictureLogicGame extends FlameGame with TapCallbacks, DragCallbacks, MiniG
     final (r, c) = at;
     if (markMode) {
       board.setCross(r, c, _dragCrossOn);
+      sfx(Sfx.tick, volume: 0.5);
       return;
     }
     final result = board.fill(r, c);
     if (result == FillResult.filled) {
-      if (board.rowDone(r) || board.colDone(c)) buzz();
+      sfx(Sfx.place, volume: 0.5);
+      if (board.rowDone(r) || board.colDone(c)) {
+        buzz();
+        sfx(Sfx.ding, volume: 0.6);
+      }
       if (board.solved) _finishPuzzle();
     } else if (result == FillResult.mistake) {
       lives--;
       shake(6);
       buzz(heavy: true);
+      sfx(Sfx.error);
       final p = gridOrigin + Vector2(c * cell + cell / 2, r * cell + cell / 2);
       world.add(FloatingText('✕', at: p, color: const Color(0xFFE5404F), fontSize: 26, rise: 30, life: 0.6));
       _dragStart = null;
@@ -196,6 +204,7 @@ class PictureLogicGame extends FlameGame with TapCallbacks, DragCallbacks, MiniG
     final points = puzzle.rows * puzzle.cols + (clean ? 25 : 0);
     addScore(points);
     buzz(heavy: true);
+    sfx(Sfx.success);
     revealing = 0;
     _dragStart = null;
     final center = gridOrigin + Vector2(puzzle.cols * cell / 2, puzzle.rows * cell / 2);

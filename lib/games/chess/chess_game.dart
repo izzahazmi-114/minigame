@@ -10,6 +10,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'chess_logic.dart';
 
 /// A piece gliding from one square to another.
@@ -108,7 +109,10 @@ class ChessGame extends FlameGame with TapCallbacks, MiniGame<World> {
       return;
     }
     selected = chess.board[s] > 0 && legal.any((m) => m.from == s) ? s : null;
-    if (selected != null) buzz();
+    if (selected != null) {
+      buzz();
+      sfx(Sfx.select, volume: 0.6);
+    }
   }
 
   void _play(ChessMove m) {
@@ -118,6 +122,7 @@ class ChessGame extends FlameGame with TapCallbacks, MiniGame<World> {
     slide = ChessSlide(m, m.promo != 0 ? m.promo * piece.sign : piece);
     lastMove = m;
     selected = null;
+    sfx(captured != 0 ? Sfx.hit : Sfx.place);
 
     if (captured != 0) {
       final value = pieceValue[captured.abs()];
@@ -134,6 +139,7 @@ class ChessGame extends FlameGame with TapCallbacks, MiniGame<World> {
     }
     if (m.promo != 0 && byPlayer) {
       addScore(40);
+      sfx(Sfx.levelup);
       world.add(FloatingText('Queen! +40', at: center(m.to) - Vector2(0, 48), fontSize: 22));
     }
     _refresh();
@@ -176,17 +182,21 @@ class ChessGame extends FlameGame with TapCallbacks, MiniGame<World> {
     switch (result) {
       case ChessResult.whiteWins:
         addScore(300);
+        sfx(Sfx.win);
         banner = 'Checkmate! You win';
         world.add(FloatingText('+300', at: Vector2(0, 70), color: const Color(0xFFFFD447), fontSize: 32, rise: 60, life: 1.4));
       case ChessResult.blackWins:
         banner = 'Checkmate';
+        sfx(Sfx.lose);
       case ChessResult.stalemate:
         addScore(50);
+        sfx(Sfx.ding);
         banner = 'Stalemate: draw';
       case ChessResult.none:
         return;
       default:
         addScore(50);
+        sfx(Sfx.ding);
         banner = 'Draw';
     }
     status.value = banner;

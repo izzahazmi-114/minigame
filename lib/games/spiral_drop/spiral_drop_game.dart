@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'spiral_logic.dart';
 
 /// Spiral Drop: spin the tower so the bouncing ball falls through the gaps.
@@ -117,6 +118,7 @@ class SpiralDropGame extends FlameGame with DragCallbacks, KeyboardEvents, MiniG
       case Landing.pass:
         shattering[ring] = 0;
         addScore(spiral.streak);
+        sfx(spiral.streak >= 3 ? Sfx.powerup : Sfx.pop, volume: 0.7);
         if (spiral.streak >= 2) {
           world.add(FloatingText('+${spiral.streak}', at: ballScreen - Vector2(46, 10), color: const Color(0xFFFFE066), fontSize: 18));
         }
@@ -124,15 +126,18 @@ class SpiralDropGame extends FlameGame with DragCallbacks, KeyboardEvents, MiniG
       case Landing.smash:
         shattering[ring] = 0;
         addScore(5);
+        sfx(Sfx.explosion);
         shake(6);
         buzz(heavy: true);
         world.add(Burst(at: ballScreen + Vector2(0, 12), color: const Color(0xFFFF9F43), count: 24, speed: 220, size: 5));
         world.add(FloatingText('SMASH +5', at: ballScreen - Vector2(0, 30), color: const Color(0xFFFF9F43), fontSize: 22));
       case Landing.bounce:
         squash = 1;
+        sfx(Sfx.bounce, volume: 0.5);
         world.add(Burst(at: ballScreen + Vector2(0, ballRadius), color: SpiralView.ringColour(ring), count: 6, speed: 70, size: 3));
       case Landing.crash:
         squash = 1;
+        sfx(Sfx.crash);
         shake(12);
         buzz(heavy: true);
         world.add(Burst(at: ballScreen, color: const Color(0xFFFF4757), count: 30, speed: 230, size: 5));

@@ -9,6 +9,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'reversi_logic.dart';
 
 /// Reversi against the computer. You play the dark discs and go first.
@@ -88,6 +89,7 @@ class ReversiGame extends FlameGame with TapCallbacks, MiniGame<World> {
       anim[flipped[i]] = -0.04 * (i + 1);
     }
     lastPlaced = s;
+    sfx(flipped.length >= 4 ? Sfx.shuffle : Sfx.place);
     if (byPlayer) {
       addScore(flipped.length);
       buzz();
@@ -141,12 +143,15 @@ class ReversiGame extends FlameGame with TapCallbacks, MiniGame<World> {
     if (mine > theirs) {
       final bonus = 100 + 2 * (mine - theirs);
       addScore(bonus);
+      sfx(Sfx.win);
       banner = 'You win $mine–$theirs';
       world.add(FloatingText('+$bonus', at: Vector2(0, 70), color: const Color(0xFFFFD447), fontSize: 32, rise: 60, life: 1.4));
     } else if (mine < theirs) {
       banner = 'Computer wins $theirs–$mine';
+      sfx(Sfx.lose);
     } else {
       addScore(30);
+      sfx(Sfx.ding);
       banner = 'Draw $mine–$theirs';
     }
     status.value = banner;

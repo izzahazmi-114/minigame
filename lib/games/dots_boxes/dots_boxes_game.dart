@@ -9,6 +9,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'dots_logic.dart';
 
 /// Dots and Boxes against the computer on a 5 × 5 grid.
@@ -111,6 +112,7 @@ class DotsBoxesGame extends FlameGame with TapCallbacks, MiniGame<World> {
     lastLine = line;
     _lastAge = 0;
     final closed = dots.play(line);
+    sfx(closed.isNotEmpty ? Sfx.coin : Sfx.tick, volume: closed.isNotEmpty ? 0.8 : 0.5);
     for (final b in closed) {
       claimed[b] = 0;
       world.add(Burst(at: boxCenter(b), color: side == 1 ? playerColor : computerColor, count: 12, speed: 120));
@@ -165,10 +167,12 @@ class DotsBoxesGame extends FlameGame with TapCallbacks, MiniGame<World> {
     if (mine > theirs) {
       final bonus = 100 + 5 * (mine - theirs);
       addScore(bonus);
+      sfx(Sfx.win);
       banner = 'You win $mine–$theirs';
       world.add(FloatingText('+$bonus', at: Vector2(0, 80), color: const Color(0xFFE0A100), fontSize: 32, rise: 60, life: 1.4));
     } else {
       banner = 'Computer wins $theirs–$mine';
+      sfx(Sfx.lose);
     }
     status.value = banner;
     _endTimer = 0;

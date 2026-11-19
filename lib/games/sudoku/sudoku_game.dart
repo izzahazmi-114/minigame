@@ -9,6 +9,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'sudoku_logic.dart';
 
 /// Sudoku: fill every row, column and 3 × 3 box with 1–9. Each solved
@@ -90,6 +91,7 @@ class SudokuGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final c = (local.x / cell).floor(), r = (local.y / cell).floor();
     if (r >= 0 && r < 9 && c >= 0 && c < 9) {
       selected = r * 9 + c;
+      sfx(Sfx.tap, volume: 0.5);
       return;
     }
     for (var d = 1; d <= 9; d++) {
@@ -109,6 +111,7 @@ class SudokuGame extends FlameGame with TapCallbacks, MiniGame<World> {
     if (sudoku.enter(i, d)) {
       addScore(5);
       buzz();
+      sfx(Sfx.place, volume: 0.6);
       _checkGroups(i);
       if (sudoku.solved) _levelDone();
     } else {
@@ -116,9 +119,11 @@ class SudokuGame extends FlameGame with TapCallbacks, MiniGame<World> {
       wrong = (i, d, 0);
       shake(6);
       buzz(heavy: true);
+      sfx(Sfx.error);
       _refresh();
       if (mistakes >= maxMistakes) {
         banner = 'Out of mistakes';
+        sfx(Sfx.lose);
         status.value = banner;
         _endTimer = 0;
       }
@@ -136,6 +141,7 @@ class SudokuGame extends FlameGame with TapCallbacks, MiniGame<World> {
     for (final group in groups) {
       if (group.every((x) => sudoku.cells[x] != 0)) {
         addScore(15);
+        sfx(Sfx.ding, volume: 0.6);
         for (final x in group) {
           glow[x] = 0;
         }
@@ -147,6 +153,7 @@ class SudokuGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void _levelDone() {
     final bonus = 100 * level + max<int>(0, 240 - levelTime.round());
     addScore(bonus);
+    sfx(Sfx.success);
     banner = 'Solved! +$bonus';
     world.add(Burst(at: Vector2(0, origin.y + cell * 4.5), color: const Color(0xFF7C5CFF), count: 40, speed: 260, size: 5));
     _levelDoneTimer = 0;

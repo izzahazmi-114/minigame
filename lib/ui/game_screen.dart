@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../services/sound.dart';
 import '../shared/mini_game.dart';
 
 /// A small pill showing a line of game status, such as "Level 2".
@@ -234,6 +235,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin, 
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _roundButton(Icons.arrow_back_rounded, 'Back', () => Navigator.of(context).pop()),
+        const SizedBox(width: 8),
+        const SoundButton(),
         const Spacer(),
         _Glass(
           padding: const EdgeInsets.fromLTRB(22, 2, 22, 6),
@@ -371,7 +374,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin, 
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
-        onPressed: onTap,
+        onPressed: () {
+          Sound.play(Sfx.select);
+          onTap();
+        },
         icon: Icon(icon),
         label: Text(label),
       ),
@@ -389,7 +395,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin, 
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-        onPressed: onTap,
+        onPressed: () {
+          Sound.play(Sfx.select);
+          onTap();
+        },
         icon: Icon(icon),
         label: Text(label),
       ),
@@ -411,6 +420,29 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin, 
       color: Colors.black.withValues(alpha: 0.38),
       shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
       child: IconButton(icon: Icon(icon, color: Colors.white), tooltip: tooltip, onPressed: onTap),
+    );
+  }
+}
+
+/// Turns sound effects on and off. The choice is remembered.
+class SoundButton extends StatelessWidget {
+  const SoundButton({super.key, this.background = const Color(0x61000000)});
+
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: Sound.on,
+      builder: (_, on, _) => Material(
+        color: background,
+        shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
+        child: IconButton(
+          icon: Icon(on ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: Colors.white),
+          tooltip: on ? 'Sound off' : 'Sound on',
+          onPressed: Sound.toggle,
+        ),
+      ),
     );
   }
 }

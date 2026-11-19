@@ -8,6 +8,7 @@ import 'package:flutter/painting.dart' show HSVColor;
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'stack_logic.dart';
 
 /// Stack Tower: tap to drop the sliding block. Whatever hangs over the edge
@@ -67,12 +68,14 @@ class StackTowerGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final y = blockY(level);
 
     if (result.missed) {
+      sfx(Sfx.crash);
       _debris.add(_Debris(movingX, y, width, colorFor(level), _dir * 60.0));
       endGame();
       return;
     }
 
     addScore(result.perfect ? 2 : 1);
+    sfx(result.perfect ? Sfx.ding : Sfx.place);
     if (result.perfect) {
       _perfectFlash = 0.4;
       world.add(Burst(at: Vector2(result.placed!.x, y), color: const Color(0xFFFFFFFF), count: 14, speed: 160));

@@ -1,5 +1,6 @@
 import 'package:flame/components.dart';
 import 'package:flame_test/flame_test.dart';
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/fruit_merge/fruit.dart';
 import 'package:minigame/games/fruit_merge/fruit_merge_game.dart';
@@ -16,7 +17,7 @@ void main() {
     expect(find.text('Orbit Hop'), findsOneWidget);
     expect(find.text('Fruit Merge Garden'), findsOneWidget);
     expect(find.text('Tile Rush'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Dungeon Dash'), 200);
+    await tester.scrollUntilVisible(find.text('Dungeon Dash'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Dungeon Dash'), findsOneWidget);
   });
 

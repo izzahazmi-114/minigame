@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'highway_logic.dart';
 
 /// Highway Dash: weave through evening traffic on a four-lane road.
@@ -58,7 +59,10 @@ class HighwayDashGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboa
     if (isGameOver.value || paused || _crashTimer != null) return;
     final before = road.lane;
     road.steer(dir);
-    if (road.lane != before) buzz();
+    if (road.lane != before) {
+      buzz();
+      sfx(Sfx.swing, volume: 0.45);
+    }
   }
 
   @override
@@ -109,6 +113,7 @@ class HighwayDashGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboa
     if (coins > 0) {
       addScore(5 * coins);
       buzz();
+      sfx(Sfx.coin);
       world.add(FloatingText('+5', at: Vector2(road.x, Highway.playerY - 60), color: const Color(0xFFFFD447), fontSize: 20));
     }
     final m = road.meters;
@@ -122,6 +127,7 @@ class HighwayDashGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboa
       _crashTimer = 0;
       shake(12);
       buzz(heavy: true);
+      sfx(Sfx.crash);
       world.add(Burst(at: Vector2(road.x, Highway.playerY - 30), color: const Color(0xFFFF7043), count: 30, speed: 240, size: 5));
       world.add(Burst(at: Vector2(road.x, Highway.playerY - 30), color: const Color(0xFFFFFFFF), count: 14, speed: 160));
       status.value = 'Crash! ${road.meters} m';

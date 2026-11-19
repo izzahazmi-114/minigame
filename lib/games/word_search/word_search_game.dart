@@ -9,6 +9,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'word_search_logic.dart';
 
 /// Word Search: find the hidden words before time runs out. Themes switch
@@ -164,7 +165,10 @@ class WordSearchGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   void _check(List<int> cells) {
     final w = puzzle.select(cells);
     if (w == null) {
-      if (cells.length > 2) buzz();
+      if (cells.length > 2) {
+        buzz();
+        sfx(Sfx.error, volume: 0.4);
+      }
       return;
     }
     foundOrder.add(w);
@@ -172,6 +176,7 @@ class WordSearchGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
     final pts = 10 * w.word.length;
     addScore(pts);
     buzz();
+    sfx(Sfx.ding);
     final mid = (cellCenter(w.cells.first) + cellCenter(w.cells.last)) / 2;
     world.add(FloatingText('${w.word} +$pts', at: mid - Vector2(0, 20), color: const Color(0xFF5D4037), fontSize: 20));
     world.add(Burst(at: mid, color: marks[(foundOrder.length - 1) % marks.length], count: 14, speed: 140));
@@ -179,6 +184,7 @@ class WordSearchGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
     if (puzzle.complete) {
       final bonus = 50 * level + timeLeft.floor() * 2;
       addScore(bonus);
+      sfx(Sfx.success);
       banner = 'All found! +$bonus';
       _levelDoneTimer = 0;
     }
@@ -206,11 +212,15 @@ class WordSearchGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
     }
 
     timeLeft -= dt;
-    if (timeLeft <= 10 && timeLeft.ceil() != _lastSecond.ceil()) buzz();
+    if (timeLeft <= 10 && timeLeft.ceil() != _lastSecond.ceil()) {
+      buzz();
+      sfx(Sfx.tick);
+    }
     _lastSecond = timeLeft;
     if (timeLeft <= 0) {
       timeLeft = 0;
       banner = 'Time’s up!';
+      sfx(Sfx.gameover);
       status.value = banner;
       _endTimer = 0;
       shake(8);

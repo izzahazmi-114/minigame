@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'fishing_logic.dart';
 
 /// Fishing Pond: cast, hook and reel in as many fish as you can by sunset.
@@ -113,14 +114,19 @@ class FishingPondGame extends FlameGame with MiniGame<World> {
           _castFrom = rodTip.clone();
           _castTo = Vector2((_rng.nextDouble() - 0.5) * 120, 170 - distance * 400);
           buzz();
+          sfx(Sfx.swing);
         case Bite():
           buzz(heavy: true);
+          sfx(Sfx.splash, volume: 0.6);
           world.add(Burst(at: bobber.clone(), color: const Color(0xFFDFF4FF), count: 14, speed: 120));
         case Hooked():
+          sfx(Sfx.select);
           world.add(FloatingText('Hooked!', at: bobber - Vector2(0, 30), color: const Color(0xFFFFE14C), fontSize: 24));
         case TooEarly():
+          sfx(Sfx.error, volume: 0.5);
           world.add(FloatingText('Too early!', at: bobber - Vector2(0, 30), color: const Color(0xFFFFFFFF), fontSize: 20));
         case MissedBite():
+          sfx(Sfx.error, volume: 0.5);
           world.add(FloatingText('Too slow!', at: bobber - Vector2(0, 30), color: const Color(0xFFFFFFFF), fontSize: 20));
         case Landed(:final points):
           addScore(points);
@@ -128,12 +134,15 @@ class FishingPondGame extends FlameGame with MiniGame<World> {
           lastCatch = e;
           cardAge = 0;
           buzz(heavy: true);
+          sfx(Sfx.success);
           world.add(Burst(at: rodTip - Vector2(0, 20), color: const Color(0xFFDFF4FF), count: 20, speed: 160));
         case Snapped():
+          sfx(Sfx.crash, volume: 0.6);
           shake(8);
           buzz(heavy: true);
           world.add(FloatingText('Line snapped!', at: bobber - Vector2(0, 30), color: const Color(0xFFFF6B6B), fontSize: 24));
         case GotAway():
+          sfx(Sfx.splash, volume: 0.5);
           world.add(FloatingText('It got away…', at: bobber - Vector2(0, 30), color: const Color(0xFFFFFFFF), fontSize: 22));
         case TimeUp():
           endGame();

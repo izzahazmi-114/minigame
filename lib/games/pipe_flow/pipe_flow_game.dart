@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'pipe_logic.dart';
 
 /// Pipe Flow: rotate pipe tiles so water from the well reaches every flower
@@ -74,18 +75,21 @@ class PipeFlowGame extends FlameGame with TapCallbacks, MiniGame<World> {
     if (index == board.source) return;
 
     board.rotate(index);
+    sfx(Sfx.click);
     spin[index] = (spin[index] ?? 0) - pi / 2;
     final before = watered;
     watered = board.watered();
 
     for (final f in board.flowers) {
       if (watered.contains(f) && !before.contains(f)) {
+        sfx(Sfx.pour, volume: 0.6);
         world.add(Burst(at: cellCenter(f), color: const Color(0xFFFF7BAC), count: 10, speed: 100, size: 3));
       }
     }
 
     if (board.isSolved) {
       addScore(10 * level + timeLeft.ceil());
+      sfx(Sfx.success);
       _clearPause = 1.3;
       status.value = 'Level $level done!';
     }

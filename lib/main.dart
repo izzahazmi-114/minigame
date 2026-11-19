@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'services/sound.dart';
 import 'ui/home_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Loads in the background; sounds start once it's ready.
+  Sound.init();
   runApp(const MiniGamesApp());
 }
 

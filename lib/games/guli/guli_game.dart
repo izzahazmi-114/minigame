@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'guli_logic.dart';
 
 /// Guli: flick your shooter marble to knock the others out of the ring.
@@ -78,7 +79,10 @@ class GuliGame extends FlameGame with DragCallbacks, MiniGame<World> {
     super.onDragEnd(event);
     final p = pull;
     dragStart = dragNow = null;
-    if (p != null && !isGameOver.value && !paused && guli.shoot(p)) buzz();
+    if (p != null && !isGameOver.value && !paused && guli.shoot(p)) {
+      buzz();
+      sfx(Sfx.hit);
+    }
   }
 
   @override
@@ -110,6 +114,7 @@ class GuliGame extends FlameGame with DragCallbacks, MiniGame<World> {
       final points = 10 * guli.round + (combo - 1) * 5;
       addScore(points);
       buzz();
+      sfx(combo > 1 ? Sfx.coin : Sfx.click);
       world.add(Burst(at: p, color: const Color(0xFF4FC3F7), count: 14, speed: 150));
       world.add(FloatingText(combo > 1 ? '+$points ×$combo' : '+$points', at: p - Vector2(0, 16), color: const Color(0xFFFFFFFF)));
     }
@@ -118,10 +123,12 @@ class GuliGame extends FlameGame with DragCallbacks, MiniGame<World> {
       if (guli.roundClear) {
         final bonus = 25 * guli.round;
         addScore(bonus);
+        sfx(Sfx.success);
         world.add(FloatingText('Ring clear! +$bonus', at: Guli.ringCenter.clone(), color: const Color(0xFFFFE14C), fontSize: 28, rise: 70, life: 1.3));
         clearing = 0;
       } else if (guli.knockedThisShot == 0) {
         shake(5);
+        sfx(Sfx.error, volume: 0.5);
         world.add(FloatingText('Miss', at: guli.shooter.position - Vector2(0, 20), color: const Color(0xFFE5404F)));
       }
       _updateStatus();

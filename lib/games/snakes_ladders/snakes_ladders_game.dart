@@ -10,6 +10,7 @@ import '../../shared/canvas_text.dart';
 import '../../shared/dice.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'snakes_logic.dart';
 
 enum SnakesPhase { waitRoll, rolling, moving, done }
@@ -93,6 +94,7 @@ class SnakesLaddersGame extends FlameGame with TapCallbacks, MiniGame<World> {
     phase = SnakesPhase.rolling;
     _timer = 0;
     buzz();
+    sfx(Sfx.dice);
   }
 
   void _move() {
@@ -160,6 +162,7 @@ class SnakesLaddersGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final t = _turn!;
     final at = squareCenter(t.landed);
     if (t.climbed) {
+      sfx(Sfx.powerup);
       world.add(Burst(at: at, color: const Color(0xFFFFD447), count: 12, speed: 120));
       if (t.player == 0) {
         ladders++;
@@ -168,6 +171,7 @@ class SnakesLaddersGame extends FlameGame with TapCallbacks, MiniGame<World> {
         world.add(FloatingText('Ladder! +10', at: at - Vector2(0, 24), color: const Color(0xFFFFD447)));
       }
     } else if (t.slid) {
+      sfx(Sfx.whoosh);
       world.add(Burst(at: at, color: const Color(0xFF8BC34A), count: 12, speed: 120));
       if (t.player == 0) {
         shake(6);
@@ -185,10 +189,12 @@ class SnakesLaddersGame extends FlameGame with TapCallbacks, MiniGame<World> {
       if (w == 0) {
         final bonus = max(50, 300 - 5 * board.rolls);
         addScore(bonus);
+        sfx(Sfx.win);
         banner = 'You win!';
         world.add(FloatingText('+$bonus', at: Vector2(0, 40), color: const Color(0xFFFFD447), fontSize: 32, rise: 60, life: 1.4));
       } else {
         banner = '${names[w]} wins';
+        sfx(Sfx.lose);
       }
       status.value = banner;
       return;

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../services/high_scores.dart';
+import '../services/sound.dart';
 
 /// Score, best score and game-over state shared by every mini game.
 ///
@@ -37,6 +38,16 @@ mixin MiniGame<W extends World> on FlameGame<W> {
     best.value = await HighScores.best(scoreKey);
   }
 
+  /// Set once the game has played its own win or lose sound, so [endGame]
+  /// doesn't play another on top.
+  bool _resultSoundPlayed = false;
+
+  /// Plays a sound effect.
+  void sfx(Sfx s, {double volume = 0.8}) {
+    if (s == Sfx.win || s == Sfx.lose || s == Sfx.gameover) _resultSoundPlayed = true;
+    Sound.play(s, volume: volume);
+  }
+
   /// Shakes the whole game view. [strength] is roughly the offset in pixels.
   void shake([double strength = 8]) {
     shakeStrength = strength;
@@ -58,6 +69,7 @@ mixin MiniGame<W extends World> on FlameGame<W> {
   void endGame() {
     if (isGameOver.value) return;
     isGameOver.value = true;
+    if (!_resultSoundPlayed) sfx(score.value > best.value && score.value > 0 ? Sfx.win : Sfx.gameover);
     shake(14);
     buzz(heavy: true);
     newBest.value = score.value > best.value && score.value > 0;
@@ -71,6 +83,7 @@ mixin MiniGame<W extends World> on FlameGame<W> {
     score.value = 0;
     isGameOver.value = false;
     newBest.value = false;
+    _resultSoundPlayed = false;
     resetGame();
     resumeEngine();
   }

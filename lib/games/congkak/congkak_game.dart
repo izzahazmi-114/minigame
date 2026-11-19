@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'congkak_logic.dart';
 
 /// Congkak: the Malaysian seed-sowing board game, against the computer.
@@ -117,6 +118,7 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
       if (pitPos(i).distanceTo(p) < holeRadius + 10) {
         if (board.pits[i] > 0) {
           buzz();
+          sfx(Sfx.select);
           play(i);
         }
         return;
@@ -173,6 +175,7 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
       Side.computer => 'Computer wins',
       null => 'Draw!',
     };
+    sfx(winner == Side.player ? Sfx.win : (winner == null ? Sfx.ding : Sfx.lose));
     if (bonus > 0) {
       addScore(bonus);
       world.add(FloatingText('+$bonus', at: pitPos(Congkak.playerStore) + Vector2(0, 50), color: const Color(0xFFFFD447), fontSize: 30));
@@ -187,10 +190,12 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
         shown[e.pit] = 0;
         inHand = e.count;
         handTarget = pitPos(e.pit);
+        sfx(Sfx.shuffle, volume: 0.5);
         _eventTimer += 0.28;
       case SowKind.drop:
         shown[e.pit]++;
         inHand--;
+        sfx(Sfx.click, volume: 0.45);
         handTarget = pitPos(e.pit);
         _eventTimer += pace;
       case SowKind.capture:
@@ -202,6 +207,7 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
           world.add(Burst(at: pitPos(from), color: const Color(0xFFFFD447), count: 14, speed: 140));
           world.add(FloatingText('Tembak! +${e.count + 1}', at: pitPos(from) - Vector2(0, 30), color: const Color(0xFFFFD447)));
           if (handSide == Side.player) buzz();
+          sfx(Sfx.coin);
         }
         _eventTimer += 0.35;
       case SowKind.sweep:

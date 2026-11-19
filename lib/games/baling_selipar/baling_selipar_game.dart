@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'selipar_logic.dart';
 
 /// Baling Selipar: knock down the tin cans with a slipper, then rebuild the
@@ -85,6 +86,7 @@ class BalingSeliparGame extends FlameGame with DragCallbacks, TapCallbacks, Mini
     dragStart = dragNow = null;
     if (p != null && !isGameOver.value && !paused && selipar.throwSlipper(p)) {
       buzz();
+      sfx(Sfx.whoosh);
       _updateStatus();
     }
   }
@@ -102,6 +104,7 @@ class BalingSeliparGame extends FlameGame with DragCallbacks, TapCallbacks, Mini
     if (can != null) {
       addScore(5);
       buzz();
+      sfx(Sfx.place);
       world.add(FloatingText('+5', at: can.position - Vector2(0, 20), color: const Color(0xFF7FE07F), fontSize: 18));
     }
   }
@@ -120,6 +123,7 @@ class BalingSeliparGame extends FlameGame with DragCallbacks, TapCallbacks, Mini
     if (hits.isNotEmpty) {
       shake(3);
       buzz();
+      sfx(Sfx.crash, volume: 0.6);
     }
 
     final s = selipar;
@@ -149,9 +153,11 @@ class BalingSeliparGame extends FlameGame with DragCallbacks, TapCallbacks, Mini
         final bonus = 20 * selipar.round + (selipar.rebuildLeft.ceil() * 5);
         addScore(bonus);
         buzz(heavy: true);
+        sfx(Sfx.success);
         world.add(FloatingText('Tower rebuilt! +$bonus', at: Vector2(0, -120), color: const Color(0xFFFFE14C), fontSize: 26, rise: 60, life: 1.4));
       case Phase.caught:
         shake(10);
+        sfx(Sfx.lose);
       default:
         break;
     }

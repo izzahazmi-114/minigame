@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Synthesises the game sound effects into assets/audio/*.wav.
+
+Every sound is generated from scratch (tones, noise and envelopes), so they
+are original and free to ship. Run from the project root:
+
+    python3 tool/make_sounds.py
+"""
+import math
+import os
+import random
+import struct
+import wave
+
+RATE = 22050
+OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'audio')
+rng = random.Random(7)
+
+
+def silence(sec):
+    return [0.0] * int(sec * RATE)
+
+
+def tone(freq, sec, wave_kind='sine', vol=0.5, freq_end=None, attack=0.005, release=None):
+    """A tone that can glide from freq to freq_end, with a simple envelope."""
+    n = int(sec * RATE)
+    out = []
+    phase = 0.0
+    release = sec * 0.6 if release is None else release
+    for i in range(n):
+        t = i / RATE
+        f = freq if freq_end is None else freq + (freq_end - freq) * (i / n)
+        phase += 2 * math.pi * f / RATE
+        if wave_kind == 'sine':
+            s = math.sin(phase)
+        elif wave_kind == 'square':
+            s = 1.0 if math.sin(phase) >= 0 else -1.0
+            s *= 0.5
+        elif wave_kind == 'triangle':
+            s = 2 / math.pi * math.asin(math.sin(phase))
+        else:  # saw
+            s = ((phase / (2 * math.pi)) % 1.0) * 2 - 1
+            s *= 0.6
+        env = min(1.0, t / attack) if attack > 0 else 1.0
+        if t > sec - release:
+            env *= max(0.0, (sec - t) / release)
+        out.append(s * env * vol)
+    return out
+
+
+def noise(sec, vol=0.5, lowpass=0.3, decay=6.0, sweep=None):
+    """Filtered noise with an exponential decay. sweep moves the filter."""
+    n = int(sec * RATE)
+    out = []
+    y = 0.0
+    for i in range(n):
+        a = lowpass if sweep is None else lowpass + (sweep - lowpass) * (i / n)
+        y += a * (rng.uniform(-1, 1) - y)
+        env = math.exp(-decay * i / RATE)
+        att = min(1.0, i / (0.003 * RATE))
+        out.append(y * env * att * vol)
+    return out
+
+
+def mix(*parts):
+    n = max(len(p) for p in parts)
+    return [sum(p[i] for p in parts if i < len(p)) for i in range(n)]
+
+
+def seq(*parts):
+    out = []
+    for p in parts:
+        out.extend(p)
+    return out
+
+
+def notes(freqs, each, kind='triangle', vol=0.4, gap=0.0):
+    return seq(*[seq(tone(f, each, kind, vol), silence(gap)) for f in freqs])
+
+
+def save(name, samples):
+    peak = max(1e-6, max(abs(s) for s in samples))
+    gain = min(1.0, 0.9 / peak)
+    path = os.path.join(OUT, name + '.wav')
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(b''.join(struct.pack('<h', int(max(-1, min(1, s * gain)) * 32767)) for s in samples))
+
+
+C5, D5, E5, F5, G5, A5, B5, C6, E6, G6 = 523, 587, 659, 698, 784, 880, 988, 1047, 1319, 1568
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    sounds = {
+        # Interface.
+        'tap': tone(900, 0.05, 'sine', 0.5, 700),
+        'select': tone(660, 0.07, 'triangle', 0.5, 990),
+        'error': mix(tone(180, 0.18, 'square', 0.35), tone(140, 0.18, 'square', 0.25)),
+        # Rewards.
+        'coin': seq(tone(B5, 0.06, 'square', 0.3), tone(E6, 0.16, 'square', 0.3)),
+        'star': notes([C6, E6, G6, 2093], 0.05, 'triangle', 0.35),
+        'success': notes([C5, E5, G5], 0.08, 'triangle', 0.45) + tone(C6, 0.22, 'triangle', 0.45),
+        'win': seq(notes([G5, C6, E6], 0.1, 'square', 0.25), tone(G6, 0.35, 'square', 0.25), silence(0.02)),
+        'lose': seq(tone(G5, 0.18, 'triangle', 0.4), tone(E5, 0.18, 'triangle', 0.4), tone(C5, 0.4, 'triangle', 0.4, 480)),
+        'gameover': seq(tone(392, 0.2, 'square', 0.25), tone(330, 0.2, 'square', 0.25), tone(262, 0.5, 'square', 0.25, 200)),
+        'levelup': notes([C5, E5, G5, C6, E6, G6], 0.06, 'square', 0.25),
+        'powerup': tone(300, 0.35, 'square', 0.25, 1200),
+        # Actions.
+        'pop': mix(tone(500, 0.08, 'sine', 0.6, 1400), noise(0.04, 0.2, 0.5, 40)),
+        'merge': seq(tone(400, 0.06, 'sine', 0.5, 900), tone(1200, 0.12, 'sine', 0.4)),
+        'place': mix(tone(220, 0.06, 'triangle', 0.6, 160), noise(0.05, 0.3, 0.6, 50)),
+        'click': noise(0.03, 0.6, 0.9, 80),
+        'flip': noise(0.09, 0.5, 0.25, 25, sweep=0.7),
+        'card': mix(noise(0.07, 0.5, 0.5, 30, sweep=0.9), tone(1800, 0.03, 'sine', 0.1)),
+        'shuffle': seq(*[noise(0.03, 0.4, 0.6, 60) for _ in range(6)]),
+        'dice': seq(*[seq(mix(noise(0.025, 0.6, 0.8, 90), tone(rng.uniform(900, 1600), 0.02, 'square', 0.15)), silence(rng.uniform(0.02, 0.06))) for _ in range(7)]),
+        'drop': mix(tone(260, 0.12, 'sine', 0.6, 120), noise(0.06, 0.3, 0.4, 40)),
+        'slide': noise(0.12, 0.35, 0.15, 12, sweep=0.4),
+        'whoosh': noise(0.35, 0.5, 0.05, 4, sweep=0.5),
+        'swing': noise(0.22, 0.45, 0.08, 6, sweep=0.6),
+        'jump': tone(300, 0.15, 'square', 0.25, 700),
+        'bounce': tone(180, 0.22, 'sine', 0.6, 520),
+        'thud': mix(tone(110, 0.18, 'sine', 0.8, 50), noise(0.08, 0.4, 0.2, 30)),
+        'hit': mix(tone(320, 0.07, 'square', 0.3, 160), noise(0.06, 0.4, 0.5, 45)),
+        'splash': mix(noise(0.5, 0.6, 0.6, 7, sweep=0.15), tone(700, 0.08, 'sine', 0.2, 300)),
+        'crash': mix(noise(0.6, 0.7, 0.7, 5, sweep=0.1), tone(90, 0.4, 'sine', 0.5, 40)),
+        'explosion': mix(noise(0.8, 0.8, 0.4, 4, sweep=0.05), tone(70, 0.6, 'sine', 0.6, 30)),
+        'shoot': tone(1400, 0.1, 'square', 0.2, 300),
+        'launch': mix(tone(200, 0.4, 'saw', 0.25, 900), noise(0.4, 0.3, 0.1, 3, sweep=0.5)),
+        'punch': mix(tone(150, 0.08, 'square', 0.4, 90), noise(0.05, 0.6, 0.9, 60)),
+        'tick': tone(1600, 0.025, 'square', 0.25),
+        'eat': seq(noise(0.04, 0.5, 0.7, 50), silence(0.02), noise(0.04, 0.5, 0.6, 50)),
+        'pour': seq(*[tone(rng.uniform(500, 900), 0.04, 'sine', 0.3, rng.uniform(900, 1300)) for _ in range(8)]),
+        'skid': noise(0.3, 0.4, 0.35, 8, sweep=0.2),
+        'engine': mix(tone(90, 0.4, 'saw', 0.3, 130), tone(180, 0.4, 'square', 0.1, 260)),
+        'ding': mix(tone(1320, 0.5, 'sine', 0.4), tone(2640, 0.3, 'sine', 0.1)),
+        'cheer': seq(noise(0.6, 0.5, 0.35, 2.5), silence(0.01)),
+    }
+    for name, samples in sounds.items():
+        save(name, samples)
+    print('Wrote %d sounds to %s' % (len(sounds), os.path.normpath(OUT)))
+
+
+if __name__ == '__main__':
+    main()

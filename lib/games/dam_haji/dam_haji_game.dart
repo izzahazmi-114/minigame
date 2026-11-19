@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'dam_logic.dart';
 
 /// A move being animated: the piece slides along its path and the pieces it
@@ -107,7 +108,10 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
       return;
     }
     selected = movable.contains(s) ? s : null;
-    if (selected != null) buzz();
+    if (selected != null) {
+      buzz();
+      sfx(Sfx.select);
+    }
   }
 
   void _play(DamMove m) {
@@ -117,6 +121,7 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final crowned = dam.apply(m);
     anim = MoveAnim(m, piece, taken);
     selected = null;
+    sfx(m.isCapture ? Sfx.hit : Sfx.place);
 
     if (byPlayer) {
       if (m.isCapture) {
@@ -127,6 +132,7 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
       }
       if (crowned) {
         addScore(15);
+        sfx(Sfx.levelup);
         world.add(FloatingText('Haji! +15', at: center(m.to) - Vector2(0, 48), color: const Color(0xFFFFFFFF), fontSize: 24));
       }
     } else if (m.isCapture) {
@@ -176,12 +182,15 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
     if (won == true) {
       final bonus = 100 + 10 * dam.count(player: true);
       addScore(bonus);
+      sfx(Sfx.win);
       banner = 'You win!';
       world.add(FloatingText('+$bonus', at: Vector2(0, 60), color: const Color(0xFFFFD447), fontSize: 32, rise: 60, life: 1.4));
     } else if (won == false) {
       banner = 'Computer wins';
+      sfx(Sfx.lose);
     } else {
       addScore(30);
+      sfx(Sfx.ding);
       banner = 'Draw';
     }
     status.value = banner;

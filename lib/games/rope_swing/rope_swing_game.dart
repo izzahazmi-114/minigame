@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'swing_logic.dart';
 
 /// Rope Swing: hold to grab a branch, release to fly. Swing as far as you can
@@ -42,11 +43,14 @@ class RopeSwingGame extends FlameGame with MiniGame<World> {
   @override
   void onPress() {
     if (isGameOver.value || paused) return;
-    swing.grab();
+    if (swing.grab()) sfx(Sfx.swing);
   }
 
   @override
-  void onRelease() => swing.release();
+  void onRelease() {
+    if (swing.attached != null && !isGameOver.value) sfx(Sfx.whoosh, volume: 0.5);
+    swing.release();
+  }
 
   @override
   void update(double dt) {
@@ -56,6 +60,7 @@ class RopeSwingGame extends FlameGame with MiniGame<World> {
     final before = swing.bananas.toList();
     final eaten = swing.step(min(dt, 1 / 30));
     if (eaten > 0) {
+      sfx(Sfx.eat);
       for (final b in before.where((b) => !swing.bananas.contains(b))) {
         world.add(Burst(at: b, color: const Color(0xFFFFE14C), count: 12, speed: 140));
       }
@@ -68,6 +73,7 @@ class RopeSwingGame extends FlameGame with MiniGame<World> {
     }
 
     if (swing.dead) {
+      sfx(Sfx.splash);
       world.add(Burst(at: swing.position.clone(), color: const Color(0xFFB3E5FC), count: 30, speed: 220, size: 5));
       endGame();
     }

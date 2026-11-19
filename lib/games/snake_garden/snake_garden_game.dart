@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'snake_logic.dart';
 
 /// Snake Garden: steer a growing caterpillar to eat leaves without biting
@@ -131,6 +132,7 @@ class SnakeGardenGame extends FlameGame
     final r = garden.tick();
     if (r.died) {
       world.add(Burst(at: cellCenter(garden.head), color: const Color(0xFF9BE15D), count: 30, speed: 200, size: 5));
+      sfx(Sfx.crash, volume: 0.6);
       endGame();
       return;
     }
@@ -139,6 +141,7 @@ class SnakeGardenGame extends FlameGame
       addScore(garden.level);
       chomp = 0.18;
       buzz();
+      sfx(Sfx.eat);
       world.add(Burst(at: cellCenter(eatenLeaf), color: const Color(0xFF6CCB3C), count: 12, speed: 120));
       world.add(FloatingText('+${garden.level}', at: cellCenter(eatenLeaf) - Vector2(0, 10), fontSize: 20));
     }
@@ -146,6 +149,7 @@ class SnakeGardenGame extends FlameGame
       addScore(10 * garden.level);
       world.add(FloatingText('+${10 * garden.level}', at: cellCenter(garden.head) - Vector2(0, 30), color: const Color(0xFFFFE14C), fontSize: 30, rise: 80, life: 1.4));
       buzz(heavy: true);
+      sfx(Sfx.levelup);
       metamorphosis = 0;
       butterflyStart = cellCenter(garden.head);
     }

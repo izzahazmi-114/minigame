@@ -7,6 +7,7 @@ import 'package:flame/game.dart';
 
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'planet.dart';
 import 'player.dart';
 import 'starfield.dart';
@@ -115,15 +116,18 @@ class OrbitHopGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void onTapDown(TapDownEvent event) {
     if (isGameOver.value || paused) return;
     _player?.launch();
+    sfx(Sfx.jump, volume: 0.6);
   }
 
   void onLanded(Planet planet) {
+    sfx(Sfx.place);
     world.add(
       Burst(at: _player!.position.clone(), color: planet.color, count: 14, speed: 140, size: 4),
     );
     if (planet.index > _currentIndex) {
       // Skipping planets is risky, so it is worth more.
       addScore(planet.index - _currentIndex);
+      if (planet.index - _currentIndex > 1) sfx(Sfx.coin);
       _currentIndex = planet.index;
       planet.visited = true;
       while (planets.last.index < _currentIndex + 5) {
@@ -133,6 +137,7 @@ class OrbitHopGame extends FlameGame with TapCallbacks, MiniGame<World> {
   }
 
   void onPlayerLost() {
+    sfx(Sfx.explosion);
     world.add(
       Burst(
         at: _player!.position.clone(),

@@ -10,6 +10,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'turf_logic.dart';
 
 /// Turf Grab: paint loops to claim ground from three computer rivals.
@@ -148,10 +149,12 @@ class TurfGrabGame extends FlameGame with TapCallbacks, DragCallbacks, KeyboardE
         knockouts++;
         addScore(50);
         buzz(heavy: true);
+        sfx(Sfx.explosion, volume: 0.6);
         world.add(FloatingText('Knockout! +50', at: at - Vector2(0, 20), color: const Color(0xFFFFFFFF)));
       }
       if (victim == 1) {
         shake(10);
+        sfx(Sfx.crash);
         banner = by == 0 ? 'Crashed!' : 'Cut by ${names[by]}!';
         status.value = banner;
         _endTimer = 0;
@@ -161,6 +164,7 @@ class TurfGrabGame extends FlameGame with TapCallbacks, DragCallbacks, KeyboardE
     final gained = ev.captured[1];
     if (gained != null) {
       buzz();
+      sfx(gained >= 20 ? Sfx.success : Sfx.coin);
       final p = turf.player;
       world.add(FloatingText('+$gained', at: cellCenter(p.x, p.y) - Vector2(0, 18), color: const Color(0xFFFFFFFF), fontSize: 18));
     }

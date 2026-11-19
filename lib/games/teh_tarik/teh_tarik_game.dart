@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'tarik_logic.dart';
 
 /// Teh Tarik Master: hold to pour and pull, release to serve.
@@ -58,6 +59,7 @@ class TehTarikGame extends FlameGame with MiniGame<World> {
   void onPress() {
     if (isGameOver.value || paused) return;
     tarik.press();
+    sfx(Sfx.pour, volume: 0.6);
   }
 
   @override
@@ -92,18 +94,22 @@ class TehTarikGame extends FlameGame with MiniGame<World> {
         if (rating == Rating.perfect) {
           world.add(Burst(at: glass, color: const Color(0xFFFFF3D6), count: 18, speed: 160));
           buzz(heavy: true);
+          sfx(Sfx.cheer);
         } else {
           buzz();
+          sfx(rating == Rating.good ? Sfx.ding : Sfx.tap);
         }
       case Overflowed():
         world.add(FloatingText('Overflow!', at: glass, color: const Color(0xFFE5404F), fontSize: 28, rise: 60, life: 1.2));
         world.add(Burst(at: glass, color: const Color(0xFFB5763C), count: 20, speed: 180));
         shake(8);
         buzz(heavy: true);
+        sfx(Sfx.splash);
       case WalkedOut():
         world.add(FloatingText('Customer left!', at: Vector2(0, -170), color: const Color(0xFFE5404F), fontSize: 24, rise: 50, life: 1.2));
         shake(6);
         buzz(heavy: true);
+        sfx(Sfx.error);
     }
     customerLook = _rng.nextInt(1000);
     _updateStatus();

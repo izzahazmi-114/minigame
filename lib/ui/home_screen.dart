@@ -8,17 +8,23 @@ import '../games/congkak/congkak_logic.dart';
 import '../games/crystal_drift/crystal_drift_game.dart';
 import '../games/dam_haji/dam_haji_game.dart';
 import '../games/dots_boxes/dots_boxes_game.dart';
+import '../games/draw_it_out/draw_it_out_game.dart';
 import '../games/dungeon_dash/dungeon_dash_game.dart';
 import '../games/fishing_pond/fishing_pond_game.dart';
+import '../games/fold_punch/fold_punch_game.dart';
+import '../games/four_in_a_row/four_in_a_row_game.dart';
 import '../games/fruit_merge/fruit.dart';
 import '../games/fruit_merge/fruit_merge_game.dart';
 import '../games/guli/guli_game.dart';
 import '../games/highway_dash/highway_dash_game.dart';
 import '../games/laser_lab/laser_lab_game.dart';
+import '../games/last_card/last_card_game.dart';
+import '../games/last_card/last_card_logic.dart';
 import '../games/ludo/ludo_game.dart';
 import '../games/mini_golf/golf_scorecard.dart';
 import '../games/mini_golf/mini_golf_game.dart';
 import '../games/orbit_hop/orbit_hop_game.dart';
+import '../games/paper_plane/paper_plane_game.dart';
 import '../games/pasar_malam/pasar_malam_game.dart';
 import '../games/picture_logic/picture_logic_game.dart';
 import '../games/pipe_flow/pipe_flow_game.dart';
@@ -37,6 +43,7 @@ import '../games/turf_grab/turf_grab_game.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
+import '../services/sound.dart';
 import '../shared/mini_game.dart';
 import 'game_screen.dart';
 
@@ -224,7 +231,7 @@ final List<_Entry> _games = [
     accent: const Color(0xFF3A3A44),
     scoreKey: 'mini_golf',
     howToPlay: 'Drag back, release to putt',
-    tips: const ['Pull back farther for a harder shot.', 'Bank off walls; bouncers kick the ball away.', 'Fewer strokes, more points. 8 strokes max per hole.'],
+    tips: const ['Pull back farther for a harder shot.', 'Bank off walls; bouncers kick the ball away.', 'Fewer strokes, more points. 8 strokes max per hole.', 'Sand slows the ball; water costs a stroke and puts you back.', 'Time your putt past the spinning windmill bars.'],
     build: (e) {
       final game = MiniGolfGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => GolfScorecard(List.of(game.card)));
@@ -407,6 +414,34 @@ final List<_Entry> _games = [
         results: () => _ResultStats([
           ('Gaps', '${game.glide.passed}'),
           ('Ketupat', '${game.glide.treats}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Paper Plane',
+    subtitle: 'Throw a paper plane from the classroom window and ride the wind across the school field.',
+    icon: Icons.send,
+    colors: const [Color(0xFF6EC6F5), Color(0xFF7CC26B)],
+    accent: const Color(0xFF1E88E5),
+    scoreKey: 'paper_plane',
+    howToPlay: 'Drag back to aim, let go to throw. Hold to lift the nose.',
+    tips: const [
+      'Pull back farther for a harder throw. Aim a little upward.',
+      'Check the windsock: a tailwind carries you farther, a headwind holds you back.',
+      'Fly through warm air over the court and canteen to climb.',
+      'Hold to raise the nose when gliding low, but too long and it stalls.',
+      'Three throws per game. Every metre and every star counts.',
+    ],
+    build: (e) {
+      final game = PaperPlaneGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Best', '${game.bestThrow} m'),
+          ('Total', '${game.distances.fold(0, (a, b) => a + b)} m'),
+          ('Stars', '${game.totalStars}'),
         ]),
       );
     },
@@ -725,10 +760,226 @@ final List<_Entry> _classicGames = [
       );
     },
   ),
+  _Entry(
+    title: 'Last Card',
+    subtitle: 'Match colours and numbers, hit rivals with action cards, and be first to empty your hand.',
+    icon: Icons.style,
+    colors: const [Color(0xFFE53935), Color(0xFF1E88E5)],
+    scoreKey: 'last_card',
+    howToPlay: 'Tap a glowing card to play it, or tap the deck to draw',
+    tips: const [
+      'Match the top card’s colour, number or symbol. Wilds go on anything.',
+      'Skip misses a turn, Reverse turns the table, +2 and +4 make the next player draw.',
+      'Down to two cards? Tap Last Card! before you play, or draw 2.',
+      'Win to score the points left in everyone else’s hand.',
+    ],
+    build: (e) {
+      final game = LastCardGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Played', '${game.cardsPlayed}'),
+          ('Left', '${game.table.hands[0].length}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Four in a Row',
+    subtitle: 'Drop discs into the board and line up four before your opponent does.',
+    icon: Icons.view_column,
+    colors: const [Color(0xFF1F8A84), Color(0xFFFF6B6B)],
+    scoreKey: 'four_in_a_row',
+    howToPlay: 'Tap a column to drop a disc',
+    tips: const [
+      'Four in a line wins: across, down or diagonally.',
+      'The middle column gives you the most ways to win.',
+      'Watch for your opponent’s three in a row and block it.',
+      'Beat the computer to score: harder levels and faster wins score more.',
+    ],
+    build: (e) {
+      final game = FourInARowGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Moves', '${game.board.moves}'), ('Wins', '${game.wins}')]));
+    },
+  ),
+];
+
+/// Different ways to play Last Card, each with its own best score.
+final List<_Entry> _lastCardVariants = [
+  _variant(
+    title: 'Last Card: Light & Dark',
+    subtitle: 'Two-sided cards. Play a Flip and the whole table turns to the harsher dark side.',
+    icon: Icons.flip,
+    colors: const [Color(0xFF7E57C2), Color(0xFFFBC02D)],
+    variant: LcVariant.lightDark,
+    tips: const [
+      'Light side: +1, Skip, Reverse, Wild and Wild +2.',
+      'Dark side: +5, Skip Everyone, and Wild Draw Colour (draw until you get the chosen colour).',
+      'A Flip card turns every card over, in every hand and on the table.',
+      'You can see the other side of your rivals’ cards. Use it!',
+    ],
+  ),
+  _variant(
+    title: 'Last Card: Savage',
+    subtitle: 'No mercy: +6, +10, stacking, and anyone holding 25 cards is knocked out.',
+    icon: Icons.local_fire_department,
+    colors: const [Color(0xFFD50000), Color(0xFF212121)],
+    variant: LcVariant.savage,
+    tips: const [
+      'Draw cards stack: answer a +2 with a +2 or bigger, and the next player takes the lot.',
+      'Can’t play? Keep drawing until something fits.',
+      'Skip Everyone gives you another turn; Discard All drops every card of that colour.',
+      '7 swaps hands, 0 passes them on. Reach 25 cards and you’re out.',
+    ],
+  ),
+  _variant(
+    title: 'Last Card: Wild Frenzy',
+    subtitle: 'Every card is wild. No matching: it’s all about when to strike.',
+    icon: Icons.auto_awesome,
+    colors: const [Color(0xFF263238), Color(0xFFEC407A)],
+    variant: LcVariant.allWild,
+    tips: const [
+      'Any card can go on any card.',
+      'Double Skip misses two players; Targeted +2 hits whoever you choose.',
+      'Swap Hands trades your hand with any player.',
+      'Hold your attacks for whoever is closest to winning.',
+    ],
+  ),
+  _variant(
+    title: 'Last Card: Swap 7-0',
+    subtitle: 'Classic rules with a twist: 7 swaps hands, 0 passes everyone’s hand along.',
+    icon: Icons.swap_horiz,
+    colors: const [Color(0xFF1E88E5), Color(0xFF43A047)],
+    variant: LcVariant.swap70,
+    tips: const [
+      'Play a 7 and swap hands with the player you pick.',
+      'Play a 0 and every hand moves to the next player.',
+      'A big hand can be a weapon: swap it away just before someone wins.',
+      'Everything else is classic Last Card.',
+    ],
+  ),
+  _variant(
+    title: 'Last Card: Jump-In',
+    subtitle: 'Hold an exact copy of the top card? Slam it down, even when it’s not your turn.',
+    icon: Icons.bolt,
+    colors: const [Color(0xFFFFB300), Color(0xFFE53935)],
+    variant: LcVariant.jumpIn,
+    tips: const [
+      'Same colour and same number or symbol as the top card? Tap it any time.',
+      'Play carries on from you, so jumping in can skip whole turns.',
+      'Be quick: the computers jump in too.',
+      'Each jump-in scores a bonus 10.',
+    ],
+  ),
+  _variant(
+    title: 'Last Card: Stacking',
+    subtitle: 'Hit with a +2? Pass it on with a +2 or +4 and let the pile grow.',
+    icon: Icons.layers,
+    colors: const [Color(0xFF00897B), Color(0xFF1E88E5)],
+    variant: LcVariant.stacking,
+    tips: const [
+      'Answer a +2 with a +2 or a +4. Answer a +4 with a +4.',
+      'The player who can’t stack takes the whole pile and misses a turn.',
+      'Tap the deck to take the stack when you have nothing to add.',
+      'Every card a rival takes from your stack scores 5.',
+    ],
+  ),
+  _variant(
+    title: 'Last Card: Draw Till You Play',
+    subtitle: 'No match? Keep drawing until something fits. Hands can get big!',
+    icon: Icons.all_inclusive,
+    colors: const [Color(0xFF5E35B1), Color(0xFF26A69A)],
+    variant: LcVariant.drawUntil,
+    tips: const [
+      'When you can’t play, tap the deck once: you draw until a card fits.',
+      'You can play that card straight away, or pass.',
+      'Everything else is classic Last Card.',
+      'Save your wilds: they’re your way out of a long draw.',
+    ],
+  ),
+];
+
+_Entry _variant({
+  required String title,
+  required String subtitle,
+  required IconData icon,
+  required List<Color> colors,
+  required LcVariant variant,
+  required List<String> tips,
+}) {
+  final key = LastCardGame.scoreKeyFor(variant);
+  return _Entry(
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    colors: colors,
+    scoreKey: key,
+    howToPlay: 'Tap a glowing card to play it, or tap the deck to draw',
+    tips: tips,
+    build: (e) {
+      final game = LastCardGame(variant: variant);
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Played', '${game.cardsPlayed}'),
+          ('Left', '${game.table.hands[0].length}'),
+        ]),
+      );
+    },
+  );
+}
+
+/// Puzzles you solve by thinking (and drawing).
+final List<_Entry> _brainPuzzles = [
+  _Entry(
+    title: 'Draw It Out',
+    subtitle: 'Draw lines that become real objects. Bridges, ramps and pendulums solve 24 physics puzzles.',
+    icon: Icons.draw,
+    colors: const [Color(0xFF1E4FD8), Color(0xFFBFD7EA)],
+    scoreKey: 'draw_it_out',
+    howToPlay: 'Draw with your finger. Lift it and your drawing becomes solid.',
+    tips: const [
+      'Read the sticky note: that’s what you need to make happen.',
+      'Nothing moves until you finish your first line.',
+      'Start a line on a red pin and it swings like a pendulum.',
+      'Fewer lines and less ink earn more stars. Stuck? Tap Hint.',
+    ],
+    build: (e) {
+      final game = DrawItOutGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Solved', '${game.solvedCount}/${game.levels.length}'),
+          ('Stars', '${game.totalStars}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Fold & Punch',
+    subtitle: 'Watch the paper fold and get punched, then pick what it looks like opened out.',
+    icon: Icons.content_cut,
+    colors: const [Color(0xFF2F6B4F), Color(0xFFD6E8F7)],
+    scoreKey: 'fold_punch',
+    howToPlay: 'Watch the folds, then tap the right unfolded sheet',
+    tips: const [
+      'Every fold doubles the holes: each one gets a mirror twin across the fold.',
+      'Undo the folds in your head, last fold first.',
+      'Tap the folded sheet to watch the folds again.',
+      'Three wrong answers and you’re out. Streaks score extra.',
+    ],
+    build: (e) {
+      final game = FoldPunchGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Round', '${game.round}'), ('Right', '${game.correctCount}')]));
+    },
+  ),
 ];
 
 /// Every game, for counting best scores.
-List<_Entry> get _allGames => [..._games, ..._malaysianGames, ..._classicGames];
+List<_Entry> get _allGames => [..._games, ..._malaysianGames, ..._classicGames, ..._lastCardVariants, ..._brainPuzzles];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -765,6 +1016,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _open(_Entry entry) async {
+    Sound.play(Sfx.select);
     // Build once: a route's builder can run again on rebuilds, which would
     // otherwise start a fresh game mid-play.
     final screen = entry.build(entry);
@@ -814,30 +1066,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
-                  const SizedBox(height: 20),
+                  const Align(alignment: Alignment.centerRight, child: SoundButton(background: Color(0x22FFFFFF))),
                   _staggered(0, _header(played)),
                   const SizedBox(height: 28),
-                  for (var i = 0; i < _games.length; i++) ...[
-                    _staggered(i + 1, _card(_games[i])),
-                    const SizedBox(height: 14),
-                  ],
-                  const SizedBox(height: 14),
-                  _staggered(_games.length + 1, const _SectionHeader(title: 'Permainan Malaysia', subtitle: 'Traditional games and kampung favourites')),
-                  const SizedBox(height: 16),
-                  for (var i = 0; i < _malaysianGames.length; i++) ...[
-                    _staggered(_games.length + 2 + i, _card(_malaysianGames[i])),
-                    const SizedBox(height: 14),
-                  ],
-                  const SizedBox(height: 14),
-                  _staggered(
-                    _games.length + _malaysianGames.length + 2,
-                    const _SectionHeader(title: 'Board & Puzzle Classics', subtitle: 'Favourites played all over the world'),
-                  ),
-                  const SizedBox(height: 16),
-                  for (var i = 0; i < _classicGames.length; i++) ...[
-                    _staggered(_games.length + _malaysianGames.length + 3 + i, _card(_classicGames[i])),
-                    const SizedBox(height: 14),
-                  ],
+                  ..._sections(),
                 ],
               ),
             ),
@@ -848,6 +1080,42 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _card(_Entry e) => _GameCard(entry: e, best: _bests[e.scoreKey] ?? 0, onTap: () => _open(e));
+
+  /// Every group of games: an optional heading, then a two-column grid of
+  /// square cards so plenty fit on screen at once.
+  List<Widget> _sections() {
+    const groups = <(String?, String?)>[
+      (null, null),
+      ('Permainan Malaysia', 'Traditional games and kampung favourites'),
+      ('Board & Puzzle Classics', 'Favourites played all over the world'),
+      ('Last Card Variations', 'Same cards, wilder rules'),
+      ('Brain Puzzles', 'Think, draw, solve'),
+    ];
+    final lists = [_games, _malaysianGames, _classicGames, _lastCardVariants, _brainPuzzles];
+    var n = 1;
+    final out = <Widget>[];
+    for (var g = 0; g < groups.length; g++) {
+      final (title, subtitle) = groups[g];
+      if (title != null) {
+        out
+          ..add(const SizedBox(height: 26))
+          ..add(_staggered(n++, _SectionHeader(title: title, subtitle: subtitle!)))
+          ..add(const SizedBox(height: 14));
+      }
+      out.add(
+        GridView.count(
+          crossAxisCount: 2,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [for (final e in lists[g]) _staggered(n++, _card(e))],
+        ),
+      );
+    }
+    return out;
+  }
 
   Widget _header(int played) {
     return Column(
@@ -881,9 +1149,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 children: [
                   const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFC94A), size: 18),
                   const SizedBox(width: 6),
-                  Text(
-                    'Best scores in $played of ${_allGames.length} games',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  Flexible(
+                    child: Text(
+                      'Best scores in $played of ${_allGames.length} games',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ],
               ),
@@ -913,15 +1184,15 @@ class _GameCardState extends State<_GameCard> {
   Widget build(BuildContext context) {
     final e = widget.entry;
     return AnimatedScale(
-      scale: _down ? 0.97 : 1,
+      scale: _down ? 0.96 : 1,
       duration: const Duration(milliseconds: 120),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [BoxShadow(color: e.colors.first.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 6))],
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [BoxShadow(color: e.colors.first.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 5))],
         ),
         child: Material(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(22),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
@@ -930,74 +1201,80 @@ class _GameCardState extends State<_GameCard> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: e.colors),
               ),
-              child: Stack(
-                children: [
-                  // A big faded copy of the icon as a backdrop.
-                  Positioned(
-                    right: -18,
-                    bottom: -22,
-                    child: Icon(e.icon, size: 120, color: Colors.white.withValues(alpha: 0.12)),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                          ),
-                          child: Icon(e.icon, size: 34, color: Colors.white),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                e.title,
-                                style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
-                              ),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // Small tiles drop the description to keep the title readable.
+                  final roomy = box.maxHeight >= 165;
+                  return Stack(
+                    children: [
+                      // A big faded copy of the icon as a backdrop.
+                      Positioned(
+                        right: -16,
+                        bottom: -18,
+                        child: Icon(e.icon, size: box.maxWidth * 0.62, color: Colors.white.withValues(alpha: 0.12)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                                  ),
+                                  child: Icon(e.icon, size: 26, color: Colors.white),
+                                ),
+                                const Spacer(),
+                                if (widget.best > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.25),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.emoji_events_rounded, size: 12, color: Color(0xFFFFE08A)),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          '${widget.best}',
+                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const Spacer(),
+                            Text(
+                              e.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w900, height: 1.15),
+                            ),
+                            if (roomy) ...[
                               const SizedBox(height: 4),
                               Text(
                                 e.subtitle,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5, height: 1.3),
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 11.5, height: 1.25),
                               ),
-                              if (widget.best > 0) ...[
-                                const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.emoji_events_rounded, size: 14, color: Color(0xFFFFE08A)),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Best ${widget.best}',
-                                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
                             ],
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 38),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),

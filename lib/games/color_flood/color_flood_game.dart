@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'flood_logic.dart';
 
 /// Color Flood: pick colours to spread from the corner until you own the
@@ -99,6 +100,7 @@ class ColorFloodGame extends FlameGame with TapCallbacks, MiniGame<World> {
     previous = before;
     sincePick = 0;
     buzz();
+    sfx(joined >= 8 ? Sfx.coin : Sfx.pour, volume: 0.6);
     if (joined >= 8) {
       world.add(FloatingText('+$joined tiles', at: Vector2(0, boardCenterY - boardWidth / 2 - 24), color: palette[color], fontSize: 20));
     }
@@ -107,6 +109,7 @@ class ColorFloodGame extends FlameGame with TapCallbacks, MiniGame<World> {
       final bonus = 10 * flood.level + 15 * flood.movesLeft;
       addScore(bonus);
       buzz(heavy: true);
+      sfx(Sfx.success);
       world.add(FloatingText('Flooded! +$bonus', at: Vector2(0, boardCenterY), color: const Color(0xFFFFFFFF), fontSize: 30, rise: 70, life: 1.5));
       for (var i = 0; i < 5; i++) {
         world.add(Burst(at: Vector2((i - 2) * 70.0, boardCenterY), color: palette[color], count: 14, speed: 180, seed: i));

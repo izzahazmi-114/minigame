@@ -144,6 +144,56 @@ void main() {
       expect(g.velocity.y, greaterThan(300));
     });
 
+    test('the course has 18 holes, each with a name from hole 7 on', () {
+      final course = buildCourse();
+      expect(course.length, 18);
+      for (final h in course.skip(6)) {
+        expect(h.name, isNotEmpty);
+        for (final p in h.patches) {
+          expect(p.contains(h.tee), isFalse);
+          expect(p.contains(h.cup), isFalse);
+        }
+      }
+    });
+
+    test('sand slows the ball down', () {
+      Hole flat({bool withSand = false}) => Hole(
+        par: 2,
+        tee: Vector2(0, 250),
+        cup: Vector2(0, -280),
+        walls: box(-170, -300, 170, 300),
+        patches: withSand ? [sand(-170, -300, 170, 300)] : const [],
+      );
+      double travel(Hole h) {
+        final g = MiniGolf(course: [h])..shoot(Vector2(0, 80));
+        _roll(g);
+        return 250 - g.ball.y;
+      }
+
+      expect(travel(flat(withSand: true)), lessThan(travel(flat()) * 0.6));
+    });
+
+    test('water sends the ball back with a penalty stroke', () {
+      final g = MiniGolf(course: [
+        Hole(par: 2, tee: Vector2(0, 250), cup: Vector2(0, -280), walls: box(-170, -300, 170, 300), patches: [water(-170, 50, 170, 100)]),
+      ]);
+      g.shoot(Vector2(0, 120));
+      _roll(g);
+      expect(g.splashes, 1);
+      expect(g.strokes, 2);
+      expect(g.ball, Vector2(0, 250));
+    });
+
+    test('a spinning bar knocks a resting ball', () {
+      final g = MiniGolf(course: [
+        Hole(par: 2, tee: Vector2(60, 0), cup: Vector2(0, -280), walls: box(-170, -300, 170, 300), spinners: [Spinner(Vector2(0, 0), 100, 2, pi / 2)]),
+      ]);
+      for (var i = 0; i < 120 && !g.moving; i++) {
+        g.step(1 / 60);
+      }
+      expect(g.moving, isTrue);
+    });
+
     test('every hole can be finished within the stroke limit', () {
       final course = buildCourse();
       for (var i = 0; i < course.length; i++) {
@@ -158,7 +208,7 @@ void main() {
 
     testWithGame<MiniGolfGame>('sinking the last hole ends the round', MiniGolfGame.new, (game) async {
       await game.ready();
-      expect(game.status.value, startsWith('Hole 1/6'));
+      expect(game.status.value, startsWith('Hole 1/${buildCourse().length}'));
       for (var hole = 0; hole < game.golf.course.length; hole++) {
         final g = game.golf;
         g.ball.setFrom(g.hole.cup + Vector2(0, 20));
@@ -189,6 +239,7 @@ Vector2 _bestPull(MiniGolf g) {
       final pull = Vector2(cos(angle), sin(angle))..scale(MiniGolf.maxDrag * p / 8);
       final trial = MiniGolf(course: g.course)
         ..holeIndex = g.holeIndex
+        ..time = g.time
         ..ball.setFrom(g.ball);
       trial.shoot(pull);
       _roll(trial);

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' hide Viewport;
 import '../../shared/burst.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import '../../services/sound.dart';
 import 'pasar_logic.dart';
 
 /// Pasar Malam Rush: build each customer's dish by tapping ingredients in
@@ -106,15 +107,18 @@ class PasarMalamGame extends FlameGame with TapCallbacks, MiniGame<World> {
     switch (e) {
       case Added():
         buzz();
+        sfx(Sfx.place, volume: 0.6);
       case Wrong():
         wrongFlash = tapped;
         wrongTime = 0.35;
         shake(4);
         buzz(heavy: true);
+        sfx(Sfx.error);
         world.add(FloatingText('Salah!', at: platePos - Vector2(0, 40), color: const Color(0xFFFF6B6B), fontSize: 24));
       case ServedOrder(:final points, :final combo):
         addScore(points);
         buzz();
+        sfx(Sfx.coin);
         world.add(Burst(at: custTop + Vector2(0, 60), color: const Color(0xFFFFD447), count: 16, speed: 150));
         world.add(FloatingText('+$points', at: custTop, color: const Color(0xFFFFD447), fontSize: 26));
         if (combo >= 3) {
@@ -126,6 +130,7 @@ class PasarMalamGame extends FlameGame with TapCallbacks, MiniGame<World> {
       case LeftAngry():
         shake(7);
         buzz(heavy: true);
+        sfx(Sfx.error, volume: 0.7);
         world.add(FloatingText('Lambat!', at: custTop + Vector2(0, 40), color: const Color(0xFFFF6B6B), fontSize: 26));
     }
     _updateStatus();
