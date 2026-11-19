@@ -29,7 +29,8 @@ class DamMove {
 /// The player starts at the bottom and moves up.
 ///  * Men step one square diagonally forward, but capture in all four
 ///    diagonal directions.
-///  * Capturing is compulsory, and a capture keeps going while it can.
+///  * Capturing is optional: any piece may move. Once a capture starts it
+///    keeps going while it can.
 ///  * A man that finishes its move on the far row is crowned haji.
 ///  * A haji flies any distance along a diagonal and captures from afar,
 ///    landing on any empty square beyond the piece it jumps.
@@ -71,6 +72,7 @@ class DamHaji {
 
   static const _dirs = [(-1, -1), (-1, 1), (1, -1), (1, 1)];
 
+  /// Every move the side to play may make: captures first, then quiet steps.
   List<DamMove> legalMoves() {
     final caps = <DamMove>[];
     final steps = <DamMove>[];
@@ -78,9 +80,9 @@ class DamHaji {
       final p = board[s];
       if (!_mine(p, playerTurn)) continue;
       _captures(s, s, p, [], [], caps);
-      if (caps.isEmpty) _steps(s, p, steps);
+      _steps(s, p, steps);
     }
-    return caps.isNotEmpty ? caps : steps;
+    return [...caps, ...steps];
   }
 
   void _steps(Square s, int piece, List<DamMove> out) {

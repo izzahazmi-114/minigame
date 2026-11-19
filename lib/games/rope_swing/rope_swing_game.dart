@@ -78,6 +78,8 @@ class RopeSwingGame extends FlameGame with MiniGame<World> {
     final targetY = min(0.0, swing.position.y + 250);
     view.x += (targetX - view.x) * min(1.0, dt * 4);
     view.y += (targetY - view.y) * min(1.0, dt * 2);
+    // The getter returns a copy, so the new position must be assigned back.
+    camera.viewfinder.position = view;
   }
 }
 

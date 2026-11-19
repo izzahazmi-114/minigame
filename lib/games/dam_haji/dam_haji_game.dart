@@ -77,7 +77,7 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void _refresh() {
     legal = dam.legalMoves();
     if (dam.playerTurn) {
-      status.value = legal.isNotEmpty && legal.first.isCapture ? 'You must capture!' : 'Your turn';
+      status.value = legal.any((m) => m.isCapture) ? 'Your turn — you can capture!' : 'Your turn';
     } else {
       status.value = 'Computer thinking…';
     }

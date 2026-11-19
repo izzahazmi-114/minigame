@@ -105,6 +105,8 @@ class StackTowerGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final targetY = min(0.0, blockY(tower.height) - baseY + 140);
     final view = camera.viewfinder.position;
     view.y += (targetY - view.y) * min(1.0, dt * 4);
+    // The getter returns a copy, so the new position must be assigned back.
+    camera.viewfinder.position = view;
   }
 }
 

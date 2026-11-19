@@ -239,21 +239,21 @@ void main() {
       expect(d.legalMoves().length, 7);
     });
 
-    test('capturing is compulsory', () {
+    test('capturing is optional, so every piece can still move', () {
       final d = empty();
       d.board[sq(5, 2)] = 1;
       d.board[sq(4, 3)] = -1;
       d.board[sq(6, 7)] = 1;
       final moves = d.legalMoves();
-      expect(moves.every((m) => m.isCapture), isTrue);
-      expect(moves.single.to, sq(3, 4));
+      expect(moves.where((m) => m.isCapture).single.to, sq(3, 4));
+      expect(moves.where((m) => !m.isCapture).map((m) => m.from).toSet(), {sq(5, 2), sq(6, 7)});
     });
 
     test('men can capture backwards', () {
       final d = empty();
       d.board[sq(3, 2)] = 1;
       d.board[sq(4, 3)] = -1;
-      final m = d.legalMoves().single;
+      final m = d.legalMoves().where((m) => m.isCapture).single;
       expect(m.to, sq(5, 4));
     });
 
@@ -262,7 +262,7 @@ void main() {
       d.board[sq(6, 1)] = 1;
       d.board[sq(5, 2)] = -1;
       d.board[sq(3, 4)] = -1;
-      final m = d.legalMoves().single;
+      final m = d.legalMoves().where((m) => m.isCapture).single;
       expect(m.captured.length, 2);
       expect(m.to, sq(2, 5));
       d.apply(m);
@@ -282,8 +282,7 @@ void main() {
       final d = empty();
       d.board[sq(7, 0)] = 2;
       d.board[sq(3, 4)] = -1;
-      final moves = d.legalMoves();
-      expect(moves.every((m) => m.isCapture), isTrue);
+      final moves = d.legalMoves().where((m) => m.isCapture);
       expect(moves.map((m) => m.to).toSet(), {sq(2, 5), sq(1, 6), sq(0, 7)});
     });
 

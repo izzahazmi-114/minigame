@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../games/baling_selipar/baling_selipar_game.dart';
+import '../games/chess/chess_game.dart';
 import '../games/color_flood/color_flood_game.dart';
 import '../games/congkak/congkak_game.dart';
 import '../games/congkak/congkak_logic.dart';
 import '../games/crystal_drift/crystal_drift_game.dart';
 import '../games/dam_haji/dam_haji_game.dart';
+import '../games/dots_boxes/dots_boxes_game.dart';
 import '../games/dungeon_dash/dungeon_dash_game.dart';
 import '../games/fishing_pond/fishing_pond_game.dart';
 import '../games/fruit_merge/fruit.dart';
 import '../games/fruit_merge/fruit_merge_game.dart';
 import '../games/guli/guli_game.dart';
+import '../games/highway_dash/highway_dash_game.dart';
 import '../games/laser_lab/laser_lab_game.dart';
+import '../games/ludo/ludo_game.dart';
 import '../games/mini_golf/golf_scorecard.dart';
 import '../games/mini_golf/mini_golf_game.dart';
 import '../games/orbit_hop/orbit_hop_game.dart';
@@ -19,11 +23,19 @@ import '../games/pasar_malam/pasar_malam_game.dart';
 import '../games/picture_logic/picture_logic_game.dart';
 import '../games/pipe_flow/pipe_flow_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
+import '../games/reversi/reversi_game.dart';
 import '../games/rope_swing/rope_swing_game.dart';
 import '../games/snake_garden/snake_garden_game.dart';
+import '../games/snakes_ladders/snakes_ladders_game.dart';
+import '../games/star_patrol/star_patrol_game.dart';
+import '../games/spiral_drop/spiral_drop_game.dart';
 import '../games/stack_tower/stack_tower_game.dart';
+import '../games/sudoku/sudoku_game.dart';
 import '../games/teh_tarik/teh_tarik_game.dart';
 import '../games/tile_rush/tile_rush_game.dart';
+import '../games/turf_grab/turf_grab_game.dart';
+import '../games/wau_glide/wau_glide_game.dart';
+import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
 import '../shared/mini_game.dart';
 import 'game_screen.dart';
@@ -280,6 +292,125 @@ final List<_Entry> _games = [
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Level', '${game.flood.level}')]));
     },
   ),
+  _Entry(
+    title: 'Highway Dash',
+    subtitle: 'Weave through evening traffic on a four-lane highway. The faster you go, the tighter it gets.',
+    icon: Icons.directions_car,
+    colors: const [Color(0xFFE53935), Color(0xFF3A3B47)],
+    scoreKey: 'highway_dash',
+    howToPlay: 'Tap left or right of your car, or swipe, to change lanes',
+    tips: const [
+      'Every lane change is one step. Plan ahead as traffic gets denser.',
+      'Each row of cars always leaves a lane open.',
+      'Coins are worth 5. Distance scores 1 per metre.',
+      'Arrow keys or A/D work too.',
+    ],
+    build: (e) {
+      final game = HighwayDashGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Metres', '${game.road.meters}'),
+          ('Coins', '${game.road.coinsTaken}'),
+          ('Passed', '${game.road.overtakes}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Turf Grab',
+    subtitle: 'Leave your ground, draw a loop and come home to claim everything inside it.',
+    icon: Icons.format_paint,
+    colors: const [Color(0xFF2F80ED), Color(0xFFFF8A3D)],
+    scoreKey: 'turf_grab',
+    howToPlay: 'Swipe to steer',
+    tips: const [
+      'Outside your ground you leave a trail. Get home to claim it.',
+      'Run over a rival’s trail to knock them out (+50).',
+      'If anyone touches your trail, or you hit the edge, you’re out.',
+      'Score is 10 points per percent of the field you hold at your biggest.',
+    ],
+    build: (e) {
+      final game = TurfGrabGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Biggest', '${game.bestPercent.toStringAsFixed(1)}%'),
+          ('Knockouts', '${game.knockouts}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Spiral Drop',
+    subtitle: 'Spin the spiral tower so the bouncing ball drops through the gaps. Avoid the red!',
+    icon: Icons.sports_baseball,
+    colors: const [Color(0xFFFF6FB5), Color(0xFF3A2A7A)],
+    scoreKey: 'spiral_drop',
+    howToPlay: 'Drag left and right to spin the tower',
+    tips: const [
+      'Line up a gap under the ball to fall to the next ring.',
+      'Landing on red ends the run.',
+      'Fall through 3 rings without bouncing and the ball catches fire: it smashes through anything, even red.',
+      'Each ring scores more the longer your streak.',
+    ],
+    build: (e) {
+      final game = SpiralDropGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Rings', '${game.spiral.ringsPassed}')]));
+    },
+  ),
+  _Entry(
+    title: 'Star Patrol',
+    subtitle: 'Your ship fires on its own. Dodge, aim and blast waves of invaders, with a boss every fifth wave.',
+    icon: Icons.rocket_launch,
+    colors: const [Color(0xFF29B6F6), Color(0xFF070B1E)],
+    scoreKey: 'star_patrol',
+    howToPlay: 'Drag left and right to steer',
+    tips: const [
+      'Red saucers fly straight, green bugs weave, purple gunners stop and shoot at you.',
+      'Grab power-ups: 3 for triple shot, S for a shield that takes one hit.',
+      'You have 3 lives, with a moment of safety after each hit.',
+      'Arrow keys or A/D work too.',
+    ],
+    build: (e) {
+      final game = StarPatrolGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Wave', '${game.battle.wave}'),
+          ('Kills', '${game.battle.kills}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Wau Glide',
+    subtitle: 'Tap to lift your wau bulan kite through the bamboo. Grab ketupat for bonus points.',
+    icon: Icons.paragliding,
+    colors: const [Color(0xFFE53935), Color(0xFF7EC8F2)],
+    scoreKey: 'wau_glide',
+    howToPlay: 'Tap to lift the kite',
+    tips: const [
+      'Each tap gives a lift; gravity does the rest.',
+      'Gaps get narrower and the wind faster as you go.',
+      'Every gap is 1 point. A ketupat is worth 3.',
+      'Space or the up arrow works too.',
+    ],
+    build: (e) {
+      final game = WauGlideGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Gaps', '${game.glide.passed}'),
+          ('Ketupat', '${game.glide.treats}'),
+        ]),
+      );
+    },
+  ),
 ];
 
 /// Traditional and themed games from Malaysia, shown in their own section.
@@ -359,7 +490,7 @@ final List<_Entry> _malaysianGames = [
     howToPlay: 'Tap a piece, then tap where to move',
     tips: const [
       'Pieces move forward diagonally but capture in any direction.',
-      'If you can capture, you must, and keep jumping while you can.',
+      'Capturing is your choice. Once you start, keep jumping while you can.',
       'Reach the far row to crown a haji: it flies any distance.',
       'Win by leaving the computer with no moves.',
     ],
@@ -415,8 +546,189 @@ final List<_Entry> _malaysianGames = [
   ),
 ];
 
+/// Board, dice and puzzle classics from around the world.
+final List<_Entry> _classicGames = [
+  _Entry(
+    title: 'Chess',
+    subtitle: 'The classic battle of kings. Outthink the computer and checkmate its king.',
+    icon: Icons.castle,
+    colors: const [Color(0xFF3B5B4A), Color(0xFFD9C7A8)],
+    accent: const Color(0xFF4F7A5F),
+    scoreKey: 'chess',
+    howToPlay: 'Tap a piece, then tap where to move',
+    tips: const [
+      'You play white and move first.',
+      'Each capture scores its value: pawn 10, knight or bishop 30, rook 50, queen 90.',
+      'Pawns that reach the far side become queens.',
+      'Checkmate scores 300. A draw scores 50.',
+    ],
+    build: (e) {
+      final game = ChessGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Taken', '${game.takenByPlayer.length}'),
+          ('Lost', '${game.takenByComputer.length}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Reversi',
+    subtitle: 'Trap the computer’s discs between yours to flip them. Most discs at the end wins.',
+    icon: Icons.contrast,
+    colors: const [Color(0xFF1F8A5B), Color(0xFF0F2A22)],
+    scoreKey: 'reversi',
+    howToPlay: 'Tap a dotted square to place a disc',
+    tips: const [
+      'Every move must flip at least one disc.',
+      'Corners can never be flipped back. Grab them!',
+      'Avoid the squares right next to an empty corner.',
+      'Each disc you flip scores 1. Winning adds 100 plus 2 per disc ahead.',
+    ],
+    build: (e) {
+      final game = ReversiGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Yours', '${game.reversi.count(1)}'),
+          ('Computer', '${game.reversi.count(-1)}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Ludo',
+    subtitle: 'Roll the die and race your four tokens home before three computer players.',
+    icon: Icons.casino,
+    colors: const [Color(0xFFE53935), Color(0xFF1E88E5)],
+    scoreKey: 'ludo',
+    howToPlay: 'Tap to roll, then tap a glowing token',
+    tips: const [
+      'Roll a 6 to bring a token out of your yard.',
+      'Land on a rival to send it home. Stars and start squares are safe.',
+      'A 6, a capture or getting home earns another roll.',
+      'You need the exact number to reach home.',
+    ],
+    build: (e) {
+      final game = LudoGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Home', '${game.ludo.homeCount(0)}/4'),
+          ('Captures', '${game.captures}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Snakes & Ladders',
+    subtitle: 'Climb the ladders, dodge the snakes, and be first to reach square 100.',
+    icon: Icons.stairs,
+    colors: const [Color(0xFF7CB342), Color(0xFFFFD9A0)],
+    accent: const Color(0xFF558B2F),
+    scoreKey: 'snakes_ladders',
+    howToPlay: 'Tap to roll the die',
+    tips: const [
+      'Land at the bottom of a ladder to climb it.',
+      'Land on a snake’s head and slide down to its tail.',
+      'You need the exact roll for 100. Extra steps bounce back.',
+      'Winning in fewer rolls scores more.',
+    ],
+    build: (e) {
+      final game = SnakesLaddersGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Square', '${game.board.positions[0]}'),
+          ('Ladders', '${game.ladders}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Dots & Boxes',
+    subtitle: 'Take turns joining dots. Close a box to claim it and go again.',
+    icon: Icons.grid_4x4,
+    colors: const [Color(0xFF3FA9F5), Color(0xFFFF6B6B)],
+    scoreKey: 'dots_boxes',
+    howToPlay: 'Tap between two dots to draw a line',
+    tips: const [
+      'Drawing the fourth side of a box claims it and gives you another turn.',
+      'Don’t draw the third side of a box. The computer will take it.',
+      'Late in the game, give away the shortest chain you can.',
+      'Each box scores 10. Winning adds 100 plus 5 per box ahead.',
+    ],
+    build: (e) {
+      final game = DotsBoxesGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Yours', '${game.dots.score(1)}'),
+          ('Computer', '${game.dots.score(-1)}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Sudoku',
+    subtitle: 'Fill the grid so every row, column and box has 1 to 9. Each level gets harder.',
+    icon: Icons.grid_3x3,
+    colors: const [Color(0xFF7C5CFF), Color(0xFFF3F0FA)],
+    scoreKey: 'sudoku',
+    howToPlay: 'Tap a square, then tap a number',
+    tips: const [
+      'Every puzzle has exactly one answer, so you never need to guess.',
+      'Three wrong numbers and the run is over.',
+      'Finishing a row, column or box scores a bonus.',
+      'Solve quickly for a time bonus, then try a harder grid.',
+    ],
+    build: (e) {
+      final game = SudokuGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Level', '${game.level}'),
+          ('Mistakes', '${game.mistakes}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Word Search',
+    subtitle: 'Find the hidden words before time runs out. Themes switch between English and Malay.',
+    icon: Icons.abc,
+    colors: const [Color(0xFF8D6E63), Color(0xFFFFE57F)],
+    scoreKey: 'word_search',
+    howToPlay: 'Drag across a word, or tap its first and last letter',
+    tips: const [
+      'Words run across and down at first, then diagonally, then backwards too.',
+      'Each word scores 10 per letter.',
+      'Find them all for a level bonus plus 2 per second left.',
+      'Run out of time and the game ends.',
+    ],
+    build: (e) {
+      final game = WordSearchGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Level', '${game.level}'),
+          ('Words', '${game.wordsFound}'),
+        ]),
+      );
+    },
+  ),
+];
+
 /// Every game, for counting best scores.
-List<_Entry> get _allGames => [..._games, ..._malaysianGames];
+List<_Entry> get _allGames => [..._games, ..._malaysianGames, ..._classicGames];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -514,6 +826,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   const SizedBox(height: 16),
                   for (var i = 0; i < _malaysianGames.length; i++) ...[
                     _staggered(_games.length + 2 + i, _card(_malaysianGames[i])),
+                    const SizedBox(height: 14),
+                  ],
+                  const SizedBox(height: 14),
+                  _staggered(
+                    _games.length + _malaysianGames.length + 2,
+                    const _SectionHeader(title: 'Board & Puzzle Classics', subtitle: 'Favourites played all over the world'),
+                  ),
+                  const SizedBox(height: 16),
+                  for (var i = 0; i < _classicGames.length; i++) ...[
+                    _staggered(_games.length + _malaysianGames.length + 3 + i, _card(_classicGames[i])),
                     const SizedBox(height: 14),
                   ],
                 ],

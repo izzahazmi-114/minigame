@@ -158,6 +158,8 @@ class OrbitHopGame extends FlameGame with TapCallbacks, MiniGame<World> {
       final targetY = anchorPlanet.position.y - viewSize.y * 0.22;
       final view = camera.viewfinder.position;
       view.y += (targetY - view.y) * min(1.0, dt * 3);
+      // The getter returns a copy, so the new position must be assigned back.
+      camera.viewfinder.position = view;
     }
 
     // Drop planets that have fallen far below the screen.
