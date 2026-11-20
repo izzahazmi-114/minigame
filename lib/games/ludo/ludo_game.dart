@@ -193,7 +193,7 @@ class LudoGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     switch (phase) {
       case LudoPhase.waitRoll:
-        if (ludo.current != 0 && _timer > 0.45) _startRoll();
+        if (ludo.current != 0 && _timer > 0.8) _startRoll();
       case LudoPhase.rolling:
         if ((_timer * 14).floor() != ((_timer - dt) * 14).floor()) dieFace = _rng.nextInt(6) + 1;
         if (_timer > 0.5) {
@@ -202,7 +202,7 @@ class LudoGame extends FlameGame with TapCallbacks, MiniGame<World> {
         }
       case LudoPhase.choose:
         final options = ludo.movable;
-        if (ludo.current != 0 && _timer > 0.35) {
+        if (ludo.current != 0 && _timer > 0.7) {
           _move(ludoAiChoose(ludo));
         } else if (ludo.current == 0 && options.length == 1 && _timer > 0.35) {
           _move(options.single);

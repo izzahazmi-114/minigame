@@ -25,7 +25,12 @@ class DrawItOutGame extends FlameGame with DragCallbacks, TapCallbacks, MiniGame
   static const double scale = 40;
   static const double buttonY = 345;
   static const int setSize = 8;
-  static const List<String> setNames = ['Basics', 'Tricky', 'Brain teasers'];
+  static const List<String> setNames = ['Basics', 'Tricky', 'Brain teasers', 'Expert'];
+
+  /// The level picker shows this many sets per page.
+  static const int setsPerPage = 3;
+  static const Offset prevPage = Offset(-168, -226);
+  static const Offset nextPage = Offset(168, -226);
 
   final List<DrawLevel> levels;
   final ValueNotifier<String> status = ValueNotifier('');
@@ -35,6 +40,11 @@ class DrawItOutGame extends FlameGame with DragCallbacks, TapCallbacks, MiniGame
 
   DrawPuzzle? puzzle;
   int levelIndex = 0;
+
+  /// Which page of the level picker is showing.
+  int pickerPage = 0;
+  int get pageCount => ((levels.length / setSize).ceil() / setsPerPage).ceil();
+  bool onPage(int i) => i ~/ setSize ~/ setsPerPage == pickerPage;
 
   /// Seconds the hint ghost has left on screen.
   double hintTime = 0;
@@ -92,6 +102,7 @@ class DrawItOutGame extends FlameGame with DragCallbacks, TapCallbacks, MiniGame
   void _closeLevel() {
     puzzle?.dispose();
     puzzle = null;
+    pickerPage = levelIndex ~/ setSize ~/ setsPerPage;
     _solvedAt = null;
     _failedAt = null;
     hintTime = 0;
@@ -132,7 +143,7 @@ class DrawItOutGame extends FlameGame with DragCallbacks, TapCallbacks, MiniGame
 
   /// Where level tile [i] sits on the picker.
   static Offset tileCenter(int i) {
-    final set = i ~/ setSize, k = i % setSize;
+    final set = i ~/ setSize % setsPerPage, k = i % setSize;
     final row = k ~/ 4, col = k % 4;
     return Offset(-138 + col * 92.0, -186 + set * 184.0 + 46 + row * 80.0);
   }
@@ -142,7 +153,18 @@ class DrawItOutGame extends FlameGame with DragCallbacks, TapCallbacks, MiniGame
     if (paused || isGameOver.value) return;
     final p = camera.globalToLocal(event.canvasPosition);
     if (selecting) {
+      if (pickerPage > 0 && _hit(p, prevPage, 60, 60)) {
+        pickerPage--;
+        sfx(Sfx.flip);
+        return;
+      }
+      if (pickerPage < pageCount - 1 && _hit(p, nextPage, 60, 60)) {
+        pickerPage++;
+        sfx(Sfx.flip);
+        return;
+      }
       for (var i = 0; i < levels.length; i++) {
+        if (!onPage(i)) continue;
         if (_hit(p, tileCenter(i), 76, 76)) {
           if (isUnlocked(i)) {
             openLevel(i);
@@ -326,10 +348,18 @@ class DrawView extends Component with HasGameReference<DrawItOutGame> {
     final g = game;
     _text(canvas, 'Draw It Out', const Offset(0, -226), 30, pencil);
     for (var set = 0; set < DrawItOutGame.setNames.length; set++) {
-      final y = -186 + set * 184.0;
+      if (set ~/ DrawItOutGame.setsPerPage != g.pickerPage) continue;
+      final y = -186 + set % DrawItOutGame.setsPerPage * 184.0;
       _text(canvas, DrawItOutGame.setNames[set], Offset(-150, y), 18, const Color(0xFF7A7A86), align: TextAlign.left);
     }
+    // Page arrows.
+    if (g.pickerPage > 0) _text(canvas, '‹', DrawItOutGame.prevPage, 44, pencil);
+    if (g.pickerPage < g.pageCount - 1) {
+      _text(canvas, '›', DrawItOutGame.nextPage, 44, pencil);
+      _text(canvas, 'more', DrawItOutGame.nextPage.translate(0, 26), 11, const Color(0xFF7A7A86));
+    }
     for (var i = 0; i < g.levels.length; i++) {
+      if (!g.onPage(i)) continue;
       final c = DrawItOutGame.tileCenter(i);
       final open = g.isUnlocked(i);
       final tilt = sin(i * 1.7) * 0.05;

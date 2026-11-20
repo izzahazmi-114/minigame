@@ -131,7 +131,7 @@ class ReversiGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     if (reversi.turn == -1) {
       _thinkTimer += dt;
-      if (_thinkTimer > 0.5) {
+      if (_thinkTimer > 0.9) {
         _thinkTimer = 0;
         _play(ai.choose(reversi));
       }

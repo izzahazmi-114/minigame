@@ -1,14 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../games/baling_selipar/baling_selipar_game.dart';
+import '../games/big_two/big_two_game.dart';
+import '../games/block_puzzle/block_puzzle_game.dart';
+import '../games/gasing/gasing_game.dart';
+import '../games/kampung_defence/kampung_defence_game.dart';
+import '../games/kampung_defence/td_logic.dart';
+import '../games/sea_battle/sea_battle_game.dart';
+import '../games/make24/make24_game.dart';
+import '../games/lanterns/lanterns_game.dart';
+import '../games/kucing_snack/kucing_snack_game.dart';
+import '../games/hanoi/hanoi_game.dart';
+import '../games/carrom/carrom_game.dart';
 import '../games/chess/chess_game.dart';
 import '../games/color_flood/color_flood_game.dart';
 import '../games/congkak/congkak_game.dart';
 import '../games/congkak/congkak_logic.dart';
 import '../games/crystal_drift/crystal_drift_game.dart';
+import '../games/cup_shuffle/cup_shuffle_game.dart';
 import '../games/dam_haji/dam_haji_game.dart';
 import '../games/dots_boxes/dots_boxes_game.dart';
+import '../games/draw_bridge/draw_bridge_game.dart';
 import '../games/draw_it_out/draw_it_out_game.dart';
+import '../games/matchstick/match_logic.dart';
+import '../games/matchstick/matchstick_game.dart';
+import '../games/maze_runner/maze_runner_game.dart';
 import '../games/dungeon_dash/dungeon_dash_game.dart';
 import '../games/fishing_pond/fishing_pond_game.dart';
 import '../games/fold_punch/fold_punch_game.dart';
@@ -16,6 +32,7 @@ import '../games/four_in_a_row/four_in_a_row_game.dart';
 import '../games/fruit_merge/fruit.dart';
 import '../games/fruit_merge/fruit_merge_game.dart';
 import '../games/guli/guli_game.dart';
+import '../games/hartanah/hartanah_game.dart';
 import '../games/highway_dash/highway_dash_game.dart';
 import '../games/laser_lab/laser_lab_game.dart';
 import '../games/last_card/last_card_game.dart';
@@ -29,6 +46,7 @@ import '../games/pasar_malam/pasar_malam_game.dart';
 import '../games/picture_logic/picture_logic_game.dart';
 import '../games/pipe_flow/pipe_flow_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
+import '../games/reaction_duel/reaction_duel_game.dart';
 import '../games/reversi/reversi_game.dart';
 import '../games/rope_swing/rope_swing_game.dart';
 import '../games/snake_garden/snake_garden_game.dart';
@@ -37,9 +55,12 @@ import '../games/star_patrol/star_patrol_game.dart';
 import '../games/spiral_drop/spiral_drop_game.dart';
 import '../games/stack_tower/stack_tower_game.dart';
 import '../games/sudoku/sudoku_game.dart';
+import '../games/tangram/tangram_game.dart';
+import '../games/tangram/tangram_logic.dart';
 import '../games/teh_tarik/teh_tarik_game.dart';
 import '../games/tile_rush/tile_rush_game.dart';
 import '../games/turf_grab/turf_grab_game.dart';
+import '../games/ultimate_ttt/ultimate_ttt_game.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
@@ -579,6 +600,61 @@ final List<_Entry> _malaysianGames = [
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Served', '${game.pasar.served}')]));
     },
   ),
+  _Entry(
+    title: 'Carrom',
+    subtitle: 'Flick the striker to pocket your white coins before the computer sinks its black ones.',
+    icon: Icons.adjust,
+    colors: const [Color(0xFF8D6E63), Color(0xFFF3D9A4)],
+    accent: const Color(0xFF6D4C41),
+    scoreKey: 'carrom',
+    howToPlay: 'Slide the striker along your line, then drag back from it to shoot',
+    tips: const [
+      'Pocket a white coin and you shoot again.',
+      'Pocketing the striker is a foul: one of your coins comes back.',
+      'Pocket the red queen, then cover it with a white coin in the next shot.',
+      'First to clear all their coins wins.',
+    ],
+    build: (e) {
+      final game = CarromGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Yours', '${game.match.playerCoins}/9'), ('Computer', '${game.match.computerCoins}/9')]));
+    },
+  ),
+  _Entry(
+    title: 'Gasing Battle',
+    subtitle: 'Launch your spinning top into the bowl and knock rivals out. Beat 8 kampung champions.',
+    icon: Icons.toys,
+    colors: const [Color(0xFF8D5A2B), Color(0xFFFFE082)],
+    scoreKey: 'gasing',
+    howToPlay: 'Pull back and let go to launch. Swipe or tap to dash.',
+    tips: const [
+      'Serang hits hard, Bertahan is heavy, Tahan Lama spins the longest.',
+      'Pull back further for a faster launch and more spin.',
+      'Dash into your rival to knock them toward the rim. Each dash costs a little spin.',
+      'A top that leaves the bowl or stops spinning loses. Best of 3 rounds.',
+    ],
+    build: (e) {
+      final game = GasingGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Rivals beaten', '${game.beaten}'), ('Rounds won', '${game.roundsWon}')]));
+    },
+  ),
+  _Entry(
+    title: 'Kampung Defence',
+    subtitle: 'Build lastik, sumpit and bamboo cannons to stop monkeys, boars, crows and tigers.',
+    icon: Icons.shield,
+    colors: const [Color(0xFF2F5A2A), Color(0xFFC9A26B)],
+    scoreKey: 'kampung_defence',
+    howToPlay: 'Tap grass to build, then start the wave',
+    tips: const [
+      'Lastik shoots fast. Sumpit slows animals down. Meriam Buluh blasts groups, but can’t hit crows.',
+      'Build at corners: towers there cover more of the path.',
+      'Tap a tower to upgrade it or sell it.',
+      'Survive all 15 waves. Tigers come in waves 10 and 15!',
+    ],
+    build: (e) {
+      final game = KampungDefenceGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Wave', '${game.td.wave}/${TdGame.totalWaves}'), ('Kills', '${game.td.kills}')]));
+    },
+  ),
 ];
 
 /// Board, dice and puzzle classics from around the world.
@@ -803,6 +879,97 @@ final List<_Entry> _classicGames = [
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Moves', '${game.board.moves}'), ('Wins', '${game.wins}')]));
     },
   ),
+  _Entry(
+    title: 'Hartanah Tycoon',
+    subtitle: 'Buy Malaysian towns, collect rent, build houses and make deals. Richest after 20 rounds wins.',
+    icon: Icons.location_city,
+    colors: const [Color(0xFF1F5A4C), Color(0xFFFFC93C)],
+    scoreKey: 'hartanah',
+    howToPlay: 'Roll, buy the towns you land on, then build and trade',
+    tips: const [
+      'Own every town of one colour to double its rent and start building.',
+      'Four houses become a tower, with the biggest rent on the board.',
+      'Use Trade to offer a town or cash for the town that finishes your set.',
+      'Keep some cash: if you can’t pay, houses and towns are sold at half price.',
+      'Nasib cards can help or hurt. Banjir sends you to the Traffic Jam for a turn.',
+    ],
+    build: (e) {
+      final game = HartanahGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Place', game.finalRank == 0 ? '-' : '#${game.finalRank}'), ('Worth', '\$${game.logic.netWorth(0)}')]));
+    },
+  ),
+  _Entry(
+    title: 'Ultimate Tic-Tac-Toe',
+    subtitle: 'Nine boards in one. Where you play decides where your opponent plays next.',
+    icon: Icons.grid_on,
+    colors: const [Color(0xFF3A4284), Color(0xFFFF6B6B)],
+    scoreKey: 'ultimate_ttt',
+    howToPlay: 'Tap a square in a glowing board',
+    tips: const [
+      'Three in a row wins a small board. Three small boards in a row wins the game.',
+      'The square you pick sends your opponent to the matching board.',
+      'If that board is already won or full, they can play anywhere.',
+      'Beat the computer to score: harder levels and faster wins score more.',
+    ],
+    build: (e) {
+      final game = UltimateTttGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Moves', '${game.board.moves}'), ('Wins', '${game.wins}')]));
+    },
+  ),
+  _Entry(
+    title: 'Reaction Duel',
+    subtitle: 'Wait for green, then tap first! Two players on one phone, or beat the computer.',
+    icon: Icons.bolt,
+    colors: const [Color(0xFF2ECC71), Color(0xFFFF6B6B)],
+    scoreKey: 'reaction_duel',
+    howToPlay: 'Tap the moment the circle turns green',
+    tips: const [
+      'Two players: hold the phone flat between you. Red taps the bottom half, Blue the top.',
+      'Tap before green and the point goes to your opponent.',
+      'From round 3 an orange circle may flash first. It’s a trick: don’t tap!',
+      'First to 5 wins. Against the computer, faster taps score more.',
+    ],
+    build: (e) {
+      final game = ReactionDuelGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Score', '${game.match.points[0]} – ${game.match.points[1]}'), ('Best', game.match.bestMs[0] == null ? '-' : '${game.match.bestMs[0]} ms')]));
+    },
+  ),
+  _Entry(
+    title: 'Big Two',
+    subtitle: 'Cap Sa against three computers. Beat the cards on the table and empty your hand first.',
+    icon: Icons.style,
+    colors: const [Color(0xFF0D4F3C), Color(0xFFD32F2F)],
+    scoreKey: 'big_two',
+    howToPlay: 'Tap cards to pick them, then Play or Pass',
+    tips: const [
+      'Order: 3 is lowest, then up to A, and 2 is highest. Suits: ♦ ♣ ♥ ♠.',
+      'Match the table: a single, a pair, three of a kind or five cards.',
+      'Five-card hands: straight < flush < full house < four of a kind < straight flush.',
+      'Whoever holds 3♦ starts. Cards left at the end cost points.',
+    ],
+    build: (e) {
+      final game = BigTwoGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Your points', '${game.logic.totals[0]}'), ('Rounds', '${game.logic.round}/${BigTwoGame.rounds}')]));
+    },
+  ),
+  _Entry(
+    title: 'Sea Battle',
+    subtitle: 'Hunt down the computer’s hidden fleet before it finds yours.',
+    icon: Icons.directions_boat,
+    colors: const [Color(0xFF1565C0), Color(0xFF0B3C5D)],
+    scoreKey: 'sea_battle',
+    howToPlay: 'Tap a square in the enemy waters to fire',
+    tips: const [
+      'Shuffle your fleet until you like it, then start.',
+      'A hit glows orange. Fire next to it to find the rest of the ship.',
+      'Ships never touch each other, so the squares around a sunk ship are empty.',
+      'Win with fewer shots for a bigger score.',
+    ],
+    build: (e) {
+      final game = SeaBattleGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Shots', '${game.shots}'), ('Hits', '${game.hitsMade}')]));
+    },
+  ),
 ];
 
 /// Different ways to play Last Card, each with its own best score.
@@ -935,7 +1102,7 @@ _Entry _variant({
 final List<_Entry> _brainPuzzles = [
   _Entry(
     title: 'Draw It Out',
-    subtitle: 'Draw lines that become real objects. Bridges, ramps and pendulums solve 24 physics puzzles.',
+    subtitle: 'Draw lines that become real objects. Bridges, ramps and pendulums solve 32 physics puzzles.',
     icon: Icons.draw,
     colors: const [Color(0xFF1E4FD8), Color(0xFFBFD7EA)],
     scoreKey: 'draw_it_out',
@@ -974,6 +1141,188 @@ final List<_Entry> _brainPuzzles = [
     build: (e) {
       final game = FoldPunchGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Round', '${game.round}'), ('Right', '${game.correctCount}')]));
+    },
+  ),
+  _Entry(
+    title: 'Kucing Snack',
+    subtitle: 'Snip the strings so the fish snack swings into the hungry cat’s mouth.',
+    icon: Icons.pets,
+    colors: const [Color(0xFFFFA040), Color(0xFFF6E7C8)],
+    accent: const Color(0xFFE07B20),
+    scoreKey: 'kucing_snack',
+    howToPlay: 'Swipe across a string to cut it. Tap a bubble to pop it.',
+    tips: const [
+      'Let the snack swing first. When you cut matters!',
+      'Bubbles float the snack up; hooks grab it as it passes.',
+      'Watch out for spikes.',
+      'Collect all three stars for the best score.',
+    ],
+    build: (e) {
+      final game = KucingSnackGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Level', '${game.levelIndex + 1}'), ('Stars', '${game.totalStars}')]));
+    },
+  ),
+  _Entry(
+    title: 'Lantern Lights',
+    subtitle: 'Tap a lantern to flip it and its neighbours. Put every lantern out.',
+    icon: Icons.lightbulb,
+    colors: const [Color(0xFFFF8A3D), Color(0xFF2A1F4A)],
+    scoreKey: 'lanterns',
+    howToPlay: 'Tap lanterns until they are all dark',
+    tips: const [
+      'Each tap flips the lantern and the ones above, below, left and right.',
+      'Tapping the same lantern twice undoes it.',
+      'Match the best number of moves for a perfect score.',
+      'Stuck? Hint shows a lantern from the shortest answer.',
+    ],
+    build: (e) {
+      final game = LanternsGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Night', '${game.level}'), ('Hints', '${game.hintsUsed}')]));
+    },
+  ),
+  _Entry(
+    title: 'Tower of Hanoi',
+    subtitle: 'Move the whole stack to the last peg, never a big disc on a small one.',
+    icon: Icons.stacked_bar_chart,
+    colors: const [Color(0xFF8D6E63), Color(0xFFF2E6D0)],
+    accent: const Color(0xFF6D4C41),
+    scoreKey: 'hanoi',
+    howToPlay: 'Tap a peg to lift its top disc, then tap where it goes',
+    tips: const [
+      'Only the top disc of a peg can move.',
+      'A disc can only go on an empty peg or a bigger disc.',
+      'The best answer for n discs takes 2ⁿ − 1 moves.',
+      'Hint shows the best next move.',
+    ],
+    build: (e) {
+      final game = HanoiGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Tower', '${game.level}'), ('Moves', '${game.hanoi.moves}')]));
+    },
+  ),
+  _Entry(
+    title: 'Make 24',
+    subtitle: 'Combine four numbers with + − × ÷ to make exactly 24. Beat the clock!',
+    icon: Icons.calculate,
+    colors: const [Color(0xFF2E5A44), Color(0xFFFFE08A)],
+    scoreKey: 'make24',
+    howToPlay: 'Tap a number, an operation, then another number',
+    tips: const [
+      'Each step joins two numbers into one, until one is left.',
+      'Fractions are fine along the way: 8 ÷ 3 × 3 is still 8.',
+      'Every deal can be solved. Skip costs 10 seconds and shows an answer.',
+      'Solve several in a row for a streak bonus.',
+    ],
+    build: (e) {
+      final game = Make24Game();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Solved', '${game.solved}')]));
+    },
+  ),
+  _Entry(
+    title: 'Tangram',
+    subtitle: 'Fit all seven pieces into the dark silhouette. Eight shapes to solve.',
+    icon: Icons.change_history,
+    colors: const [Color(0xFF4A3B70), Color(0xFFFF6B6B)],
+    scoreKey: 'tangram',
+    howToPlay: 'Drag pieces into the shape and tap one to turn it',
+    tips: const [
+      'All seven pieces are used in every shape, with no overlaps.',
+      'A piece snaps in when it is in the right spot and turned the right way.',
+      'Start with the two big triangles: they only fit in a few places.',
+      'Quicker solves score more. Each hint costs 25 points.',
+    ],
+    build: (e) {
+      final game = TangramGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Solved', '${game.solvedCount}/${tanPuzzles.length}')]));
+    },
+  ),
+  _Entry(
+    title: 'Cup Shuffle',
+    subtitle: 'A ball hides under a cup. Follow it through the shuffle and pick the right one.',
+    icon: Icons.sports_baseball,
+    colors: const [Color(0xFF2E7D5B), Color(0xFFE53935)],
+    scoreKey: 'cup_shuffle',
+    howToPlay: 'Watch the ball, follow its cup, then tap it',
+    tips: const [
+      'Keep your eyes on one cup only. Ignore the others.',
+      'Every level the cups swap more times, and faster.',
+      'A 4th cup joins at level 5 and a 5th at level 10.',
+      'Three wrong picks and the game ends. Three right in a row starts a streak bonus.',
+    ],
+    build: (e) {
+      final game = CupShuffleGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Level', '${game.bestLevel}')]));
+    },
+  ),
+  _Entry(
+    title: 'Draw the Bridge',
+    subtitle: 'Draw bridges and ramps that stay put, then press GO and drive the car to the flag.',
+    icon: Icons.directions_car,
+    colors: const [Color(0xFF1E3A8A), Color(0xFF8FD3FF)],
+    scoreKey: 'draw_bridge',
+    howToPlay: 'Draw with your finger, then tap GO!',
+    tips: const [
+      'Your lines stay fixed in place, like real bridges.',
+      'Avoid steep slopes and sharp bends, or the car may flip.',
+      'Red striped areas don’t take ink. Spikes wreck the car.',
+      'Less ink earns more stars. A hint costs you the third star.',
+    ],
+    build: (e) {
+      final game = DrawBridgeGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Levels', '${game.solvedCount}/${game.levels.length}'), ('Stars', '${game.totalStars}')]));
+    },
+  ),
+  _Entry(
+    title: 'Matchstick Puzzle',
+    subtitle: 'The sum is wrong! Move one or two matches to make it true.',
+    icon: Icons.local_fire_department,
+    colors: const [Color(0xFF3D2A1C), Color(0xFFE8C07D)],
+    scoreKey: 'matchstick',
+    howToPlay: 'Tap a match to pick it up, then tap where it goes',
+    tips: const [
+      'Digits are made like a digital clock: 8 uses all seven matches.',
+      'You can move a match from a number into the + or − sign, and back.',
+      'There can be more than one right answer. Any true sum counts.',
+      'Hint shows a move but halves your points. Skip if you’re stuck.',
+    ],
+    build: (e) {
+      final game = MatchstickGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Solved', '${game.solvedCount}/${matchPuzzles.length}')]));
+    },
+  ),
+  _Entry(
+    title: 'Maze Runner',
+    subtitle: 'Swipe through a fresh maze to the exit before the clock runs out. Coins add time.',
+    icon: Icons.route,
+    colors: const [Color(0xFF14202E), Color(0xFF7FB3FF)],
+    scoreKey: 'maze_runner',
+    howToPlay: 'Swipe to run down a corridor. Keep swiping to turn.',
+    tips: const [
+      'You keep running until a corner or a junction, so one swipe goes far.',
+      'Swipe again while running to take the next turn.',
+      'Coins sit at dead ends and add 3 seconds each. Worth it if close!',
+      'Some later mazes are dark: you only see around you.',
+    ],
+    build: (e) {
+      final game = MazeRunnerGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Mazes', '${game.mazesDone}'), ('Coins', '${game.coinsTaken}')]));
+    },
+  ),
+  _Entry(
+    title: 'Block Puzzle',
+    subtitle: 'Drag shapes onto the 10×10 board. Fill rows and columns to clear them.',
+    icon: Icons.grid_view,
+    colors: const [Color(0xFF1E2A44), Color(0xFFFFC93C)],
+    scoreKey: 'block_puzzle',
+    howToPlay: 'Drag a shape from the tray onto the board',
+    tips: const [
+      'A full row or column clears. Clear several at once for a big bonus.',
+      'Clear lines turn after turn to build a streak.',
+      'Keep space for the big 3×3 square and the long 5-block lines.',
+      'Faded shapes in the tray don’t fit anywhere right now.',
+    ],
+    build: (e) {
+      final game = BlockPuzzleGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Lines', '${game.board.linesCleared}')]));
     },
   ),
 ];

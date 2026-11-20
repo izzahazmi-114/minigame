@@ -242,7 +242,7 @@ class FourInARowGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
 
     if (computerTurn && !board.isOver) {
       _thinkTimer += dt;
-      if (_thinkTimer > 0.5) {
+      if (_thinkTimer > 0.9) {
         _thinkTimer = 0;
         final c = ai!.choose(board);
         hoverCol = c;

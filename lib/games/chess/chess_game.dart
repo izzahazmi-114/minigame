@@ -20,7 +20,7 @@ class ChessSlide {
   final ChessMove move;
   final int piece;
   double t = 0;
-  static const double duration = 0.22;
+  static const double duration = 0.36;
   bool get done => t >= duration;
 }
 
@@ -171,7 +171,7 @@ class ChessGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     if (!chess.whiteToMove) {
       _thinkTimer += dt;
-      if (_thinkTimer > 0.45) {
+      if (_thinkTimer > 0.9) {
         _thinkTimer = 0;
         _play(ai.choose(chess));
       }

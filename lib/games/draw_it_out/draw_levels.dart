@@ -418,4 +418,137 @@ List<DrawLevel> buildLevels() => [
     ],
     starInk: 4.2,
   ),
+  // ---------------- Set 4: Expert ----------------
+  DrawLevel(
+    title: 'Keep the ball off the red floor for 4 seconds',
+    hint: 'Hang a cup between the pegs.',
+    goal: const ProtectGoal('ball', ['red'], 4),
+    lines: [
+      LevelLine([v(-5.2, 7.5), v(5.2, 7.5)], tag: 'red'),
+      peg(-2.0, 2.5),
+      peg(0.4, 2.5),
+    ],
+    things: [Thing('ball', ThingKind.ball, v(-0.8, -3.5))],
+    solution: [
+      [v(-2.6, 1.6), v(-2.2, 2.3), v(-0.8, 2.6), v(0.6, 2.3), v(1.0, 1.6)],
+    ],
+    starInk: 5,
+  ),
+  DrawLevel(
+    title: 'Two gaps: make the ball touch the red wall',
+    hint: 'Each gap needs its own bridge.',
+    goal: const TouchGoal('ball', 'red'),
+    lines: [
+      LevelLine([v(-5, -1.2), v(-3.0, -0.4)]),
+      LevelLine([v(-0.9, 0.0), v(0.9, 0.25)]),
+      LevelLine([v(3.0, 0.5), v(5, 0.5)]),
+      LevelLine([v(4.75, -0.7), v(4.75, 0.5)], tag: 'red'),
+    ],
+    things: [Thing('ball', ThingKind.ball, v(-4.5, -1.45))],
+    solution: [
+      [v(-3.4, -0.75), v(-0.5, -0.28)],
+      [v(0.5, -0.05), v(3.4, 0.25)],
+    ],
+    starStrokes: 2,
+    starInk: 6.5,
+  ),
+  DrawLevel(
+    title: 'Get the ball into the basket on the left',
+    hint: 'A ramp on the pegs sends it the other way.',
+    goal: const ReachGoal('ball', -4.6, 5.9, -2.6, 7.45),
+    lines: [
+      floor(),
+      LevelLine([v(-2.5, 6.0), v(-2.5, 7.5)]),
+      LevelLine([v(-4.7, 5.0), v(-4.7, 7.5)]),
+      peg(2.4, 1.0),
+      peg(-0.6, 3.4),
+    ],
+    things: [Thing('ball', ThingKind.ball, v(2.0, -3.0))],
+    solution: [
+      [v(2.9, 0.55), v(-1.0, 3.25)],
+    ],
+    starInk: 5.5,
+  ),
+  DrawLevel(
+    title: 'Stop the ball in the green zone',
+    hint: 'A little wall on the far side of the dip.',
+    goal: const ReachGoal('ball', -0.8, 4.4, 1.8, 5.4),
+    lines: [
+      LevelLine([v(-5, 1.0), v(-1.0, 5.0), v(1.5, 5.0), v(2.5, 4.4), v(5, 4.4)]),
+    ],
+    things: [Thing('ball', ThingKind.ball, v(-4.6, 0.55))],
+    solution: [
+      [v(1.55, 3.4), v(1.55, 4.75), v(1.0, 4.75)],
+    ],
+    starInk: 2.5,
+  ),
+  DrawLevel(
+    title: 'Stop the rocks reaching the egg for 4 seconds',
+    hint: 'A wide, low wedge on the floor won’t tip over.',
+    goal: const ProtectGoal('egg', ['rock1', 'rock2'], 4),
+    lines: [
+      floor(),
+      LevelLine([v(-5, 3.0), v(-1.5, 7.5)]),
+    ],
+    things: [
+      Thing('egg', ThingKind.egg, v(2.6, 7.13), size: 0.3),
+      Thing('rock1', ThingKind.ball, v(-4.5, 2.4), size: 0.3, density: 2),
+      Thing('rock2', ThingKind.ball, v(-3.9, 3.0), size: 0.3, density: 2),
+    ],
+    solution: [
+      [v(0.2, 7.3), v(1.6, 7.3), v(1.2, 6.2), v(0.2, 7.3)],
+    ],
+    starInk: 4.5,
+  ),
+  DrawLevel(
+    title: 'Knock the far box off the table',
+    hint: 'Swing into the near box and it shoves the far one.',
+    goal: const OffGoal('far'),
+    lines: [
+      LevelLine([v(-1.5, 2.0), v(1.45, 2.0)]),
+    ],
+    pins: [v(-0.6, -1.0)],
+    things: [
+      Thing('near', ThingKind.box, v(0.25, 1.64), size: 0.3, halfHeight: 0.3),
+      Thing('far', ThingKind.box, v(1.3, 1.64), size: 0.3, halfHeight: 0.3),
+    ],
+    solution: [
+      [v(-0.6, -1.0), v(-3.3, -1.0)],
+    ],
+    starInk: 3,
+  ),
+  DrawLevel(
+    title: 'Swing the ball into the basket',
+    hint: 'A long swing from the pin knocks it off the shelf.',
+    goal: const ReachGoal('ball', 1.6, 5.9, 4.0, 7.45),
+    lines: [
+      floor(),
+      LevelLine([v(-1.0, 3.0), v(1.0, 3.0)]),
+      LevelLine([v(1.5, 6.0), v(1.5, 7.5)]),
+      LevelLine([v(4.1, 5.0), v(4.1, 7.5)]),
+    ],
+    pins: [v(0.0, -1.0)],
+    things: [Thing('ball', ThingKind.ball, v(0.3, 2.59))],
+    solution: [
+      [v(0.0, -1.0), v(-3.4, -1.0)],
+    ],
+    starInk: 3.3,
+  ),
+  DrawLevel(
+    title: 'Catch the egg on the side ledge',
+    hint: 'A short slide from the pegs steers it onto the ledge.',
+    goal: const ProtectGoal('egg', ['floor'], 4),
+    lines: [
+      floor(),
+      LevelLine([v(2.0, 3.6), v(4.8, 3.6), v(4.8, 3.0)]),
+      peg(-0.8, 1.6),
+      peg(1.6, 3.0),
+    ],
+    things: [Thing('egg', ThingKind.egg, v(-0.4, -3.2), size: 0.3)],
+    inkLimit: 4,
+    solution: [
+      [v(-1.3, 1.25), v(2.0, 2.75)],
+    ],
+    starInk: 3.8,
+  ),
 ];

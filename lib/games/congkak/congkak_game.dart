@@ -29,6 +29,12 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
   final List<SowEvent> _queue = [];
   double _eventTimer = 0;
   double _thinkTimer = 0;
+
+  /// The hole the computer has chosen, shown glowing for a moment before it
+  /// starts sowing so you can see where its move began.
+  int? aiPick;
+  double _pickTimer = 0;
+  double time = 0;
   double? _endTimer;
   bool _finished = false;
   int _scored = 0;
@@ -79,6 +85,7 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
     _endTimer = null;
     _finished = false;
     _thinkTimer = 0;
+    aiPick = null;
     banner = '';
     handPos = pitPos(3);
     handTarget = handPos.clone();
@@ -129,6 +136,7 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
   @override
   void update(double dt) {
     super.update(dt);
+    time += dt;
     if (isGameOver.value) return;
 
     handPos += (handTarget - handPos) * min(1.0, dt * 18);
@@ -159,10 +167,22 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
     }
 
     if (board.turn == Side.computer) {
+      final pick = aiPick;
+      if (pick != null) {
+        _pickTimer += dt;
+        if (_pickTimer > 0.8) {
+          aiPick = null;
+          play(pick);
+        }
+        return;
+      }
       _thinkTimer += dt;
-      if (_thinkTimer > 0.7) {
+      if (_thinkTimer > 0.9) {
         _thinkTimer = 0;
-        play(ai.choose(board));
+        _pickTimer = 0;
+        aiPick = ai.choose(board);
+        sfx(Sfx.select, volume: 0.5);
+        status.value = 'Computer picks a hole…';
       }
     }
   }
@@ -184,14 +204,16 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
   }
 
   void _apply(SowEvent e) {
-    final pace = _queue.length > 50 ? 0.05 : 0.11;
+    // The computer sows slower, so its moves can be followed.
+    final slow = handSide == Side.computer ? 1.7 : 1.0;
+    final pace = (_queue.length > 50 ? 0.06 : 0.12) * slow;
     switch (e.kind) {
       case SowKind.pickup:
         shown[e.pit] = 0;
         inHand = e.count;
         handTarget = pitPos(e.pit);
         sfx(Sfx.shuffle, volume: 0.5);
-        _eventTimer += 0.28;
+        _eventTimer += 0.3 * slow;
       case SowKind.drop:
         shown[e.pit]++;
         inHand--;
@@ -209,17 +231,17 @@ class CongkakGame extends FlameGame with TapCallbacks, MiniGame<World> {
           if (handSide == Side.player) buzz();
           sfx(Sfx.coin);
         }
-        _eventTimer += 0.35;
+        _eventTimer += 0.4 * slow;
       case SowKind.sweep:
         if (e.pit < 0) {
           // Last seed in the store: show "go again" and keep the turn.
           world.add(FloatingText('Go again!', at: pitPos(Congkak.storeOf(handSide)) + Vector2(0, 46), color: const Color(0xFFB6F09C)));
-          _eventTimer += 0.3;
+          _eventTimer += 0.4 * slow;
           break;
         }
         shown[e.from!] = 0;
         shown[e.pit] += e.count;
-        _eventTimer += 0.25;
+        _eventTimer += 0.3 * slow;
     }
   }
 }
@@ -281,6 +303,16 @@ class CongkakView extends Component with HasGameReference<CongkakGame> {
 
     for (var i = 0; i < Congkak.pitCount; i++) {
       _drawPit(canvas, i);
+    }
+
+    // The hole the computer is about to sow from.
+    final pick = g.aiPick;
+    if (pick != null) {
+      final at = CongkakGame.pitPos(pick).toOffset();
+      canvas.drawCircle(at, CongkakGame.holeRadius + 6 + sin(g.time * 10) * 2, Paint()
+        ..color = const Color(0xFFFF9C8A)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4);
     }
 
     // The hand carrying seeds.

@@ -14,7 +14,7 @@ import 'last_card_logic.dart';
 
 /// A card gliding across the table.
 class CardFlight {
-  CardFlight(this.face, this.from, this.to, {this.delay = 0, this.onDone});
+  CardFlight(this.face, this.from, this.to, {this.delay = 0, this.onDone, this.duration = 0.3});
 
   /// The face to show, or null to show a card back.
   final CardFace? face;
@@ -23,7 +23,7 @@ class CardFlight {
   double delay;
   final void Function()? onDone;
   double t = 0;
-  static const double duration = 0.3;
+  final double duration;
   bool get done => t >= duration;
   Vector2 get position => from + (to - from) * Curves.easeOutCubic.transform((t / duration).clamp(0.0, 1.0));
 }
@@ -62,6 +62,19 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
   /// Who last added to the draw stack, for scoring.
   int? _lastStacker;
   double _aiTimer = 0;
+
+  /// Seconds left of a pause after a big moment (a swap, a flip, a +4), so
+  /// you can see what happened before the next computer moves.
+  double hold = 0;
+
+  /// How long a computer thinks before its move, and how long its card takes
+  /// to reach the pile.
+  static const double thinkTime = 1.15;
+  static const double computerFlight = 0.6;
+
+  /// A line describing the last move, shown on the table until the next one.
+  String lastMove = '';
+  double lastMoveAge = 9;
   double? _endTimer;
   String banner = '';
   int cardsPlayed = 0;
@@ -112,6 +125,9 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
     pendingTarget = null;
     _lastStacker = null;
     _aiTimer = 0;
+    hold = 0;
+    lastMove = '';
+    lastMoveAge = 9;
     _endTimer = null;
     banner = '';
     cardsPlayed = 0;
@@ -267,7 +283,7 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
       addScore(10);
       buzz(heavy: true);
     }
-    flights.add(CardFlight(table.face(c), from.clone(), discardPos.clone(), onDone: () {
+    flights.add(CardFlight(table.face(c), from.clone(), discardPos.clone(), duration: who == 0 ? 0.3 : computerFlight, onDone: () {
       hiddenId = null;
       // Someone else may have played first while it flew; then it's too late.
       if (!table.jumpCards(who).contains(c)) {
@@ -275,6 +291,7 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
         return;
       }
       _effects(table.jumpIn(who, c));
+      lastMove = lastMove.replaceFirst(' played ', ' jumped in with ');
     }));
   }
 
@@ -298,6 +315,9 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
     } else if (drawn.length > 2) {
       world.add(FloatingText('Drew ${drawn.length}', at: _labelSpot(who), color: const Color(0xFFFFFFFF), fontSize: 18));
     }
+    final n = drawn.length;
+    _log('${names[who]} drew $n card${n == 1 ? '' : 's'}${stack > 0 ? ' from the stack' : ''}');
+    if (stack > 0 || n > 2) hold = max(hold, 0.6 + 0.08 * n);
     _aiTimer = 0;
     _afterAction();
   }
@@ -305,7 +325,7 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void _play(int who, PlayCard c, {CardColour? colour, int? target}) {
     hiddenId = c.id;
     final from = who == 0 ? handPositions()[table.hands[0].indexOf(c)] : seats[who];
-    flights.add(CardFlight(table.face(c), from.clone(), discardPos.clone(), onDone: () => _land(c, colour, target)));
+    flights.add(CardFlight(table.face(c), from.clone(), discardPos.clone(), duration: who == 0 ? 0.3 : computerFlight, onDone: () => _land(c, colour, target)));
   }
 
   /// Where to put a message about player [p].
@@ -318,9 +338,12 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
   }
 
   void _effects(PlayResult r) {
+    final victim = r.victim;
     final c = r.card;
     final who = r.player;
     sfx(Sfx.card);
+    _log(_describePlay(r));
+    if (who != 0) hold = max(hold, 0.35);
     if (who == 0) {
       cardsPlayed++;
       addScore(2);
@@ -350,7 +373,6 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
       sfx(Sfx.hit);
       world.add(FloatingText('Stack +${r.stacked}', at: Vector2(0, -130), color: const Color(0xFFFFD447), fontSize: 24));
     }
-    final victim = r.victim;
     if (victim != null) {
       sfx(Sfx.shuffle);
       world.add(FloatingText('+${r.victimDrew}', at: _labelSpot(victim), color: const Color(0xFFFFFFFF), fontSize: 26));
@@ -372,13 +394,84 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
     if (r.discarded > 0) world.add(FloatingText('Dropped ${r.discarded} more!', at: _labelSpot(who), color: const Color(0xFFB9F6CA), fontSize: 18));
     if (r.swappedWith != null) {
       sfx(Sfx.shuffle);
-      world.add(FloatingText('${names[who]} swapped with ${names[r.swappedWith!]}', at: Vector2(0, -130), color: const Color(0xFFFFFFFF), fontSize: 22));
+      final other = r.swappedWith!;
+      world.add(FloatingText('${names[who]} swapped with ${names[other]}', at: Vector2(0, -130), color: const Color(0xFFFFFFFF), fontSize: 22, rise: 20, life: 2.2));
+      _swapFlights(who, other);
+      hold = max(hold, 1.8);
       shake(4);
     }
-    if (r.rotated) sfx(Sfx.shuffle);
-    if (r.rotated) world.add(FloatingText('Hands passed on!', at: Vector2(0, -130), color: const Color(0xFFFFFFFF), fontSize: 22));
+    if (r.rotated) {
+      sfx(Sfx.shuffle);
+      world.add(FloatingText('Hands passed on!', at: Vector2(0, -130), color: const Color(0xFFFFFFFF), fontSize: 22, rise: 20, life: 2.2));
+      for (var p = 0; p < LastCard.players; p++) {
+        _swapFlights(p, (p + table.direction + LastCard.players) % LastCard.players, oneWay: true);
+      }
+      hold = max(hold, 1.8);
+    }
+    if (r.flipped) hold = max(hold, 1.2);
+    if (victim != null || r.penalty > 0 || r.stacked > 0) hold = max(hold, 0.9);
+    if (r.skipped != null || r.skipEveryone || r.reversed) hold = max(hold, 0.7);
     _aiTimer = 0;
     _afterAction();
+  }
+
+  void _log(String text) {
+    lastMove = text;
+    lastMoveAge = 0;
+  }
+
+  /// Card backs flying between two seats, so a swap can be seen.
+  void _swapFlights(int a, int b, {bool oneWay = false}) {
+    for (var k = 0; k < 4; k++) {
+      flights.add(CardFlight(null, seats[a].clone(), seats[b].clone(), delay: 0.08 * k, duration: 0.7));
+      if (!oneWay) flights.add(CardFlight(null, seats[b].clone(), seats[a].clone(), delay: 0.08 * k, duration: 0.7));
+    }
+  }
+
+  String _describePlay(PlayResult r) {
+    final who = r.player;
+    final f = table.face(r.card);
+    var text = '${names[who]} played ${cardName(f)}';
+    if (table.needsColour(r.card)) text += ' → ${table.activeColour.name.toUpperCase()}';
+    final v = r.victim;
+    if (r.swappedWith != null) {
+      text = '${names[who]} swapped hands with ${names[r.swappedWith!]}!';
+    } else if (r.rotated) {
+      text = '${names[who]} played 0: everyone passed their hand on';
+    } else if (v != null) {
+      text += ' · ${names[v]} ${v == 0 ? 'draw' : 'draws'} ${r.victimDrew}';
+    } else if (r.skipped != null) {
+      text += ' · ${names[r.skipped!]} ${r.skipped == 0 ? 'are' : 'is'} skipped';
+    }
+    return text;
+  }
+
+  /// A readable name for a card, like "Red 7" or "Wild +4".
+  static String cardName(CardFace f) {
+    final colour = f.isWild ? '' : '${f.colour.name[0].toUpperCase()}${f.colour.name.substring(1)} ';
+    final kind = switch (f.kind) {
+      CardKind.number => '${f.number}',
+      CardKind.skip => 'Skip',
+      CardKind.reverse => 'Reverse',
+      CardKind.drawTwo => '+2',
+      CardKind.wild => 'Wild',
+      CardKind.wildDrawFour => 'Wild +4',
+      CardKind.drawOne => '+1',
+      CardKind.drawFive => '+5',
+      CardKind.skipEveryone => 'Skip Everyone',
+      CardKind.flip => 'Flip',
+      CardKind.wildDrawTwo => 'Wild +2',
+      CardKind.wildDrawColour => 'Wild Draw Colour',
+      CardKind.drawFour => '+4',
+      CardKind.discardAll => 'Discard All',
+      CardKind.wildReverseDrawFour => 'Wild Reverse +4',
+      CardKind.wildDrawSix => 'Wild +6',
+      CardKind.wildDrawTen => 'Wild +10',
+      CardKind.doubleSkip => 'Double Skip',
+      CardKind.targetedDrawTwo => 'Targeted +2',
+      CardKind.swapHands => 'Swap Hands',
+    };
+    return '$colour$kind';
   }
 
   /// Gives a computer holding a copy of the new top card the chance to
@@ -442,6 +535,7 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
     super.update(dt);
     time += dt;
     flipFlash += dt;
+    lastMoveAge += dt;
     if (isGameOver.value) return;
 
     for (final f in flights.toList()) {
@@ -463,6 +557,10 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
       return;
     }
     if (busy || table.winner != null) return;
+    if (hold > 0) {
+      hold -= dt;
+      return;
+    }
 
     final j = _jumper;
     if (j != null) {
@@ -479,7 +577,7 @@ class LastCardGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     // A computer's turn.
     _aiTimer += dt;
-    if (_aiTimer < 0.75) return;
+    if (_aiTimer < thinkTime) return;
     _aiTimer = 0;
     final who = table.current;
     final hand = table.hands[who];
@@ -603,6 +701,19 @@ class LastCardView extends Component with HasGameReference<LastCardGame> {
       } else {
         drawCardBack(canvas, at, LastCardGame.cardW * 0.8, LastCardGame.cardH * 0.8);
       }
+    }
+
+    // The last move, so nothing a computer does goes unseen.
+    if (g.lastMove.isNotEmpty && g.pendingWild == null) {
+      const at = Offset(0, 122);
+      final fresh = (1 - g.lastMoveAge / 0.6).clamp(0.0, 1.0);
+      final pill = RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: 384, height: 30), const Radius.circular(15));
+      canvas.drawRRect(pill, Paint()..color = Color.lerp(const Color(0x66000000), const Color(0xCC3E2723), fresh)!);
+      canvas.drawRRect(pill, Paint()
+        ..color = Color.fromRGBO(255, 212, 71, 0.25 + 0.75 * fresh)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5);
+      drawCenteredText(canvas, g.lastMove, at, size: g.lastMove.length > 44 ? 12 : 14, color: const Color(0xFFFFFFFF), weight: FontWeight.w800);
     }
 
     if (g.pendingWild != null) _colourPicker(canvas, t.activeColours);

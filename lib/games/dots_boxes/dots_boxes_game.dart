@@ -155,7 +155,7 @@ class DotsBoxesGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     if (dots.turn == -1) {
       _thinkTimer += dt;
-      if (_thinkTimer > 0.4) {
+      if (_thinkTimer > 0.8) {
         _thinkTimer = 0;
         _play(ai.choose(dots));
       }
@@ -216,7 +216,7 @@ class DotsView extends Component with HasGameReference<DotsBoxesGame> {
       if (g.dots.lines[l]) {
         final color = g.lineBy[l] == 1 ? DotsBoxesGame.playerColor : DotsBoxesGame.computerColor;
         var width = 6.0;
-        if (l == g.lastLine && g._lastAge < 0.4) width += (1 - g._lastAge / 0.4) * 5;
+        if (l == g.lastLine && g._lastAge < 1.0) width += (1 - g._lastAge / 1.0) * 6;
         canvas.drawLine(a.toOffset(), b.toOffset(), Paint()
           ..color = color
           ..strokeWidth = width

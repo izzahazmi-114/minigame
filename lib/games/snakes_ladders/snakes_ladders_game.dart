@@ -143,7 +143,7 @@ class SnakesLaddersGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     switch (phase) {
       case SnakesPhase.waitRoll:
-        if (board.current != 0 && _timer > 0.5) _startRoll();
+        if (board.current != 0 && _timer > 0.8) _startRoll();
       case SnakesPhase.rolling:
         if ((_timer * 14).floor() != ((_timer - dt) * 14).floor()) dieFace = _rng.nextInt(6) + 1;
         if (_timer > 0.5) _move();

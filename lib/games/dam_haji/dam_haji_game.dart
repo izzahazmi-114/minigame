@@ -21,7 +21,7 @@ class MoveAnim {
   final Map<Square, int> takenPieces;
   double t = 0;
 
-  double get duration => 0.2 * move.path.length;
+  double get duration => 0.3 * move.path.length;
   bool get done => t >= duration;
 }
 
@@ -40,6 +40,9 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
   Square? selected;
   List<DamMove> legal = [];
   MoveAnim? anim;
+
+  /// The most recent move, marked on the board so you can see what changed.
+  DamMove? lastMove;
   double _thinkTimer = 0;
   double? _endTimer;
   String banner = '';
@@ -69,6 +72,7 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
     dam.reset();
     selected = null;
     anim = null;
+    lastMove = null;
     _thinkTimer = 0;
     _endTimer = null;
     banner = '';
@@ -120,6 +124,7 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final byPlayer = dam.playerTurn;
     final crowned = dam.apply(m);
     anim = MoveAnim(m, piece, taken);
+    lastMove = m;
     selected = null;
     sfx(m.isCapture ? Sfx.hit : Sfx.place);
 
@@ -170,7 +175,7 @@ class DamHajiGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
     if (!dam.playerTurn) {
       _thinkTimer += dt;
-      if (_thinkTimer > 0.5) {
+      if (_thinkTimer > 0.9) {
         _thinkTimer = 0;
         _play(ai.choose(dam));
       }
@@ -240,6 +245,16 @@ class DamView extends Component with HasGameReference<DamHajiGame> {
 
     // Last-moved highlight and selection.
     final a = g.anim;
+    final last = g.lastMove;
+    if (last != null) {
+      for (final s in [last.from, ...last.path]) {
+        canvas.drawRect(Rect.fromCenter(center: DamHajiGame.center(s).toOffset(), width: t, height: t), Paint()..color = const Color(0x40FFD447));
+      }
+      canvas.drawRect(Rect.fromCenter(center: DamHajiGame.center(last.to).toOffset(), width: t - 3, height: t - 3), Paint()
+        ..color = const Color(0xAAFFD447)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3);
+    }
     final sel = g.selected;
     if (sel != null) {
       canvas.drawRect(Rect.fromCenter(center: DamHajiGame.center(sel).toOffset(), width: t, height: t), Paint()..color = const Color(0x66FFD447));
