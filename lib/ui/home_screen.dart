@@ -8,6 +8,19 @@ import '../games/kampung_defence/kampung_defence_game.dart';
 import '../games/kampung_defence/td_logic.dart';
 import '../games/sea_battle/sea_battle_game.dart';
 import '../games/make24/make24_game.dart';
+import '../games/code_breaker/code_breaker_game.dart';
+import '../games/echo_lights/echo_lights_game.dart';
+import '../games/math_sprint/math_sprint_game.dart';
+import '../games/spell_it/spell_it_game.dart';
+import '../games/lava_leap/lava_leap_game.dart';
+import '../games/anagram/anagram_game.dart';
+import '../games/typing_race/typing_race_game.dart';
+import '../games/air_hockey/air_hockey_game.dart';
+import '../games/archery/archery_game.dart';
+import '../games/word_chain/word_chain_game.dart';
+import '../games/word_guess/word_guess_game.dart';
+import '../games/word_rain/word_rain_game.dart';
+import '../games/zombie_typer/zombie_typer_game.dart';
 import '../games/lanterns/lanterns_game.dart';
 import '../games/kucing_snack/kucing_snack_game.dart';
 import '../games/hanoi/hanoi_game.dart';
@@ -64,6 +77,8 @@ import '../games/ultimate_ttt/ultimate_ttt_game.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
+import '../stories/ui/stories_home.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/sound.dart';
 import '../shared/mini_game.dart';
 import 'game_screen.dart';
@@ -660,6 +675,43 @@ final List<_Entry> _malaysianGames = [
 /// Board, dice and puzzle classics from around the world.
 final List<_Entry> _classicGames = [
   _Entry(
+    title: 'Air Hockey',
+    subtitle: 'Slam the puck into the goal! Two players on one phone, or play the computer.',
+    icon: Icons.sports_hockey,
+    colors: const [Color(0xFF29B6F6), Color(0xFFFF5252)],
+    scoreKey: 'air_hockey',
+    howToPlay: 'Drag your paddle to hit the puck',
+    tips: const [
+      'Each player keeps to their own half of the table.',
+      'Hit the puck while your paddle is moving for a harder shot.',
+      'Bounce it off the side walls to get past the other paddle.',
+      'First to 7 goals wins. Beating the computer on Hard scores the most.',
+    ],
+    build: (e) {
+      final game = AirHockeyGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Score', '${game.hockey?.score[0] ?? 0} – ${game.hockey?.score[1] ?? 0}')]));
+    },
+  ),
+  _Entry(
+    title: 'Archery',
+    subtitle: 'Ten arrows, a swaying sight and a tricky wind. How close to the gold can you get?',
+    icon: Icons.adjust,
+    colors: const [Color(0xFFFFD600), Color(0xFFE53935)],
+    accent: const Color(0xFFE53935),
+    scoreKey: 'archery',
+    howToPlay: 'Press and hold to draw, drag to aim, let go to shoot',
+    tips: const [
+      'The sight steadies after a second, but your arm tires after four.',
+      'The wind pushes arrows the way the flag points. Aim the other way to make up for it.',
+      'The target moves back after 3, 6 and 8 arrows, and the wind gets stronger.',
+      'The gold scores 10. The tiny inner ring is an X, worth a bonus.',
+    ],
+    build: (e) {
+      final game = ArcheryGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Points', '${game.archery.total}/100'), ('X', '${game.archery.xCount}')]));
+    },
+  ),
+  _Entry(
     title: 'Chess',
     subtitle: 'The classic battle of kings. Outthink the computer and checkmate its king.',
     icon: Icons.castle,
@@ -1218,6 +1270,243 @@ final List<_Entry> _brainPuzzles = [
     },
   ),
   _Entry(
+    title: 'Code Breaker',
+    subtitle: 'Crack the secret colour code. Every guess gives you a clue.',
+    icon: Icons.lock_open,
+    colors: const [Color(0xFF6D4C41), Color(0xFFFDD835)],
+    accent: const Color(0xFF8D6E63),
+    scoreKey: 'code_breaker',
+    howToPlay: 'Tap colours to fill the row, then press Check',
+    tips: const [
+      'A dark pin means one peg is the right colour in the right spot.',
+      'A white pin means one peg is the right colour but in the wrong spot.',
+      'The pins do not tell you which peg they mean. That is the puzzle!',
+      'Levels add repeated colours, then more pegs, then fewer tries. Fail 3 codes and the game ends.',
+    ],
+    build: (e) {
+      final game = CodeBreakerGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Cracked', '${game.cb.cracked}'), ('Level', '${game.cb.level}')]));
+    },
+  ),
+  _Entry(
+    title: 'Echo Lights',
+    subtitle: 'Watch the pads light up, then tap them back in the same order. How long can you go?',
+    icon: Icons.blur_circular,
+    colors: const [Color(0xFF43A047), Color(0xFF1E88E5)],
+    scoreKey: 'echo_lights',
+    howToPlay: 'Watch the pattern, then tap the pads in the same order',
+    tips: const [
+      'Each round adds one more light to the end of the pattern.',
+      'Every pad has its own sound. Listening helps you remember!',
+      'The pattern plays faster as the rounds go on.',
+      'One wrong pad, or 5 seconds without a tap, ends the game.',
+    ],
+    build: (e) {
+      final game = EchoLightsGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Round', '${game.echo.round}')]));
+    },
+  ),
+  _Entry(
+    title: 'Math Sprint',
+    subtitle: 'Quick sums against the clock. Every 5 right answers the questions get harder.',
+    icon: Icons.bolt,
+    colors: const [Color(0xFF14213D), Color(0xFFFFD447)],
+    accent: const Color(0xFF3A6FD8),
+    scoreKey: 'math_sprint',
+    howToPlay: 'Type the answer on the number pad',
+    tips: const [
+      'Your answer is checked as soon as it has enough digits.',
+      'Starts with adding, then takeaway, times and divide.',
+      'A wrong answer costs 3 seconds and breaks your streak.',
+      'Higher levels and longer streaks score more per answer.',
+    ],
+    build: (e) {
+      final game = MathSprintGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Right', '${game.sprint.correct}'),
+          ('Level', '${game.sprint.level}'),
+          ('Best streak', '${game.sprint.bestStreak}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Lava Leap',
+    subtitle: 'The lava is rising! Type the word on the next block to jump up to it.',
+    icon: Icons.keyboard,
+    colors: const [Color(0xFFFF5722), Color(0xFF1A0F14)],
+    accent: const Color(0xFFFF6A00),
+    scoreKey: 'lava_leap',
+    howToPlay: 'Type the word shown on the next block',
+    tips: const [
+      'Finish a word and you jump to that block.',
+      'The lava rises faster the higher you climb.',
+      'Every 10 blocks the words get longer.',
+      'Wrong letters just flash red. Words with no mistakes score extra.',
+    ],
+    build: (e) {
+      final game = LavaLeapGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Height', '${game.leap.at}'),
+          ('Speed', '${game.wpm} wpm'),
+          ('Perfect', '${game.leap.perfectWords}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Zombie Typer',
+    subtitle: 'Zombies are coming for your fence! Type the word on each one to stop it.',
+    icon: Icons.sentiment_very_dissatisfied,
+    colors: const [Color(0xFF2E7D32), Color(0xFF16241A)],
+    accent: const Color(0xFF7CB342),
+    scoreKey: 'zombie_typer',
+    howToPlay: 'Type the word on a zombie to stop it',
+    tips: const [
+      'Your first letter picks the zombie, so finish its word before starting another.',
+      'Fast little zombies have short words. Big ones have long words but walk slowly.',
+      'Each zombie that reaches the fence costs a heart. Lose 3 and it is over.',
+      'Clear a wave for a bonus. Each wave brings more zombies.',
+    ],
+    build: (e) {
+      final game = ZombieTyperGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Wave', '${game.zt.wave}'), ('Stopped', '${game.zt.stopped}')]));
+    },
+  ),
+  _Entry(
+    title: 'Word Rain',
+    subtitle: 'Words fall like rain. Type them to pop them before they fill your bucket.',
+    icon: Icons.water_drop,
+    colors: const [Color(0xFF29B6F6), Color(0xFF1B2838)],
+    accent: const Color(0xFF0288D1),
+    scoreKey: 'word_rain',
+    howToPlay: 'Type a falling word to pop it',
+    tips: const [
+      'Your first letter picks the drop, and the lowest one goes first.',
+      '❄️ Ice drops freeze the rain for 3 seconds.',
+      '☀️ Sun drops pop every word on screen.',
+      'Five drops in the bucket and the game ends. The rain keeps getting faster.',
+    ],
+    build: (e) {
+      final game = WordRainGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Popped', '${game.rain.popped}'), ('Lasted', '${game.rain.time.floor()}s')]));
+    },
+  ),
+  _Entry(
+    title: 'Word Guess',
+    subtitle: 'Find the hidden 5-letter word in 6 tries. Colours tell you how close you are.',
+    icon: Icons.grid_view,
+    colors: const [Color(0xFF43A047), Color(0xFFF59E0B)],
+    scoreKey: 'word_guess',
+    howToPlay: 'Type a 5-letter word and press ⏎',
+    tips: const [
+      'Green: right letter in the right spot.',
+      'Orange: the letter is in the word, but somewhere else.',
+      'Grey: the letter is not in the word.',
+      'Fewer guesses score more. Miss 3 words and the game ends.',
+    ],
+    build: (e) {
+      final game = WordGuessGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Solved', '${game.wg.solved}')]));
+    },
+  ),
+  _Entry(
+    title: 'Word Chain',
+    subtitle: 'Take turns with the computer. Each word starts with the last letter of the one before.',
+    icon: Icons.link,
+    colors: const [Color(0xFF26A69A), Color(0xFF7E57C2)],
+    scoreKey: 'word_chain',
+    howToPlay: 'Type a word that starts with the shown letter, then press ⏎',
+    tips: const [
+      'Words need 3 letters or more and cannot be used twice.',
+      'You have 15 seconds each turn. Run out and you lose a heart.',
+      'Long words score more. End on a hard letter like X or Z to trap the computer!',
+      'Take all 3 of the computer\'s hearts to win.',
+    ],
+    build: (e) {
+      final game = WordChainGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Chain', '${game.wc.chain.length} words')]));
+    },
+  ),
+  _Entry(
+    title: 'Typing Race',
+    subtitle: 'Type the sentence to drive your car. Beat the computer cars to the finish line!',
+    icon: Icons.directions_car_filled,
+    colors: const [Color(0xFFFFC107), Color(0xFF263238)],
+    accent: const Color(0xFFFFA000),
+    scoreKey: 'typing_race',
+    howToPlay: 'Type the highlighted letters, spaces too',
+    tips: const [
+      'Every right letter moves your car forward.',
+      'A wrong key flashes red. Type the right one to keep going.',
+      'Finish in the top 3 to go on to the next race. The cars get faster each time.',
+      'You score by place, plus 2 points for each word per minute.',
+    ],
+    build: (e) {
+      final game = TypingRaceGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Races', '${game.race.race}'),
+          ('Wins', '${game.racesWon}'),
+          ('Top speed', '${game.bestWpm.round()} wpm'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Anagram Scramble',
+    subtitle: 'The letters are all mixed up! Put them back in order before time runs out.',
+    icon: Icons.shuffle,
+    colors: const [Color(0xFF1E3A34), Color(0xFFF2D49B)],
+    accent: const Color(0xFF26A69A),
+    scoreKey: 'anagram',
+    howToPlay: 'Tap the letters in order to spell a word',
+    tips: const [
+      'Any real word that uses every letter counts: ACT is fine for CAT.',
+      'Tap a placed letter to take it back. Shuffle mixes the letters again.',
+      'Each word adds 4 seconds. Every 3 words, the words get one letter longer.',
+      'A hint places the next letter but lowers the points for that word.',
+    ],
+    build: (e) {
+      final game = AnagramGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Solved', '${game.anagram.solved}'), ('Longest', '${game.anagram.length} letters')]));
+    },
+  ),
+  _Entry(
+    title: 'Spell It',
+    subtitle: 'A picture shows a word. Spell it in English or Bahasa Melayu before time runs out.',
+    icon: Icons.spellcheck,
+    colors: const [Color(0xFF2B1B4A), Color(0xFFFFE066)],
+    accent: const Color(0xFF7E57C2),
+    scoreKey: 'spell_it',
+    howToPlay: 'Type the word on the keyboard',
+    tips: const [
+      'Wrong letters flash red. Just try another one.',
+      'Words get longer every 3 words.',
+      'No mistakes and no hints earns a Perfect bonus.',
+      'Each word adds 2 seconds. Skipping costs 5.',
+    ],
+    build: (e) {
+      final game = SpellItGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Words', '${game.spell?.wordsDone ?? 0}'),
+          ('Perfect', '${game.spell?.perfect ?? 0}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
     title: 'Tangram',
     subtitle: 'Fit all seven pieces into the dark silhouette. Eight shapes to solve.',
     icon: Icons.change_history,
@@ -1344,11 +1633,58 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     duration: const Duration(milliseconds: 900),
   )..forward();
 
+  /// Which side of the Mini Games | Mystery Stories switch is showing.
+  bool _stories = false;
+  static const String _tabKey = 'home_tab_stories';
+
   @override
   void initState() {
     super.initState();
     _loadBests();
+    _loadTab();
   }
+
+  Future<void> _loadTab() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final v = prefs.getBool(_tabKey) ?? false;
+      if (mounted && v != _stories) setState(() => _stories = v);
+    } catch (_) {
+      // Keep the games tab.
+    }
+  }
+
+  Future<void> _setTab(bool stories) async {
+    if (stories == _stories) return;
+    Sound.play(stories ? Sfx.creak : Sfx.select, volume: 0.6);
+    setState(() => _stories = stories);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_tabKey, stories);
+    } catch (_) {
+      // Not saved this time.
+    }
+  }
+
+  Widget _tabSwitch() => Center(
+    child: SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.06),
+        foregroundColor: Colors.white70,
+        selectedBackgroundColor: _stories ? const Color(0xFF8E1B1B) : const Color(0xFF5B4BD6),
+        selectedForegroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+      ),
+      segments: const [
+        ButtonSegment(value: false, label: Text('Mini Games'), icon: Icon(Icons.sports_esports)),
+        ButtonSegment(value: true, label: Text('Mystery Stories'), icon: Icon(Icons.search)),
+      ],
+      selected: {_stories},
+      onSelectionChanged: (s) => _setTab(s.first),
+    ),
+  );
 
   @override
   void dispose() {
@@ -1417,8 +1753,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 children: [
                   const Align(alignment: Alignment.centerRight, child: SoundButton(background: Color(0x22FFFFFF))),
                   _staggered(0, _header(played)),
-                  const SizedBox(height: 28),
-                  ..._sections(),
+                  const SizedBox(height: 18),
+                  _tabSwitch(),
+                  const SizedBox(height: 24),
+                  if (_stories) StoriesHome() else ..._sections(),
                 ],
               ),
             ),
@@ -1470,20 +1808,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Column(
       children: [
         ShaderMask(
-          shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFFFFFF), Color(0xFFC9B8FF)]).createShader(r),
-          child: const Text(
-            'Mini Games',
+          shaderCallback: (r) => LinearGradient(colors: _stories ? const [Color(0xFFFFFFFF), Color(0xFFE05A47)] : const [Color(0xFFFFFFFF), Color(0xFFC9B8FF)]).createShader(r),
+          child: Text(
+            _stories ? 'Mystery Stories' : 'Mini Games',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900, letterSpacing: -0.5),
           ),
         ),
         const SizedBox(height: 6),
         Text(
-          '${_allGames.length} games · pick one',
+          _stories ? 'Scary cases to solve' : '${_allGames.length} games · pick one',
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white70, fontSize: 16),
         ),
-        if (played > 0) ...[
+        if (played > 0 && !_stories) ...[
           const SizedBox(height: 12),
           Center(
             child: Container(

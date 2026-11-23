@@ -48,6 +48,18 @@ enum Sfx {
   engine,
   ding,
   cheer,
+  // Mystery Stories.
+  heartbeat,
+  rain,
+  wind,
+  laugh,
+  whisper,
+  scare,
+  fuse,
+  paper,
+  lock,
+  creak,
+  thunder,
 }
 
 /// Plays short sound effects, with an on/off switch that's remembered.
@@ -100,9 +112,44 @@ class Sound {
     }
   }
 
+  static final Map<Sfx, AudioPlayer> _loops = {};
+  static final Set<Sfx> _starting = {};
+  static int _loopGeneration = 0;
+
+  /// Plays [s] over and over (for rain and wind). Only one loop of each
+  /// sound plays at a time; [stopLoops] ends them all.
+  static void loop(Sfx s, {double volume = 0.5}) {
+    if (!_ready || !on.value || _loops.containsKey(s) || !_starting.add(s)) return;
+    final generation = _loopGeneration;
+    unawaited(() async {
+      try {
+        final player = await FlameAudio.loop('${s.name}.wav', volume: volume);
+        // Stopped while it was loading: don't leave it playing.
+        if (generation != _loopGeneration) {
+          await player.stop();
+        } else {
+          _loops[s] = player;
+        }
+      } catch (_) {
+        // Ambience is a nice-to-have.
+      } finally {
+        _starting.remove(s);
+      }
+    }());
+  }
+
+  static void stopLoops() {
+    _loopGeneration++;
+    for (final p in _loops.values) {
+      unawaited(p.stop().catchError((Object _) {}));
+    }
+    _loops.clear();
+  }
+
   static Future<void> toggle() async {
     on.value = !on.value;
     if (on.value) play(Sfx.select);
+    if (!on.value) stopLoops();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefKey, on.value);

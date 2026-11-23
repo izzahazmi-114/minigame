@@ -89,6 +89,51 @@ def save(name, samples):
         w.writeframes(b''.join(struct.pack('<h', int(max(-1, min(1, s * gain)) * 32767)) for s in samples))
 
 
+def loopable(samples, fade=0.3):
+    """Crossfades the end into the start so the sound loops without a click."""
+    n = int(fade * RATE)
+    body = samples[:-n]
+    tail = samples[-n:]
+    for i in range(n):
+        a = i / n
+        body[i] = body[i] * a + tail[i] * (1 - a)
+    return body
+
+
+def wobble(freq, sec, vol=0.4, freq_end=None, rate=9.0, depth=0.06):
+    """A trembling voice-like tone: vibrato plus a soft attack and decay."""
+    n = int(sec * RATE)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        t = i / RATE
+        f = freq if freq_end is None else freq + (freq_end - freq) * (i / n)
+        f *= 1 + depth * math.sin(2 * math.pi * rate * t)
+        phase += 2 * math.pi * f / RATE
+        s = math.sin(phase) * 0.7 + math.sin(phase * 2) * 0.2 + math.sin(phase * 3) * 0.1
+        env = min(1.0, t / 0.02) * max(0.0, 1 - t / sec) ** 0.6
+        out.append(s * env * vol)
+    return out
+
+
+def scary_sounds():
+    """Sounds for the Mystery Stories section."""
+    beat = mix(tone(55, 0.12, 'sine', 0.9, 40), noise(0.06, 0.3, 0.15, 30))
+    return {
+        'heartbeat': seq(beat, silence(0.14), [x * 0.7 for x in beat], silence(0.55)),
+        'rain': loopable(mix(noise(4.3, 0.5, 0.5, 0.0), noise(4.3, 0.25, 0.08, 0.0))),
+        'wind': loopable([x * (0.6 + 0.4 * math.sin(2 * math.pi * i / (RATE * 2.15))) for i, x in enumerate(noise(4.3, 0.6, 0.02, 0.0, sweep=0.05))]),
+        'laugh': seq(*[seq(wobble(f, 0.16, 0.5, f * 0.8, 14, 0.08), silence(0.07)) for f in (980, 920, 860, 800, 700)], silence(0.2)),
+        'whisper': seq(noise(0.25, 0.4, 0.7, 3), silence(0.05), noise(0.35, 0.35, 0.65, 2.5, sweep=0.9), silence(0.1)),
+        'scare': mix(tone(466, 0.7, 'saw', 0.4), tone(494, 0.7, 'saw', 0.4), tone(1397, 0.5, 'square', 0.2, 1100), noise(0.5, 0.7, 0.8, 4)),
+        'fuse': seq(mix(tone(90, 0.12, 'square', 0.5, 60), noise(0.08, 0.6, 0.7, 40)), tone(100, 0.6, 'saw', 0.15)),
+        'paper': seq(*[noise(0.05, 0.35, 0.9, 30, sweep=0.6) for _ in range(5)]),
+        'lock': seq(noise(0.02, 0.8, 0.95, 120), silence(0.07), mix(noise(0.03, 0.8, 0.9, 90), tone(2200, 0.03, 'square', 0.15))),
+        'creak': tone(140, 0.9, 'square', 0.3, 95, attack=0.1),
+        'thunder': mix(noise(2.4, 0.8, 0.04, 1.3), noise(0.5, 0.5, 0.3, 5), tone(45, 1.8, 'sine', 0.5, 30)),
+    }
+
+
 C5, D5, E5, F5, G5, A5, B5, C6, E6, G6 = 523, 587, 659, 698, 784, 880, 988, 1047, 1319, 1568
 
 
@@ -139,6 +184,7 @@ def main():
         'ding': mix(tone(1320, 0.5, 'sine', 0.4), tone(2640, 0.3, 'sine', 0.1)),
         'cheer': seq(noise(0.6, 0.5, 0.35, 2.5), silence(0.01)),
     }
+    sounds.update(scary_sounds())
     for name, samples in sounds.items():
         save(name, samples)
     print('Wrote %d sounds to %s' % (len(sounds), os.path.normpath(OUT)))
