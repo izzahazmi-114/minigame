@@ -134,6 +134,22 @@ def scary_sounds():
     }
 
 
+def thriller_sounds():
+    """Sounds for The Penthouse Fall (modern city thriller)."""
+    buzz = mix(tone(150, 0.35, 'square', 0.35), noise(0.35, 0.15, 0.4, 2))
+    ring = seq(*[seq(tone(1320, 0.08, 'sine', 0.45), tone(1660, 0.08, 'sine', 0.45)) for _ in range(5)], silence(0.4))
+    return {
+        'phoneBuzz': seq(buzz, silence(0.12), buzz, silence(0.2)),
+        'ringtone': seq(ring, ring),
+        'deleting': seq(*[seq(tone(2200, 0.02, 'square', 0.2), silence(0.08)) for _ in range(10)]),
+        'city': loopable(mix(noise(4.3, 0.4, 0.03, 0.0), [x * (0.7 + 0.3 * math.sin(2 * math.pi * i / (RATE * 1.7))) for i, x in enumerate(tone(62, 4.3, 'saw', 0.12, attack=0.3, release=0.3))])),
+        'boarding': seq(tone(1047, 0.35, 'sine', 0.5), tone(784, 0.35, 'sine', 0.5), tone(659, 0.6, 'sine', 0.5)),
+        'shutter': seq(noise(0.03, 0.8, 0.9, 80), silence(0.03), noise(0.04, 0.7, 0.8, 60)),
+        'msgSent': noise(0.18, 0.4, 0.1, 10, sweep=0.6),
+        'msgPing': seq(tone(1568, 0.07, 'sine', 0.45), tone(2093, 0.14, 'sine', 0.4)),
+    }
+
+
 C5, D5, E5, F5, G5, A5, B5, C6, E6, G6 = 523, 587, 659, 698, 784, 880, 988, 1047, 1319, 1568
 
 
@@ -185,6 +201,7 @@ def main():
         'cheer': seq(noise(0.6, 0.5, 0.35, 2.5), silence(0.01)),
     }
     sounds.update(scary_sounds())
+    sounds.update(thriller_sounds())
     for name, samples in sounds.items():
         save(name, samples)
     print('Wrote %d sounds to %s' % (len(sounds), os.path.normpath(OUT)))

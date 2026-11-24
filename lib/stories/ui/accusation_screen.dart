@@ -12,12 +12,6 @@ import 'story_theme.dart';
 Future<void> openAccusation(BuildContext context, StoryRunner runner) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AccusationScreen(runner: runner)));
 
-const Map<AccuseSlot, (String, String)> _slotText = {
-  AccuseSlot.motive: ('Motive', 'Why did they do it?'),
-  AccuseSlot.means: ('Means', 'How did they do it?'),
-  AccuseSlot.opportunity: ('Opportunity', 'How could they be there?'),
-  AccuseSlot.ghost: ('The Ghost Explained', 'How was the pontianak faked?'),
-};
 
 /// Name the killer and prove it: one suspect, four pieces of evidence.
 class AccusationScreen extends StatefulWidget {
@@ -102,7 +96,8 @@ class AccusationScreenState extends State<AccusationScreen> {
 
   Future<void> _pick(AccuseSlot slot) async {
     final found = [for (final e in story.evidence) if (runner.progress.evidence.contains(e.id)) e];
-    final (title, question) = _slotText[slot]!;
+    final title = story.accuseSlotTitles[slot] ?? defaultSlotTitles[slot]!;
+    final question = story.accuseSlotPrompts[slot] ?? defaultSlotPrompts[slot]!;
     final picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: StoryColors.panel,
@@ -164,8 +159,8 @@ class AccusationScreenState extends State<AccusationScreen> {
         Row(
           children: [
             IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back, color: Colors.white70)),
-            const Expanded(
-              child: Text('Who killed Tan Sri Harun?', style: TextStyle(color: StoryColors.bone, fontSize: 22, fontWeight: FontWeight.w900)),
+            Expanded(
+              child: Text(story.accuseQuestion, style: const TextStyle(color: StoryColors.bone, fontSize: 22, fontWeight: FontWeight.w900)),
             ),
           ],
         ),
@@ -219,7 +214,8 @@ class AccusationScreenState extends State<AccusationScreen> {
   }
 
   Widget _slot(AccuseSlot slot) {
-    final (title, question) = _slotText[slot]!;
+    final title = story.accuseSlotTitles[slot] ?? defaultSlotTitles[slot]!;
+    final question = story.accuseSlotPrompts[slot] ?? defaultSlotPrompts[slot]!;
     final chosen = slots[slot];
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

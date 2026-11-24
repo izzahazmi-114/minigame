@@ -1,5 +1,8 @@
 import 'dart:ui' show Color, Rect;
 
+import '../../services/sound.dart' show Sfx;
+import 'phone_data.dart';
+
 /// One line of story text. [speaker] is a suspect id, 'aziz' (the player),
 /// another named character, or null for narration.
 class Line {
@@ -22,12 +25,20 @@ class Suspect {
 enum EvidenceKind { item, fact, lie }
 
 class Evidence {
-  const Evidence({required this.id, required this.name, required this.description, this.kind = EvidenceKind.item});
+  const Evidence({required this.id, required this.name, required this.description, this.kind = EvidenceKind.item, this.about = const []});
   final String id;
   final String name;
   final String description;
   final EvidenceKind kind;
+
+  /// Suspect ids this evidence is about (for the notebook, and to reopen a
+  /// silenced suspect's chat).
+  final List<String> about;
 }
+
+/// How a room is searched: in the dark with a torch, or lit, with a
+/// magnifying glass.
+enum SearchTool { torch, lens }
 
 /// Something in a room you can inspect. Areas are in world units with the
 /// room centred on (0, 0) in a 420×760 view.
@@ -62,7 +73,7 @@ class RoomExit {
 }
 
 class Room {
-  const Room({required this.id, required this.name, required this.art, this.hotspots = const [], this.exits = const [], this.darkness = 0.9});
+  const Room({required this.id, required this.name, required this.art, this.hotspots = const [], this.exits = const [], this.darkness = 0.9, this.searchTool = SearchTool.torch});
   final String id;
   final String name;
 
@@ -73,6 +84,7 @@ class Room {
 
   /// 0 = fully lit, 1 = pitch black outside the torch.
   final double darkness;
+  final SearchTool searchTool;
 }
 
 sealed class StoryStep {
@@ -109,14 +121,17 @@ class AccuseStep extends StoryStep {
 }
 
 class Chapter {
-  const Chapter({required this.id, required this.title, required this.recap, required this.steps});
+  const Chapter({required this.id, required this.title, required this.recap, required this.steps, this.timeLabel});
   final String id;
   final String title;
   final String recap;
   final List<StoryStep> steps;
+
+  /// Shown under the chapter title, for example "1:00 am".
+  final String? timeLabel;
 }
 
-enum PuzzleType { switches, match, codeLock, cipher, logicGrid, present, soundSearch, jigsaw, spotDiff, roomSearch }
+enum PuzzleType { switches, match, codeLock, cipher, logicGrid, present, soundSearch, jigsaw, spotDiff, roomSearch, phoneUnlock, fingerprint, evidenceBoard, logReader }
 
 class PuzzleSpec {
   const PuzzleSpec({
@@ -143,7 +158,7 @@ class PuzzleSpec {
   final List<String> rewards;
 }
 
-enum ScareKind { face, figure, drop, whisper }
+enum ScareKind { face, figure, drop, whisper, phoneBuzz, deleting, cctvFigure }
 
 class ScareSpec {
   const ScareSpec({required this.id, required this.kind, required this.quietText});
@@ -177,6 +192,20 @@ class Accusation {
   final List<Line> epilogue;
 }
 
+const Map<AccuseSlot, String> defaultSlotTitles = {
+  AccuseSlot.motive: 'Motive',
+  AccuseSlot.means: 'Means',
+  AccuseSlot.opportunity: 'Opportunity',
+  AccuseSlot.ghost: 'The Ghost Explained',
+};
+
+const Map<AccuseSlot, String> defaultSlotPrompts = {
+  AccuseSlot.motive: 'Why did they do it?',
+  AccuseSlot.means: 'How did they do it?',
+  AccuseSlot.opportunity: 'How could they be there?',
+  AccuseSlot.ghost: 'How was the pontianak faked?',
+};
+
 class StoryCase {
   const StoryCase({
     required this.id,
@@ -189,6 +218,14 @@ class StoryCase {
     required this.puzzles,
     required this.scares,
     required this.accusation,
+    this.contentWarning = 'Contains murder, horror themes and jump scares.',
+    this.shockLabel = 'Jump scares',
+    this.accuseQuestion = 'Who did it?',
+    this.accuseSlotTitles = defaultSlotTitles,
+    this.accuseSlotPrompts = defaultSlotPrompts,
+    this.phone,
+    this.ambience = Sfx.rain,
+    this.extraSpeakers = const {},
   });
   final String id;
   final String title;
@@ -200,6 +237,25 @@ class StoryCase {
   final Map<String, PuzzleSpec> puzzles;
   final Map<String, ScareSpec> scares;
   final Accusation accusation;
+  final String contentWarning;
+
+  /// The name of the switch that turns shocks off ("Jump scares").
+  final String shockLabel;
+
+  /// The heading of the accusation screen.
+  final String accuseQuestion;
+  final Map<AccuseSlot, String> accuseSlotTitles;
+  final Map<AccuseSlot, String> accuseSlotPrompts;
+
+  /// The detective's phone, for cases that have one.
+  final PhoneSetup? phone;
+
+  /// The looping background sound while the case is open.
+  final Sfx ambience;
+
+  /// Names and colours for speakers who aren't suspects (the detective,
+  /// the victim's family, helpers).
+  final Map<String, (String, Color)> extraSpeakers;
 
   Room room(String id) => rooms.firstWhere((r) => r.id == id);
   Evidence ev(String id) => evidence.firstWhere((e) => e.id == id);
@@ -213,6 +269,9 @@ class StoryCase {
     Map<String, PuzzleSpec>? puzzles,
     Map<String, ScareSpec>? scares,
     Accusation? accusation,
+    String? contentWarning,
+    String? shockLabel,
+    PhoneSetup? phone,
   }) => StoryCase(
     id: id,
     title: title,
@@ -224,5 +283,13 @@ class StoryCase {
     puzzles: puzzles ?? this.puzzles,
     scares: scares ?? this.scares,
     accusation: accusation ?? this.accusation,
+    contentWarning: contentWarning ?? this.contentWarning,
+    shockLabel: shockLabel ?? this.shockLabel,
+    accuseQuestion: accuseQuestion,
+    accuseSlotTitles: accuseSlotTitles,
+    accuseSlotPrompts: accuseSlotPrompts,
+    phone: phone ?? this.phone,
+    ambience: ambience,
+    extraSpeakers: extraSpeakers,
   );
 }

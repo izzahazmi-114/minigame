@@ -126,4 +126,17 @@ void main() {
       rec.endRecording();
     }
   });
+
+  test('document mode: differences sit on the lines that changed', () {
+    const c = SpotDiffConfig.lines(
+      topLines: ['a', 'b', 'c', 'd'],
+      bottomLines: ['a', 'B', 'c', 'D'],
+    );
+    expect(c.differences.length, 2);
+    expect(c.differences, [SpotDiffConfig.lineOffset(1), SpotDiffConfig.lineOffset(3)]);
+    final s = SpotDiff(c);
+    expect(s.tap(SpotDiffConfig.lineOffset(0)), TapResult.miss);
+    expect(s.tap(SpotDiffConfig.lineOffset(1).translate(150, 0)), TapResult.miss);
+    expect(s.tap(SpotDiffConfig.lineOffset(1)), TapResult.found);
+  });
 }

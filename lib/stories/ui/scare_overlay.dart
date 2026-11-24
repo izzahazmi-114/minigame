@@ -41,13 +41,19 @@ class _ScareOverlayState extends State<ScareOverlay> with SingleTickerProviderSt
   final Random _rng = Random();
   bool _done = false;
 
-  bool get _whisper => widget.spec.kind == ScareKind.whisper;
+  /// Quieter shocks: no white flash, a darker screen.
+  bool get _whisper => const {ScareKind.whisper, ScareKind.phoneBuzz, ScareKind.deleting}.contains(widget.spec.kind);
 
   @override
   void initState() {
     super.initState();
     if (widget.loud) {
-      Sound.play(_whisper ? Sfx.whisper : Sfx.scare, volume: 1.0);
+      Sound.play(switch (widget.spec.kind) {
+        ScareKind.whisper => Sfx.whisper,
+        ScareKind.phoneBuzz => Sfx.phoneBuzz,
+        ScareKind.deleting => Sfx.deleting,
+        _ => Sfx.scare,
+      }, volume: 1.0);
       HapticFeedback.heavyImpact().catchError((Object _) {});
       _t.forward().whenComplete(_finish);
     } else {
@@ -151,6 +157,12 @@ class _ScarePainter extends CustomPainter {
         // Falls from above and stops close to you.
         final fall = Curves.easeOutBack.transform((t / 0.12).clamp(0.0, 1.0));
         _figure(canvas, Offset(c.dx, -s * 0.4 + (c.dy + s * 0.4) * fall), s * 1.15, upsideDown: true);
+      case ScareKind.phoneBuzz:
+        _phone(canvas, c, s);
+      case ScareKind.deleting:
+        _deleting(canvas, c, s);
+      case ScareKind.cctvFigure:
+        _cctv(canvas, c, s, size);
       case ScareKind.whisper:
         // A pale hand at the edge of the screen.
         final hand = Paint()..color = const Color(0xFFD9D2C5);
@@ -207,6 +219,62 @@ class _ScarePainter extends CustomPainter {
     canvas.drawCircle(Offset(-s * 0.035, -s * 0.22), s * 0.012, Paint()..color = const Color(0xFFB71C1C));
     canvas.drawCircle(Offset(s * 0.035, -s * 0.22), s * 0.012, Paint()..color = const Color(0xFFB71C1C));
     canvas.restore();
+  }
+
+  /// A phone shaking with a message on it.
+  void _phone(Canvas canvas, Offset c, double s) {
+    final shake = sin(t * 90) * (1 - t) * s * 0.03;
+    canvas.save();
+    canvas.translate(c.dx + shake, c.dy);
+    canvas.rotate(sin(t * 70) * 0.04 * (1 - t));
+    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: s * 0.42, height: s * 0.8), Radius.circular(s * 0.05));
+    canvas.drawRRect(body, Paint()..color = const Color(0xFF111114));
+    canvas.drawRRect(body.deflate(s * 0.015), Paint()..color = const Color(0xFF1B2333));
+    final bubble = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.12), width: s * 0.34, height: s * 0.14), Radius.circular(s * 0.03));
+    canvas.drawRRect(bubble, Paint()..color = const Color(0xFF2A2C36));
+    final bar = Paint()..color = const Color(0xFFEDEDF2);
+    canvas.drawRect(Rect.fromLTWH(-s * 0.14, -s * 0.15, s * 0.22, s * 0.02), bar);
+    canvas.drawRect(Rect.fromLTWH(-s * 0.14, -s * 0.11, s * 0.16, s * 0.02), bar);
+    canvas.drawCircle(Offset(s * 0.13, -s * 0.33), s * 0.025, Paint()..color = const Color(0xFFE5484D));
+    canvas.restore();
+  }
+
+  /// "Deleting backup…" with files vanishing.
+  void _deleting(Canvas canvas, Offset c, double s) {
+    final progress = (0.37 + t * 0.4).clamp(0.0, 1.0);
+    final w = s * 0.7;
+    final bar = Rect.fromCenter(center: c.translate(0, s * 0.1), width: w, height: s * 0.04);
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(6)), Paint()..color = const Color(0x33FFFFFF));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * progress, bar.height), const Radius.circular(6)), Paint()..color = const Color(0xFFE5484D));
+    for (var i = 0; i < 6; i++) {
+      final gone = i / 6 < progress;
+      final r = Rect.fromCenter(center: c.translate((i - 2.5) * s * 0.11, -s * 0.06), width: s * 0.07, height: s * 0.09);
+      canvas.drawRect(r, Paint()..color = gone ? const Color(0x22FFFFFF) : const Color(0xFFEDEDF2));
+    }
+  }
+
+  /// A grainy CCTV frame: timestamp, scanlines and a hooded figure.
+  void _cctv(Canvas canvas, Offset c, double s, Size size) {
+    final frame = Rect.fromCenter(center: c, width: min(size.width * 0.9, s), height: min(size.width * 0.9, s) * 0.7);
+    canvas.drawRect(frame, Paint()..color = const Color(0xFF1E2A22));
+    final line = Paint()..color = const Color(0x22FFFFFF);
+    for (var y = frame.top; y < frame.bottom; y += 4) {
+      canvas.drawLine(Offset(frame.left, y), Offset(frame.right, y), line);
+    }
+    final fig = c.translate(frame.width * 0.15 - t * frame.width * 0.2, frame.height * 0.08);
+    final dark = Paint()..color = const Color(0xFF050605);
+    canvas.drawOval(Rect.fromCenter(center: fig.translate(0, -frame.height * 0.22), width: frame.width * 0.09, height: frame.height * 0.16), dark);
+    canvas.drawPath(
+      Path()
+        ..moveTo(fig.dx - frame.width * 0.07, fig.dy + frame.height * 0.3)
+        ..lineTo(fig.dx - frame.width * 0.05, fig.dy - frame.height * 0.14)
+        ..lineTo(fig.dx + frame.width * 0.05, fig.dy - frame.height * 0.14)
+        ..lineTo(fig.dx + frame.width * 0.07, fig.dy + frame.height * 0.3)
+        ..close(),
+      dark,
+    );
+    canvas.drawRect(Rect.fromLTWH(frame.left + 10, frame.top + 10, frame.width * 0.32, frame.height * 0.06), Paint()..color = const Color(0x66000000));
+    canvas.drawCircle(Offset(frame.right - 18, frame.top + 16), 5, Paint()..color = const Color(0xFFE5484D));
   }
 
   @override

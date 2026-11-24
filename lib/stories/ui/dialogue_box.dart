@@ -13,7 +13,13 @@ const Map<String, (String, Color)> extraSpeakers = {
 /// One line of dialogue at a time; tap to go on. Narration is in italics
 /// with no portrait.
 class DialogueBox extends StatelessWidget {
-  const DialogueBox({super.key, required this.story, required this.lines, required this.index, required this.onNext});
+  const DialogueBox({
+    super.key,
+    required this.story,
+    required this.lines,
+    required this.index,
+    required this.onNext,
+  });
 
   final StoryCase story;
   final List<Line> lines;
@@ -25,7 +31,7 @@ class DialogueBox extends StatelessWidget {
     for (final s in story.suspects) {
       if (s.id == id) return (s.name, s.color);
     }
-    return extraSpeakers[id] ?? (id, Colors.white54);
+    return story.extraSpeakers[id] ?? extraSpeakers[id] ?? (id, Colors.white54);
   }
 
   @override
@@ -38,50 +44,84 @@ class DialogueBox extends StatelessWidget {
       onTap: onNext,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 26),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: Container(
-              key: ValueKey(index),
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xEE120A0C),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: (who?.$2 ?? StoryColors.ember).withValues(alpha: 0.6)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (who != null) ...[
-                    SizedBox(width: 64, height: 64, child: CustomPaint(painter: PortraitPainter(who.$2, line.speaker))),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (who != null) Text(who.$1, style: TextStyle(color: who.$2, fontWeight: FontWeight.w900, fontSize: 15)),
-                        if (who != null) const SizedBox(height: 4),
-                        Text(
-                          line.text,
-                          style: TextStyle(
-                            color: StoryColors.bone,
-                            fontSize: 17,
-                            height: 1.35,
-                            fontStyle: who == null ? FontStyle.italic : FontStyle.normal,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Text(index < lines.length - 1 ? 'tap ▸' : 'tap ▪', style: const TextStyle(color: Colors.white38, fontSize: 12)),
-                        ),
-                      ],
+        // Keep clear of the phone's bottom bar / home indicator.
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 26),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: KeyedSubtree(
+                key: ValueKey(index),
+                child: Container(
+                  key: const Key('dialogue_panel'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xEE120A0C),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: (who?.$2 ?? StoryColors.ember).withValues(
+                        alpha: 0.6,
+                      ),
                     ),
                   ),
-                ],
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (who != null) ...[
+                        SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: CustomPaint(
+                            painter: PortraitPainter(who.$2, line.speaker),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (who != null)
+                              Text(
+                                who.$1,
+                                style: TextStyle(
+                                  color: who.$2,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            if (who != null) const SizedBox(height: 4),
+                            Text(
+                              line.text,
+                              style: TextStyle(
+                                color: StoryColors.bone,
+                                fontSize: 17,
+                                height: 1.35,
+                                fontStyle: who == null
+                                    ? FontStyle.italic
+                                    : FontStyle.normal,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                index < lines.length - 1 ? 'tap ▸' : 'tap ▪',
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

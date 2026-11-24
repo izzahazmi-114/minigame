@@ -1,4 +1,5 @@
 import 'case_data.dart';
+import 'phone_data.dart';
 
 /// Finds mistakes in a case's data: missing ids, puzzles without three
 /// hints, accusation evidence the player can never find. Empty means valid.
@@ -75,6 +76,88 @@ List<String> validateCase(StoryCase c) {
       }
     }
   }
+  // The phone.
+  final phone = c.phone;
+  final chatGood = <String>{};
+  final chatBad = <String>{};
+  if (phone != null) {
+    final contactIds = {for (final x in phone.contacts) x.id};
+    final phoneIds = {for (final x in phone.phones) x.id};
+    dupes('contact', phone.contacts.map((x) => x.id));
+    dupes('question', phone.questions.map((x) => x.id));
+    dupes('message', phone.messages.map((x) => x.id));
+    dupes('phone item', [for (final ph in phone.phones) ...ph.items.map((i) => i.id)]);
+    void need(String where, Need n) {
+      for (final id in n.done) {
+        if (!evidenceIds.contains(id) && !puzzleIds.contains(id)) problems.add('$where needs unknown "$id"');
+      }
+    }
+
+    for (final x in phone.contacts) {
+      need('Contact "${x.id}"', x.appears);
+    }
+    for (final q in phone.questions) {
+      if (!contactIds.contains(q.contactId)) problems.add('Question "${q.id}" is for unknown contact "${q.contactId}"');
+      need('Question "${q.id}"', q.need);
+      for (final e in q.gives) {
+        if (!evidenceIds.contains(e)) {
+          problems.add('Question "${q.id}" gives unknown evidence "$e"');
+        } else {
+          (q.bad ? chatBad : chatGood).add(e);
+        }
+      }
+      if (q.unlocksContact != null && !contactIds.contains(q.unlocksContact)) problems.add('Question "${q.id}" unlocks unknown contact "${q.unlocksContact}"');
+      if (q.unlocksPhone != null && !phoneIds.contains(q.unlocksPhone)) problems.add('Question "${q.id}" unlocks unknown phone "${q.unlocksPhone}"');
+    }
+    for (final m in phone.messages) {
+      if (!contactIds.contains(m.contactId)) problems.add('Message "${m.id}" is from unknown contact "${m.contactId}"');
+      need('Message "${m.id}"', m.need);
+      final a = m.attach;
+      if (a != null) {
+        if (evidenceIds.contains(a)) {
+          awarded.add(a);
+        } else {
+          problems.add('Message "${m.id}" attaches unknown evidence "$a"');
+        }
+      }
+    }
+    for (final ph in phone.phones) {
+      final u = ph.unlockPuzzleId;
+      if (u != null && !puzzleIds.contains(u)) problems.add('Phone "${ph.id}" unlocks with unknown puzzle "$u"');
+      for (final i in ph.items) {
+        final e = i.evidenceId;
+        if (e == null) continue;
+        if (evidenceIds.contains(e)) {
+          awarded.add(e);
+        } else {
+          problems.add('Phone item "${i.id}" gives unknown evidence "$e"');
+        }
+      }
+    }
+  }
+  // Evidence from anywhere but a chat question.
+  final elsewhere = {...awarded};
+  awarded
+    ..addAll(chatGood)
+    ..addAll(chatBad);
+
+  // No dead ends: anything the case needs that only a chat can give must be
+  // given by a good question (bad ones can silence the suspect first).
+  final needed = <String>{
+    for (final ch in c.chapters)
+      for (final s in ch.steps)
+        if (s is ExploreStep) ...s.goals.where(evidenceIds.contains),
+  };
+  for (final slot in AccuseSlot.values) {
+    final ok = c.accusation.accepted[slot] ?? const {};
+    if (ok.isNotEmpty && ok.every((e) => !elsewhere.contains(e))) needed.addAll(ok);
+  }
+  for (final e in needed) {
+    if (!elsewhere.contains(e) && chatBad.contains(e) && !chatGood.contains(e)) {
+      problems.add('Evidence "$e" is needed but only a bad question gives it');
+    }
+  }
+
   final last = c.chapters.isEmpty || c.chapters.last.steps.isEmpty ? null : c.chapters.last.steps.last;
   if (last is! AccuseStep) problems.add('The last step of the case must be the accusation');
 

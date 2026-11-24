@@ -17,6 +17,10 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
   static final Vector2 viewSize = Vector2(420, 760);
   static const double beamRadius = 110;
 
+  /// The magnifying glass in lens rooms, and how much it zooms.
+  static const double lensRadius = 70;
+  static const double lensZoom = 1.8;
+
   /// How close to the torch centre a tap must be to count.
   static const double reach = 90;
 
@@ -56,8 +60,9 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
   }
 
   /// A tap at [p] in world units.
-  void tapAt(Offset p) {
+  void tapAt(Offset tap) {
     if (!interactive) return;
+    final p = lensToRoom(room, torch, tap);
     if ((p - torch).distance > reach) {
       moveTorch(p - torch);
       return;
@@ -103,6 +108,17 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
   }
 }
 
+/// In a lens room, the glass shows everything bigger around its centre, so
+/// a tap on what you see inside it means the real spot under it. Taps
+/// outside the glass (and in torch rooms) are left as they are.
+Offset lensToRoom(Room room, Offset lens, Offset tap) {
+  if (room.searchTool != SearchTool.lens || (tap - lens).distance > RoomGame.lensRadius) return tap;
+  return lens + (tap - lens) / RoomGame.lensZoom;
+}
+
+/// Where a point of the room appears through the lens (the reverse).
+Offset roomToLens(Offset lens, Offset point) => lens + (point - lens) * RoomGame.lensZoom;
+
 class _RoomView extends Component with HasGameReference<RoomGame> {
   @override
   void render(Canvas canvas) {
@@ -124,31 +140,64 @@ void paintRoomScene(
   Set<String>? targets,
   bool showExits = true,
 }) {
-  roomArt(room.art)(canvas, view, time);
+  final art = roomArt(room.art);
+  art(canvas, view, time);
   if (showExits) {
     for (final x in room.exits) {
       _label(canvas, '› ${x.label}', x.area.center, const Color(0x99EDE4D3));
     }
   }
 
-  // Darkness with a torch-shaped hole. It flickers in the darkest rooms.
-  final flicker = room.darkness > 0.8 ? 0.93 + 0.07 * sin(time * 23) * sin(time * 7.3) : 1.0;
-  final r = RoomGame.beamRadius * flicker;
-  canvas.saveLayer(view, Paint());
-  canvas.drawRect(view, Paint()..color = Color.fromRGBO(0, 0, 0, room.darkness));
-  canvas.drawCircle(
-    torch,
-    r * 1.25,
-    Paint()
-      ..blendMode = BlendMode.dstOut
-      ..shader = Gradient.radial(torch, r * 1.25, const [Color(0xFF000000), Color(0xCC000000), Color(0x00000000)], const [0.0, 0.6, 1.0]),
-  );
-  canvas.restore();
-  canvas.drawCircle(torch, r, Paint()..shader = Gradient.radial(torch, r, const [Color(0x22FFE0A0), Color(0x00FFE0A0)]));
+  final lens = room.searchTool == SearchTool.lens;
+  final double r;
+  if (lens) {
+    // A magnifying glass: the room redrawn bigger inside a brass ring.
+    r = RoomGame.lensRadius;
+    final glass = Rect.fromCircle(center: torch, radius: r);
+    canvas.drawCircle(torch.translate(3, 5), r + 6, Paint()..color = const Color(0x55000000));
+    canvas.save();
+    canvas.clipPath(Path()..addOval(glass));
+    canvas.translate(torch.dx, torch.dy);
+    canvas.scale(RoomGame.lensZoom);
+    canvas.translate(-torch.dx, -torch.dy);
+    art(canvas, view, time);
+    canvas.restore();
+    canvas.drawCircle(torch, r, Paint()..shader = Gradient.radial(torch.translate(-r * 0.4, -r * 0.4), r, const [Color(0x33FFFFFF), Color(0x00FFFFFF)]));
+    canvas.drawCircle(torch, r, Paint()
+      ..color = const Color(0xFFC9A15B)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7);
+    final handle = Offset(torch.dx + r * 0.72, torch.dy + r * 0.72);
+    canvas.drawLine(handle, handle.translate(r * 0.55, r * 0.55), Paint()
+      ..color = const Color(0xFF5A3A22)
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round);
+  } else {
+    // Darkness with a torch-shaped hole. It flickers in the darkest rooms.
+    final flicker = room.darkness > 0.8 ? 0.93 + 0.07 * sin(time * 23) * sin(time * 7.3) : 1.0;
+    r = RoomGame.beamRadius * flicker;
+    canvas.saveLayer(view, Paint());
+    canvas.drawRect(view, Paint()..color = Color.fromRGBO(0, 0, 0, room.darkness));
+    canvas.drawCircle(
+      torch,
+      r * 1.25,
+      Paint()
+        ..blendMode = BlendMode.dstOut
+        ..shader = Gradient.radial(torch, r * 1.25, const [Color(0xFF000000), Color(0xCC000000), Color(0x00000000)], const [0.0, 0.6, 1.0]),
+    );
+    canvas.restore();
+    canvas.drawCircle(torch, r, Paint()..shader = Gradient.radial(torch, r, const [Color(0x22FFE0A0), Color(0x00FFE0A0)]));
+  }
 
   for (final h in room.hotspots) {
-    final c = h.area.center;
-    final near = (c - torch).distance < r;
+    var c = h.area.center;
+    var near = (c - torch).distance < r;
+    if (lens) {
+      // Mark things where they appear through the glass.
+      c = roomToLens(torch, c);
+      near = (c - torch).distance < r - 6;
+      if (!near) continue;
+    }
     if (inspected.contains(h.id)) {
       canvas.drawCircle(c, 4, Paint()..color = const Color(0x88E05A47));
     } else if (near) {

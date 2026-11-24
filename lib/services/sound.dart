@@ -60,6 +60,15 @@ enum Sfx {
   lock,
   creak,
   thunder,
+  // The Penthouse Fall.
+  phoneBuzz,
+  ringtone,
+  deleting,
+  city,
+  boarding,
+  shutter,
+  msgSent,
+  msgPing,
 }
 
 /// Plays short sound effects, with an on/off switch that's remembered.

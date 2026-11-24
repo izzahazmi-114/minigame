@@ -11,6 +11,7 @@ import '../scene/room_game.dart';
 import 'accusation_screen.dart';
 import 'dialogue_box.dart';
 import 'notebook_sheet.dart';
+import 'phone/phone_screen.dart';
 import 'scare_overlay.dart';
 import 'story_theme.dart';
 
@@ -39,6 +40,11 @@ class CaseScreenState extends State<CaseScreen> {
   bool _busy = false;
 
   int _chapterShown = -1;
+
+  /// Unread phone messages last time we looked, to spot new ones.
+  int _lastUnread = 0;
+  String? _toast;
+  Timer? _toastTimer;
   bool _chapterCard = false;
   Timer? _cardTimer;
 
@@ -46,7 +52,8 @@ class CaseScreenState extends State<CaseScreen> {
   void initState() {
     super.initState();
     runner.addListener(_changed);
-    Sound.loop(Sfx.rain, volume: 0.35);
+    _lastUnread = runner.unreadTotal;
+    Sound.loop(runner.story.ambience, volume: 0.35);
     _showChapterCard();
     WidgetsBinding.instance.addPostFrameCallback((_) => _auto());
   }
@@ -55,15 +62,34 @@ class CaseScreenState extends State<CaseScreen> {
   void dispose() {
     runner.removeListener(_changed);
     _cardTimer?.cancel();
+    _toastTimer?.cancel();
     Sound.stopLoops();
     super.dispose();
   }
 
   void _changed() {
     if (!mounted) return;
+    _checkNewMessages();
     if (runner.progress.chapter != _chapterShown) _showChapterCard();
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) => _auto());
+  }
+
+  /// Pops a short "New message" toast when one arrives while you're on
+  /// this screen. If another screen is on top, the badge shows it later.
+  void _checkNewMessages() {
+    final unread = runner.unreadTotal;
+    final arrived = unread > _lastUnread;
+    _lastUnread = unread;
+    if (!arrived || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final last = runner.progress.chatLog.lastWhere((e) => e.startsWith('m:'), orElse: () => '');
+    final from = last.isEmpty ? null : runner.contact(runner.message(last.substring(2))?.contactId ?? '')?.name;
+    Sound.play(Sfx.msgPing, volume: 0.6);
+    _toast = 'New message from ${from ?? 'someone'}';
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(milliseconds: 2500), () {
+      if (mounted) setState(() => _toast = null);
+    });
   }
 
   void _showChapterCard() {
@@ -235,6 +261,28 @@ class CaseScreenState extends State<CaseScreen> {
               ],
             ),
           ),
+          if (_toast != null)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 60,
+              left: 24,
+              right: 24,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(color: const Color(0xEE1E2029), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white24)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.chat_bubble, color: Color(0xFF2F6FED), size: 18),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(_toast!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           IgnorePointer(
             child: AnimatedOpacity(
               opacity: _chapterCard ? 1 : 0,
@@ -248,6 +296,10 @@ class CaseScreenState extends State<CaseScreen> {
                     Text('Chapter ${runner.progress.chapter + 1}', style: const TextStyle(color: StoryColors.ember, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 3)),
                     const SizedBox(height: 8),
                     Text(chapter.title, style: const TextStyle(color: StoryColors.bone, fontSize: 34, fontWeight: FontWeight.w900)),
+                    if (chapter.timeLabel != null) ...[
+                      const SizedBox(height: 10),
+                      Text(chapter.timeLabel!, style: const TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    ],
                   ],
                 ),
               ),
@@ -275,6 +327,21 @@ class CaseScreenState extends State<CaseScreen> {
               ],
             ),
           ),
+          if (runner.story.phone != null)
+            Badge(
+              key: const Key('phone_badge'),
+              isLabelVisible: runner.unreadTotal > 0,
+              label: Text('${runner.unreadTotal}'),
+              offset: const Offset(-4, 4),
+              child: IconButton(
+                key: const Key('phone_button'),
+                onPressed: () async {
+                  await openPhone(context, runner);
+                  if (mounted) setState(() => _lastUnread = runner.unreadTotal);
+                },
+                icon: const Icon(Icons.smartphone, color: StoryColors.bone),
+              ),
+            ),
           IconButton(
             key: const Key('notebook'),
             onPressed: () => NotebookSheet.show(context, runner),

@@ -24,7 +24,9 @@ class SpotDiffGame extends StoryPuzzleGame {
   void tapAt(Offset p) {
     final copy = Rect.fromCenter(center: copyCenter, width: card.width, height: card.height);
     if (!copy.contains(p)) return;
-    switch (diff.tap(p - copyCenter)) {
+    final local = p - copyCenter;
+    // On a document, anywhere along a line counts.
+    switch (diff.tap(config.topLines == null ? local : Offset(0, local.dy))) {
       case TapResult.found:
         Sound.play(Sfx.star, volume: 0.6);
         if (diff.solved) solved.value = true;
@@ -47,21 +49,38 @@ class SpotDiffGame extends StoryPuzzleGame {
   void paint(Canvas canvas) {
     _card(canvas, topCenter, config.topLabel, copy: false);
     _card(canvas, copyCenter, config.bottomLabel, copy: true);
+    final diffs = config.differences;
     for (final i in diff.foundIndexes) {
-      canvas.drawCircle(copyCenter + config.differences[i], config.radius, Paint()
-        ..color = pGood
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3);
+      final at = copyCenter + diffs[i];
+      if (config.topLines != null) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: card.width - 16, height: 20), const Radius.circular(6)), Paint()
+          ..color = pGood
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5);
+      } else {
+        canvas.drawCircle(at, config.radius, Paint()
+          ..color = pGood
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3);
+      }
     }
     final m = _miss;
     if (m != null && _missTime > 0) canvas.drawCircle(m, 14, Paint()..color = Color.fromRGBO(224, 90, 71, _missTime));
-    drawTextIn(canvas, 'Differences found: ${diff.found} of ${config.differences.length}', const Rect.fromLTWH(-196, 200, 392, 20), size: 14, color: pBrass, weight: FontWeight.w800);
+    drawTextIn(canvas, 'Differences found: ${diff.found} of ${diffs.length}', const Rect.fromLTWH(-196, 200, 392, 20), size: 14, color: pBrass, weight: FontWeight.w800);
   }
 
   void _card(Canvas canvas, Offset c, String label, {required bool copy}) {
     final r = Rect.fromCenter(center: c, width: card.width, height: card.height);
     canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(8)), Paint()..color = const Color(0xFFE6D6B3));
-    drawTextIn(canvas, label, Rect.fromLTWH(r.left + 10, r.top + 8, 200, 18), size: 12, color: const Color(0xFF6B5B45), align: TextAlign.left, weight: FontWeight.w800);
+    drawTextIn(canvas, label, Rect.fromLTWH(r.left + 10, r.top + 8, 300, 18), size: 12, color: const Color(0xFF6B5B45), align: TextAlign.left, weight: FontWeight.w800);
+    final lines = copy ? config.bottomLines : config.topLines;
+    if (lines != null) {
+      for (var i = 0; i < lines.length; i++) {
+        final y = c.dy + SpotDiffConfig.lineOffset(i).dy;
+        drawTextIn(canvas, lines[i], Rect.fromLTWH(r.left + 14, y - 8, r.width - 28, 18), size: 12.5, color: const Color(0xFF2A1E0E), align: TextAlign.left, weight: FontWeight.w600);
+      }
+      return;
+    }
     canvas.drawLine(Offset(r.left + 30, c.dy + 50), Offset(r.right - 30, c.dy + 50), Paint()..color = const Color(0x553B2C17));
     final ink = Paint()
       ..color = const Color(0xFF1A237E)

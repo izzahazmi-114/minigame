@@ -54,7 +54,7 @@ class NotebookSheet extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   children: [
                     for (final s in story.suspects)
-                      _SuspectTile(s, [for (final l in lies) if (l.id.contains(s.id)) l]),
+                      _SuspectTile(s, [for (final l in lies) if (l.about.contains(s.id)) l]),
                   ],
                 ),
                 pastChapters.isEmpty

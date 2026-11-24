@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:minigame/stories/engine/case_data.dart';
+import 'package:minigame/stories/engine/phone_data.dart';
 
 /// A tiny case used by the engine tests. It exercises every kind of step,
 /// a locked hotspot, a hotspot scare and a puzzle opened from a room.
@@ -94,3 +95,42 @@ StoryCase testCase() => StoryCase(
     epilogue: [Line('The rain stops.')],
   ),
 );
+
+/// The test case plus a small phone: a friendly contact, a suspect with one
+/// good and three bad questions, a message, and a seized phone with a PIN.
+StoryCase testPhoneCase() {
+  final base = testCase();
+  Evidence about(Evidence e, List<String> who) => Evidence(id: e.id, name: e.name, description: e.description, kind: e.kind, about: who);
+  return base.copyWith(
+    evidence: [
+      for (final e in base.evidence)
+        if (e.id == 'e_key' || e.id == 'e_note' || e.id == 'l_ali') about(e, ['ali']) else e,
+    ],
+    phone: const PhoneSetup(
+      contacts: [
+        Contact(id: 'pal', name: 'Pal', kind: ContactKind.friendly),
+        Contact(id: 'ali', name: 'Ali', kind: ContactKind.suspect),
+      ],
+      questions: [
+        ChatQuestion(id: 'q_good', contactId: 'ali', text: 'Where were you?', need: Need(done: {'e_key'}), reply: [Line('In the garden.', speaker: 'ali')], gives: ['l_ali']),
+        ChatQuestion(id: 'q_bad1', contactId: 'ali', text: 'You did it!', bad: true, reply: [Line('How dare you.', speaker: 'ali')]),
+        ChatQuestion(id: 'q_bad2', contactId: 'ali', text: 'Confess!', bad: true, reply: [Line('Stop it.', speaker: 'ali')]),
+        ChatQuestion(id: 'q_bad3', contactId: 'ali', text: 'I know about the key.', need: Need(done: {'e_key'}), bad: true, reply: [Line('Enough.', speaker: 'ali')]),
+        ChatQuestion(id: 'q_pal', contactId: 'pal', text: 'Silly question?', bad: true, reply: [Line('Ha. No.', speaker: 'pal')]),
+      ],
+      messages: [IncomingMessage(id: 'm_tip', contactId: 'pal', text: 'Check the drawer.', need: Need(done: {'e_key'}), attach: 'e_note')],
+      phones: [
+        SeizedPhone(
+          id: 'ali_phone',
+          owner: 'ali',
+          title: "Ali's phone",
+          pin: '1234',
+          items: [
+            PhoneItem(id: 'i_photo', app: PhoneApp.gallery, title: 'IMG_0042', body: 'A bread knife on the counter.', time: '23:10', evidenceId: 'e_knife'),
+            PhoneItem(id: 'i_chat', app: PhoneApp.messages, title: 'Mum', body: 'Dinner at 8?', time: '18:02'),
+          ],
+        ),
+      ],
+    ),
+  );
+}

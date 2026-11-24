@@ -36,12 +36,14 @@ class RoomSearchGame extends StoryPuzzleGame {
 
   @override
   void tapAt(Offset p) {
-    if ((p - torch).distance > RoomGame.reach) {
-      torch = p;
+    final tap = p;
+    if ((tap - torch).distance > RoomGame.reach) {
+      torch = tap;
       return;
     }
+    final spot = lensToRoom(room, torch, tap);
     for (final h in room.hotspots) {
-      if (!h.area.inflate(8).contains(p)) continue;
+      if (!h.area.inflate(8).contains(spot)) continue;
       looked.add(h.id);
       message = h.text;
       messageIsClue = targets.contains(h.id);
@@ -53,11 +55,18 @@ class RoomSearchGame extends StoryPuzzleGame {
       }
       return;
     }
-    torch = p;
+    torch = tap;
   }
 
   @override
   void dragMove(Offset p) => torch = p;
+
+  /// Where the text about the last thing looked at is shown: on the other
+  /// half of the screen from the lens, so it never hides what you're
+  /// looking at.
+  Rect messageRect(Rect view) => torch.dy > view.center.dy
+      ? Rect.fromLTRB(view.left + 14, view.top + 84, view.right - 14, view.top + 204)
+      : Rect.fromLTRB(view.left + 14, view.bottom - 140, view.right - 14, view.bottom - 20);
 
   @override
   void paint(Canvas canvas) {
@@ -65,7 +74,7 @@ class RoomSearchGame extends StoryPuzzleGame {
     paintRoomScene(canvas, room, view, torch: torch, time: time, inspected: found, targets: targets, showExits: false);
     final m = message;
     if (m != null) {
-      final box = Rect.fromLTRB(view.left + 14, view.bottom - 140, view.right - 14, view.bottom - 20);
+      final box = messageRect(view);
       canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(14)), Paint()..color = const Color(0xEE120A0C));
       drawTextIn(canvas, (messageIsClue ? '✓ ' : '') + m, box.deflate(14), size: 15, align: TextAlign.left, color: messageIsClue ? pBone : const Color(0xFFB0A89A));
     }

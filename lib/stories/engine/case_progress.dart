@@ -18,6 +18,21 @@ class CaseProgress {
   bool jumpScares = true;
   bool finished = false;
 
+  // The detective's phone.
+  /// Chat history in order: `q:questionId` or `m:messageId`.
+  final List<String> chatLog = [];
+  final Map<String, int> patience = {};
+  final Set<String> silenced = {};
+  int silencedCount = 0;
+  final Set<String> contacts = {};
+
+  /// Contact id → how many of their chat entries have been read.
+  final Map<String, int> readUpTo = {};
+  final Set<String> phonesUnlocked = {};
+
+  /// Seized-phone items opened, and `pin:phoneId` once a PIN is entered.
+  final Set<String> openedItems = {};
+
   int get totalHints => hintsUsed.values.fold(0, (a, b) => a + b);
 
   Map<String, dynamic> toJson() => {
@@ -33,6 +48,14 @@ class CaseProgress {
     'wrongAccusations': wrongAccusations,
     'jumpScares': jumpScares,
     'finished': finished,
+    'chatLog': chatLog,
+    'patience': patience,
+    'silenced': silenced.toList(),
+    'silencedCount': silencedCount,
+    'contacts': contacts.toList(),
+    'readUpTo': readUpTo,
+    'phonesUnlocked': phonesUnlocked.toList(),
+    'openedItems': openedItems.toList(),
   };
 
   /// Reads saved progress, or null if it's missing or not understood.
@@ -53,6 +76,14 @@ class CaseProgress {
       p.scaresSeen.addAll(strings(json['scaresSeen']));
       final hints = json['hintsUsed'] as Map? ?? const {};
       hints.forEach((k, v) => p.hintsUsed[k as String] = v as int);
+      p.chatLog.addAll([for (final x in (json['chatLog'] as List? ?? const [])) x as String]);
+      (json['patience'] as Map? ?? const {}).forEach((k, v) => p.patience[k as String] = v as int);
+      p.silenced.addAll(strings(json['silenced']));
+      p.silencedCount = (json['silencedCount'] as int?) ?? 0;
+      p.contacts.addAll(strings(json['contacts']));
+      (json['readUpTo'] as Map? ?? const {}).forEach((k, v) => p.readUpTo[k as String] = v as int);
+      p.phonesUnlocked.addAll(strings(json['phonesUnlocked']));
+      p.openedItems.addAll(strings(json['openedItems']));
       return p;
     } catch (_) {
       return null;

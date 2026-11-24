@@ -11,12 +11,20 @@ import 'cipher/cipher_game.dart';
 import 'cipher/cipher_logic.dart';
 import 'code_lock/code_lock_game.dart';
 import 'code_lock/code_lock_logic.dart';
+import 'evidence_board/evidence_board_game.dart';
+import 'evidence_board/evidence_board_logic.dart';
+import 'fingerprint/fingerprint_game.dart';
+import 'fingerprint/fingerprint_logic.dart';
 import 'jigsaw/jigsaw_game.dart';
 import 'jigsaw/jigsaw_logic.dart';
 import 'logic_grid/logic_grid_game.dart';
 import 'logic_grid/logic_grid_logic.dart';
+import 'log_reader/log_reader_game.dart';
+import 'log_reader/log_reader_logic.dart';
 import 'match/match_game.dart';
 import 'match/match_logic.dart';
+import 'phone_unlock/phone_unlock_game.dart';
+import 'phone_unlock/phone_unlock_logic.dart';
 import 'present/present_game.dart';
 import 'present/present_logic.dart';
 import 'room_search/room_search_game.dart';
@@ -115,6 +123,10 @@ StoryPuzzleGame buildPuzzle(PuzzleSpec spec, StoryRunner runner) => switch (spec
   PuzzleType.soundSearch => SoundSearchGame(spec.config! as SoundSearchConfig),
   PuzzleType.jigsaw => JigsawGame(spec.config! as JigsawConfig),
   PuzzleType.spotDiff => SpotDiffGame(spec.config! as SpotDiffConfig),
+  PuzzleType.phoneUnlock => PhoneUnlockGame(spec.config! as PhoneUnlockConfig),
+  PuzzleType.fingerprint => FingerprintGame(spec.config! as FingerprintConfig),
+  PuzzleType.evidenceBoard => EvidenceBoardGame(spec.config! as EvidenceBoardConfig),
+  PuzzleType.logReader => LogReaderGame(spec.config! as LogReaderConfig),
   PuzzleType.roomSearch => () {
     final c = spec.config! as RoomSearchConfig;
     return RoomSearchGame(runner.story.room(c.roomId), c.targets);

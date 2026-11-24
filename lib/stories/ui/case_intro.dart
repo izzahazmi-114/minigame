@@ -17,8 +17,6 @@ class CaseIntro extends StatefulWidget {
 
   final StoryCase story;
 
-  static const String warning = 'Contains murder, horror themes and jump scares.';
-
   @override
   State<CaseIntro> createState() => _CaseIntroState();
 }
@@ -100,11 +98,11 @@ class _CaseIntroState extends State<CaseIntro> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: StoryColors.ember.withValues(alpha: 0.5)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: StoryColors.ember),
-                        SizedBox(width: 10),
-                        Expanded(child: Text(CaseIntro.warning, style: TextStyle(color: StoryColors.bone, fontWeight: FontWeight.w700))),
+                        const Icon(Icons.warning_amber_rounded, color: StoryColors.ember),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(widget.story.contentWarning, style: const TextStyle(color: StoryColors.bone, fontWeight: FontWeight.w700))),
                       ],
                     ),
                   ),
@@ -114,8 +112,8 @@ class _CaseIntroState extends State<CaseIntro> {
                     decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14)),
                     child: Row(
                       children: [
-                        const Expanded(
-                          child: Text('Jump scares', style: TextStyle(color: StoryColors.bone, fontSize: 16, fontWeight: FontWeight.w700)),
+                        Expanded(
+                          child: Text(widget.story.shockLabel, style: const TextStyle(color: StoryColors.bone, fontSize: 16, fontWeight: FontWeight.w700)),
                         ),
                         Switch(value: _jumpScares, activeThumbColor: StoryColors.ember, onChanged: _setScares),
                       ],
