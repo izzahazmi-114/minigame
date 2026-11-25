@@ -153,6 +153,34 @@ def thriller_sounds():
 C5, D5, E5, F5, G5, A5, B5, C6, E6, G6 = 523, 587, 659, 698, 784, 880, 988, 1047, 1319, 1568
 
 
+def train_rumble():
+    """A clack-clack every 0.84 s. The loop is exactly 5 beats (4.2 s); the
+    0.3 s the crossfade eats is generated on the same beat phase, so the
+    spacing stays even across the seam."""
+    beat = seq(mix(tone(70, 0.12, 'sine', 0.8, 45), noise(0.05, 0.4, 0.25, 40)), silence(0.1), mix(tone(62, 0.12, 'sine', 0.7, 42), noise(0.05, 0.35, 0.25, 40)))
+    beat = beat + silence(0.84 - len(beat) / RATE)
+    total = int(4.5 * RATE)
+    pattern = (beat * 6)[:total]
+    return loopable(mix(noise(4.5, 0.12, 0.04, 0.0), pattern))
+
+
+def train_sounds():
+    """Sounds for The Night Train."""
+    return {
+        'caught': mix(tone(220, 0.35, 'saw', 0.4, 90), noise(0.2, 0.6, 0.7, 6), tone(1397, 0.25, 'square', 0.15, 900)),
+        # Wheels on the joins: a low clack-clack ... clack-clack, 4.3 s so it loops.
+        'trainRumble': train_rumble(),
+        'tunnel': [x * math.sin(math.pi * i / (RATE * 2.2)) for i, x in enumerate(mix(noise(2.2, 0.9, 0.06, 0.0, sweep=0.2), tone(55, 2.2, 'saw', 0.3, 80, attack=0.5, release=0.5)))],
+        'footsteps': seq(*[seq(mix(tone(90, 0.08, 'sine', 0.8, 55), noise(0.04, 0.3, 0.2, 50)), silence(0.4)) for _ in range(4)], tone(520, 0.5, 'square', 0.18, 330, attack=0.1)),
+        'paperSlide': noise(0.4, 0.4, 0.3, 5, sweep=0.8),
+        'powerDown': seq(mix(tone(80, 0.12, 'square', 0.7, 50), noise(0.06, 0.6, 0.4, 40)), tone(120, 0.9, 'saw', 0.3, 30)),
+        'stationChime': seq(notes([G5, E5, C5], 0.3, 'sine', 0.45), tone(G5 / 2, 0.8, 'sine', 0.45)),
+        'radioStatic': mix(noise(1.2, 0.5, 0.8, 0.5), noise(1.2, 0.3, 0.2, 0.0)),
+        'whistle': mix(tone(660, 1.0, 'sine', 0.4, 640, attack=0.05, release=0.4), tone(830, 1.0, 'sine', 0.3, 800, attack=0.05, release=0.4)),
+        'torchClick': seq(noise(0.015, 0.8, 0.95, 150), silence(0.03), tone(1800, 0.01, 'square', 0.2)),
+    }
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sounds = {
@@ -202,6 +230,7 @@ def main():
     }
     sounds.update(scary_sounds())
     sounds.update(thriller_sounds())
+    sounds.update(train_sounds())
     for name, samples in sounds.items():
         save(name, samples)
     print('Wrote %d sounds to %s' % (len(sounds), os.path.normpath(OUT)))

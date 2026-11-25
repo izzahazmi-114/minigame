@@ -62,12 +62,13 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final c = r.contact(widget.contactId);
     final suspect = c?.kind == ContactKind.suspect;
-    final silenced = r.isSilenced(widget.contactId);
+    final closed = r.isClosed(widget.contactId);
+    final silenced = r.isSilenced(widget.contactId) && !closed;
     final questions = r.availableQuestions(widget.contactId);
     return PhoneFrame(
       time: phoneTime(r),
       title: c?.name ?? widget.contactId,
-      trailing: suspect ? _Patience(left: r.patience(widget.contactId)) : null,
+      trailing: suspect && !closed ? _Patience(left: r.patience(widget.contactId)) : null,
       child: Column(
         children: [
           Expanded(
@@ -87,7 +88,15 @@ class _ChatScreenState extends State<ChatScreen> {
               padding: const EdgeInsets.all(8),
               child: Text('📓 Added to notebook: ${_found.map((e) => e.name).join(', ')}', style: const TextStyle(color: PhoneColors.text, fontWeight: FontWeight.w700)),
             ),
-          if (!silenced)
+          if (closed)
+            Container(
+              key: const Key('chat_closed'),
+              width: double.infinity,
+              color: PhoneColors.bar,
+              padding: const EdgeInsets.fromLTRB(8, 14, 8, 16),
+              child: const Text('This chat has ended.', textAlign: TextAlign.center, style: TextStyle(color: PhoneColors.dim)),
+            )
+          else if (!silenced)
             Container(
               color: PhoneColors.bar,
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),

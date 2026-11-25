@@ -51,6 +51,15 @@ class _StoriesHomeState extends State<StoriesHome> {
 
   @override
   Widget build(BuildContext context) {
+    // On the home screen this sits inside a ListView and simply grows. Given
+    // a fixed height of its own, it scrolls, so a long case list never
+    // overflows a small phone.
+    return LayoutBuilder(
+      builder: (context, box) => box.hasBoundedHeight ? SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 16), child: _list()) : _list(),
+    );
+  }
+
+  Widget _list() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

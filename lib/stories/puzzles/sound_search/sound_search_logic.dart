@@ -1,12 +1,17 @@
 import 'dart:ui';
 
+import '../../../services/sound.dart' show Sfx;
+
 class SoundSearchConfig {
-  const SoundSearchConfig({required this.target, required this.roomArt, this.findRadius = 28});
+  const SoundSearchConfig({required this.target, required this.roomArt, this.findRadius = 28, this.sound = Sfx.laugh});
 
   /// Where the hidden thing is, in world units.
   final Offset target;
   final String roomArt;
   final double findRadius;
+
+  /// What you hear, louder as the torch gets closer.
+  final Sfx sound;
 }
 
 /// Find something hidden by its sound: louder as the torch gets closer.

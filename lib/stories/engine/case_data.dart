@@ -73,7 +73,7 @@ class RoomExit {
 }
 
 class Room {
-  const Room({required this.id, required this.name, required this.art, this.hotspots = const [], this.exits = const [], this.darkness = 0.9, this.searchTool = SearchTool.torch});
+  const Room({required this.id, required this.name, required this.art, this.hotspots = const [], this.exits = const [], this.darkness = 0.82, this.searchTool = SearchTool.torch});
   final String id;
   final String name;
 
@@ -131,7 +131,7 @@ class Chapter {
   final String? timeLabel;
 }
 
-enum PuzzleType { switches, match, codeLock, cipher, logicGrid, present, soundSearch, jigsaw, spotDiff, roomSearch, phoneUnlock, fingerprint, evidenceBoard, logReader }
+enum PuzzleType { switches, match, codeLock, cipher, logicGrid, present, soundSearch, jigsaw, spotDiff, roomSearch, phoneUnlock, fingerprint, evidenceBoard, logReader, timetable, hide }
 
 class PuzzleSpec {
   const PuzzleSpec({
@@ -158,15 +158,18 @@ class PuzzleSpec {
   final List<String> rewards;
 }
 
-enum ScareKind { face, figure, drop, whisper, phoneBuzz, deleting, cctvFigure }
+enum ScareKind { face, figure, drop, whisper, phoneBuzz, deleting, cctvFigure, lightsOut, note, footsteps }
 
 class ScareSpec {
-  const ScareSpec({required this.id, required this.kind, required this.quietText});
+  const ScareSpec({required this.id, required this.kind, required this.quietText, this.caption});
   final String id;
   final ScareKind kind;
 
   /// Shown instead of the shock when jump scares are off.
   final String quietText;
+
+  /// Words drawn on the shock itself (the note's message), if it has any.
+  final String? caption;
 }
 
 enum AccuseSlot { motive, means, opportunity, ghost }
@@ -226,10 +229,14 @@ class StoryCase {
     this.phone,
     this.ambience = Sfx.rain,
     this.extraSpeakers = const {},
+    this.accent = const Color(0xFFE05A47),
   });
   final String id;
   final String title;
   final String tagline;
+
+  /// The case's highlight colour (door chips and the like).
+  final Color accent;
   final List<Suspect> suspects;
   final List<Evidence> evidence;
   final List<Room> rooms;
@@ -291,5 +298,6 @@ class StoryCase {
     phone: phone ?? this.phone,
     ambience: ambience,
     extraSpeakers: extraSpeakers,
+    accent: accent,
   );
 }

@@ -21,7 +21,10 @@ class SoundSearchGame extends StoryPuzzleGame {
 
   static const double every = 2.5;
 
-  Room get _room => Room(id: 'search', name: '', art: config.roomArt);
+  /// The glints only show right under the beam here: the sound is the clue.
+  static const double glintReach = 1.0;
+
+  Room get sceneRoom => Room(id: 'search', name: '', art: config.roomArt, darkness: 0.9);
 
   @override
   void tapAt(Offset p) {
@@ -48,14 +51,14 @@ class SoundSearchGame extends StoryPuzzleGame {
     _sinceSound += dt;
     if (_sinceSound >= every) {
       _sinceSound = 0;
-      Sound.play(Sfx.laugh, volume: search.loudness(torch));
+      Sound.play(config.sound, volume: search.loudness(torch));
     }
   }
 
   @override
   void paint(Canvas canvas) {
     final view = camera.visibleWorldRect;
-    paintRoomScene(canvas, _room, view, torch: torch, time: time, inspected: const {}, showExits: false);
+    paintRoomScene(canvas, sceneRoom, view, torch: torch, time: time, inspected: const {}, showExits: false, glintReach: glintReach);
     // A ring around the torch that pulses brighter the closer you are, so
     // the search works with the sound off too.
     final loud = search.loudness(torch);

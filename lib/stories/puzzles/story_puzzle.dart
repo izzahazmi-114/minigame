@@ -15,6 +15,8 @@ import 'evidence_board/evidence_board_game.dart';
 import 'evidence_board/evidence_board_logic.dart';
 import 'fingerprint/fingerprint_game.dart';
 import 'fingerprint/fingerprint_logic.dart';
+import 'hide/hide_game.dart';
+import 'hide/hide_logic.dart';
 import 'jigsaw/jigsaw_game.dart';
 import 'jigsaw/jigsaw_logic.dart';
 import 'logic_grid/logic_grid_game.dart';
@@ -34,6 +36,8 @@ import 'spot_diff/spot_diff_game.dart';
 import 'spot_diff/spot_diff_logic.dart';
 import 'switches/switches_game.dart';
 import 'switches/switches_logic.dart';
+import 'timetable/timetable_game.dart';
+import 'timetable/timetable_logic.dart';
 
 /// A puzzle drawn with Flame. Set [solved] to true when it's done; the
 /// puzzle screen does the rest.
@@ -127,6 +131,8 @@ StoryPuzzleGame buildPuzzle(PuzzleSpec spec, StoryRunner runner) => switch (spec
   PuzzleType.fingerprint => FingerprintGame(spec.config! as FingerprintConfig),
   PuzzleType.evidenceBoard => EvidenceBoardGame(spec.config! as EvidenceBoardConfig),
   PuzzleType.logReader => LogReaderGame(spec.config! as LogReaderConfig),
+  PuzzleType.timetable => TimetableGame(spec.config! as TimetableConfig),
+  PuzzleType.hide => HideGame(spec.config! as HideConfig, shocksOn: runner.progress.jumpScares),
   PuzzleType.roomSearch => () {
     final c = spec.config! as RoomSearchConfig;
     return RoomSearchGame(runner.story.room(c.roomId), c.targets);

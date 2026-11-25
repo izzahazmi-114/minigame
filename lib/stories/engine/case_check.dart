@@ -1,5 +1,7 @@
 import 'case_data.dart';
 import 'phone_data.dart';
+import '../puzzles/hide/hide_logic.dart';
+import '../puzzles/timetable/timetable_logic.dart';
 
 /// Finds mistakes in a case's data: missing ids, puzzles without three
 /// hints, accusation evidence the player can never find. Empty means valid.
@@ -45,6 +47,17 @@ List<String> validateCase(StoryCase c) {
   }
   for (final p in c.puzzles.values) {
     if (p.hints.length != 3) problems.add('Puzzle "${p.id}" has ${p.hints.length} hints, needs 3');
+    final cfg = p.config;
+    if (p.type == PuzzleType.timetable && cfg is TimetableConfig) {
+      for (final m in timetableProblems(cfg)) {
+        problems.add('Puzzle "${p.id}": $m');
+      }
+    }
+    if (p.type == PuzzleType.hide && cfg is HideConfig) {
+      for (final m in hideProblems(cfg)) {
+        problems.add('Puzzle "${p.id}": $m');
+      }
+    }
     for (final e in p.rewards) {
       if (evidenceIds.contains(e)) {
         awarded.add(e);
@@ -155,6 +168,17 @@ List<String> validateCase(StoryCase c) {
   for (final e in needed) {
     if (!elsewhere.contains(e) && chatBad.contains(e) && !chatGood.contains(e)) {
       problems.add('Evidence "$e" is needed but only a bad question gives it');
+    }
+  }
+
+  // A contact who closes must give every needed clue before they do.
+  if (phone != null) {
+    final closers = {for (final x in phone.contacts) if (x.closedBy != null) x.id: x.closedBy!};
+    for (final q in phone.questions) {
+      final closed = closers[q.contactId];
+      if (closed == null || !q.gives.any(needed.contains)) continue;
+      final before = q.need.chapter < closed.chapter || !closed.done.every(q.need.done.contains);
+      if (!before) problems.add('${q.id}: needed clue only after ${q.contactId} closes');
     }
   }
 

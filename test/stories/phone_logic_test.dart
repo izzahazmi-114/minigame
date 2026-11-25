@@ -165,4 +165,85 @@ void main() {
     expect(back.chatEntries('pal'), ['m:m_tip']);
     expect(ids(back.availableQuestions('ali')), ['q_good', 'q_bad2', 'q_bad3']);
   });
+
+  group('a contact that closes', () {
+    StoryCase nurulCase({List<ChatQuestion> extra = const []}) {
+      final base = testPhoneCase();
+      return base.copyWith(
+        evidence: [
+          ...base.evidence,
+          const Evidence(id: 'e_nurul_found', name: 'Nurul found', description: 'Nurul is dead.'),
+          const Evidence(id: 'e_about_nurul', name: 'About Nurul', description: 'More on Nurul.', about: ['nurul']),
+        ],
+        phone: PhoneSetup(
+          contacts: [...base.phone!.contacts, const Contact(id: 'nurul', name: 'Nurul', kind: ContactKind.suspect, closedBy: Need(done: {'e_nurul_found'}))],
+          questions: [
+            ...base.phone!.questions,
+            const ChatQuestion(id: 'q_found', contactId: 'pal', text: 'Where is Nurul?', reply: [Line('Dead.')], gives: ['e_nurul_found']),
+            const ChatQuestion(id: 'q_more', contactId: 'pal', text: 'More?', reply: [Line('Yes.')], gives: ['e_about_nurul']),
+            const ChatQuestion(id: 'q_nurul', contactId: 'nurul', text: 'Hello?', reply: [Line('Hi.')]),
+            ...extra,
+          ],
+          messages: base.phone!.messages,
+          phones: base.phone!.phones,
+        ),
+      );
+    }
+
+    test('closed contact stays closed', () {
+      final r = StoryRunner(nurulCase(), CaseProgress())..advance();
+      expect(r.isClosed('nurul'), isFalse);
+      expect(ids(r.availableQuestions('nurul')), ['q_nurul']);
+      r.ask('q_found');
+      expect(r.isClosed('nurul'), isTrue);
+      expect(r.availableQuestions('nurul'), isEmpty);
+      expect(() => r.ask('q_nurul'), throwsStateError);
+      final slips = r.progress.silencedCount;
+      r.ask('q_more');
+      expect(r.isClosed('nurul'), isTrue);
+      expect(r.isSilenced('nurul'), isFalse);
+      expect(r.availableQuestions('nurul'), isEmpty);
+      expect(r.progress.silencedCount, slips);
+      expect(r.isClosed('ali'), isFalse);
+    });
+
+    test('a silenced contact who closes is not reopened by new evidence', () {
+      final base = nurulCase();
+      final c = base.copyWith(
+        phone: PhoneSetup(
+          contacts: base.phone!.contacts,
+          questions: [
+            ...base.phone!.questions,
+            const ChatQuestion(id: 'n_bad1', contactId: 'nurul', text: 'You did it!', bad: true, reply: [Line('No.')]),
+            const ChatQuestion(id: 'n_bad2', contactId: 'nurul', text: 'Confess!', bad: true, reply: [Line('No.')]),
+            const ChatQuestion(id: 'n_bad3', contactId: 'nurul', text: 'Liar!', bad: true, reply: [Line('No.')]),
+          ],
+          messages: base.phone!.messages,
+          phones: base.phone!.phones,
+        ),
+      );
+      final r = StoryRunner(c, CaseProgress())..advance();
+      r
+        ..ask('n_bad1')
+        ..ask('n_bad2')
+        ..ask('n_bad3');
+      expect(r.isSilenced('nurul'), isTrue);
+      r.ask('q_found');
+      expect(r.isClosed('nurul'), isTrue);
+      final count = r.progress.silencedCount;
+      final patience = r.patience('nurul');
+      r.ask('q_more');
+      expect(r.isSilenced('nurul'), isTrue);
+      expect(r.patience('nurul'), patience);
+      expect(r.progress.silencedCount, count);
+      expect(r.isClosed('nurul'), isTrue);
+    });
+
+    test('case check refuses a needed clue after close', () {
+      expect(validateCase(nurulCase()), isEmpty);
+      final bad = nurulCase(extra: const [ChatQuestion(id: 'q_late', contactId: 'nurul', text: 'Note?', need: Need(done: {'e_nurul_found'}), reply: [Line('Here.')], gives: ['e_note'])]);
+      final problems = validateCase(bad);
+      expect(problems, contains('q_late: needed clue only after nurul closes'));
+    });
+  });
 }

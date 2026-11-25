@@ -69,7 +69,7 @@ const Room fuseRoom = Room(
   id: 'fuse_room',
   name: 'The Fuse Cupboard',
   art: 'fuse_room',
-  darkness: 0.97,
+  darkness: 0.9,
   hotspots: [
     Hotspot(id: 'fusebox', area: Rect.fromLTWH(-80, -200, 160, 220), text: 'The main fuse board. Every switch is down. Someone pushed the main fuse back in, but nothing lights up.', puzzleId: 'p1_fuse'),
     Hotspot(id: 'fuse_shelf', area: Rect.fromLTWH(110, -140, 90, 40), text: 'A dusty shelf with a clean, round mark in the dust, as if something was put down here in a hurry, and picked up again.'),
@@ -168,7 +168,7 @@ const Room garden = Room(
   id: 'garden',
   name: 'The Garden',
   art: 'garden',
-  darkness: 0.97,
+  darkness: 0.9,
   hotspots: [
     Hotspot(id: 'mud_prints', area: Rect.fromLTWH(-50, 110, 100, 130), text: 'The wet path is full of footprints. Three different trails cross here. Kneel down and compare them with everyone\'s shoes.', puzzleId: 'p8_prints'),
     Hotspot(id: 'banyan', area: Rect.fromLTWH(50, -200, 90, 280), text: 'The great banyan. Mak Som says she lives here. The laugh comes from somewhere above you.', puzzleId: 'p9_laugh'),
@@ -190,7 +190,7 @@ const Room guestWing = Room(
   id: 'guest_wing',
   name: 'The Guest Wing',
   art: 'guest_wing',
-  darkness: 0.97,
+  darkness: 0.9,
   hotspots: [
     Hotspot(id: 'light_switch', area: Rect.fromLTWH(-160, -60, 26, 36), text: 'You flick the light switch. Nothing. The bulb is dead… or someone took it.', scareId: 's4_whisper'),
     Hotspot(

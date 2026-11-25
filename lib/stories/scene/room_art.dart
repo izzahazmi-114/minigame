@@ -9,6 +9,14 @@ final Map<String, RoomPainter> _painters = {};
 
 void registerRoomArt(String id, RoomPainter painter) => _painters[id] = painter;
 
+/// Light sources drawn on top of the darkness (lamps, a glowing screen), so
+/// they stay lit outside the torch beam.
+final Map<String, RoomPainter> _glows = {};
+
+void registerRoomGlow(String id, RoomPainter painter) => _glows[id] = painter;
+
+RoomPainter? roomGlow(String id) => _glows[id];
+
 RoomPainter roomArt(String id) => _painters[id] ?? plainRoom;
 
 /// A bare dark room: walls, floorboards and a skirting line.

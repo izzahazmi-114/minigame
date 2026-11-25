@@ -99,7 +99,7 @@ void main() {
   });
 
   test('the case is in the registry after case 1', () {
-    expect(allCases.map((c) => c().id).toList(), ['frangipani', 'penthouse']);
+    expect(allCases.map((c) => c().id).take(2).toList(), ['frangipani', 'penthouse']);
   });
 
   test('case 2 wording', () {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/stories/engine/case_data.dart';
 import 'package:minigame/stories/engine/case_progress.dart';
+import 'package:minigame/stories/engine/phone_data.dart';
 import 'package:minigame/stories/engine/story_runner.dart';
 import 'package:minigame/stories/ui/case_screen.dart';
 import 'package:minigame/stories/ui/phone/chat_screen.dart';
@@ -54,6 +56,27 @@ void main() {
     await settle(tester);
     expect(find.text('Talk to my lawyer, Inspector.'), findsOneWidget);
     expect(find.text('Confess!'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('ask_')), findsNothing);
+  });
+
+  testWidgets('chat shows ended footer', (tester) async {
+    final base = testPhoneCase();
+    final c = base.copyWith(
+      phone: PhoneSetup(
+        contacts: [...base.phone!.contacts, const Contact(id: 'nurul', name: 'Nurul', kind: ContactKind.suspect, closedBy: Need(done: {'e_key'}))],
+        questions: [...base.phone!.questions, const ChatQuestion(id: 'q_nurul', contactId: 'nurul', text: 'Hello?', reply: [Line('Hi.')])],
+        messages: base.phone!.messages,
+        phones: base.phone!.phones,
+      ),
+    );
+    final r = StoryRunner(c, CaseProgress())..advance();
+    r.inspect('mat');
+    expect(r.isClosed('nurul'), isTrue);
+    await tester.pumpWidget(MaterialApp(home: ChatScreen(runner: r, contactId: 'nurul')));
+    await settle(tester);
+    expect(find.byKey(const Key('chat_closed')), findsOneWidget);
+    expect(find.text('This chat has ended.'), findsOneWidget);
+    expect(find.byKey(const Key('patience')), findsNothing);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('ask_')), findsNothing);
   });
 

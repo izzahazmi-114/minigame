@@ -15,13 +15,16 @@ class Need {
 enum ContactKind { friendly, suspect, threat }
 
 class Contact {
-  const Contact({required this.id, required this.name, required this.kind, this.appears = const Need()});
+  const Contact({required this.id, required this.name, required this.kind, this.appears = const Need(), this.closedBy});
   final String id;
   final String name;
   final ContactKind kind;
 
   /// When the contact shows up in Chats (a question can also unlock them).
   final Need appears;
+
+  /// Once this is met the chat ends for good (a witness dies).
+  final Need? closedBy;
 }
 
 /// Something you can ask a contact. Bad questions cost a suspect patience.

@@ -190,7 +190,7 @@ class StoryRunner extends ChangeNotifier {
     if (!progress.evidence.add(id)) return false;
     final about = story.evidence.where((e) => e.id == id).firstOrNull?.about ?? const [];
     for (final who in about) {
-      if (progress.silenced.remove(who)) progress.patience[who] = reopenPatience;
+      if (!isClosed(who) && progress.silenced.remove(who)) progress.patience[who] = reopenPatience;
     }
     _deliver();
     return true;
@@ -221,15 +221,19 @@ class StoryRunner extends ChangeNotifier {
   bool _asked(String questionId) => progress.chatLog.contains('q:$questionId');
 
   List<ChatQuestion> availableQuestions(String contactId) {
-    if (isSilenced(contactId)) return const [];
+    if (isSilenced(contactId) || isClosed(contactId)) return const [];
     return [for (final q in _phone.questions) if (q.contactId == contactId && !_asked(q.id) && q.need.met(progress)) q];
   }
 
   int patience(String suspectId) => progress.patience[suspectId] ?? startPatience;
   bool isSilenced(String id) => progress.silenced.contains(id);
 
+  /// A closed chat keeps its history but takes no more questions.
+  bool isClosed(String id) => contact(id)?.closedBy?.met(progress) ?? false;
+
   AskResult ask(String questionId) {
     final q = question(questionId);
+    if (q != null && isClosed(q.contactId)) throw StateError('${q.contactId} has closed their chat');
     if (q == null || _asked(questionId) || isSilenced(q.contactId)) return const AskResult();
     final c = contact(q.contactId);
     progress.chatLog.add('q:$questionId');

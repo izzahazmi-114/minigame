@@ -8,6 +8,12 @@ import 'package:flame/game.dart';
 import '../engine/case_data.dart';
 import 'room_art.dart';
 
+/// The colour of the dark: a deep blue-black, so the room still reads.
+const Color kDarkness = Color(0xFF05070D);
+
+/// Whether a glint at [spot] shows for a torch at [torch].
+bool glintVisible(Offset spot, Offset torch, double radius, double reach) => (spot - torch).distance <= radius * reach;
+
 /// A dark room explored by torchlight. Drag to move the torch; tap
 /// something under the beam to inspect it.
 class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
@@ -15,7 +21,7 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
     : inspected = inspected ?? {};
 
   static final Vector2 viewSize = Vector2(420, 760);
-  static const double beamRadius = 110;
+  static const double beamRadius = 130;
 
   /// The magnifying glass in lens rooms, and how much it zooms.
   static const double lensRadius = 70;
@@ -63,16 +69,23 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
   void tapAt(Offset tap) {
     if (!interactive) return;
     final p = lensToRoom(room, torch, tap);
-    if ((p - torch).distance > reach) {
+    final far = (p - torch).distance > reach;
+    if (far && room.searchTool != SearchTool.torch) {
       moveTorch(p - torch);
       return;
     }
     for (final h in room.hotspots) {
-      if (h.area.inflate(8).contains(p)) {
+      if (!h.area.inflate(8).contains(p)) continue;
+      // A glint you can see can always be tapped, even past the usual reach.
+      if (!far || glintVisible(h.area.center, torch, beamRadius, 1.3)) {
         inspected.add(h.id);
         onInspect(h);
         return;
       }
+    }
+    if (far) {
+      moveTorch(p - torch);
+      return;
     }
     for (final x in room.exits) {
       if (x.area.inflate(8).contains(p)) {
@@ -123,7 +136,7 @@ class _RoomView extends Component with HasGameReference<RoomGame> {
   @override
   void render(Canvas canvas) {
     final g = game;
-    paintRoomScene(canvas, g.room, g.camera.visibleWorldRect, torch: g.torch, time: g.time, inspected: g.inspected, targets: g.searchTargets);
+    paintRoomScene(canvas, g.room, g.camera.visibleWorldRect, torch: g.torch, time: g.time, inspected: g.inspected, targets: g.searchTargets, showExits: false, darknessOverride: g.interactive ? null : max(0, g.room.darkness - 0.1));
   }
 }
 
@@ -139,6 +152,8 @@ void paintRoomScene(
   required Set<String> inspected,
   Set<String>? targets,
   bool showExits = true,
+  double glintReach = 1.3,
+  double? darknessOverride,
 }) {
   final art = roomArt(room.art);
   art(canvas, view, time);
@@ -155,6 +170,9 @@ void paintRoomScene(
     r = RoomGame.lensRadius;
     final glass = Rect.fromCircle(center: torch, radius: r);
     canvas.drawCircle(torch.translate(3, 5), r + 6, Paint()..color = const Color(0x55000000));
+    canvas.drawCircle(torch, r + 10, Paint()
+      ..color = const Color(0x66000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     canvas.save();
     canvas.clipPath(Path()..addOval(glass));
     canvas.translate(torch.dx, torch.dy);
@@ -167,6 +185,10 @@ void paintRoomScene(
       ..color = const Color(0xFFC9A15B)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 7);
+    canvas.drawCircle(torch, r - 4, Paint()
+      ..color = const Color(0x55FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5);
     final handle = Offset(torch.dx + r * 0.72, torch.dy + r * 0.72);
     canvas.drawLine(handle, handle.translate(r * 0.55, r * 0.55), Paint()
       ..color = const Color(0xFF5A3A22)
@@ -174,24 +196,26 @@ void paintRoomScene(
       ..strokeCap = StrokeCap.round);
   } else {
     // Darkness with a torch-shaped hole. It flickers in the darkest rooms.
-    final flicker = room.darkness > 0.8 ? 0.93 + 0.07 * sin(time * 23) * sin(time * 7.3) : 1.0;
+    final flicker = room.darkness > 0.88 ? 0.93 + 0.07 * sin(time * 23) * sin(time * 7.3) : 1.0;
     r = RoomGame.beamRadius * flicker;
     canvas.saveLayer(view, Paint());
-    canvas.drawRect(view, Paint()..color = Color.fromRGBO(0, 0, 0, room.darkness));
+    canvas.drawRect(view, Paint()..color = kDarkness.withValues(alpha: darknessOverride ?? room.darkness));
     canvas.drawCircle(
       torch,
-      r * 1.25,
+      r * 1.5,
       Paint()
         ..blendMode = BlendMode.dstOut
-        ..shader = Gradient.radial(torch, r * 1.25, const [Color(0xFF000000), Color(0xCC000000), Color(0x00000000)], const [0.0, 0.6, 1.0]),
+        ..shader = Gradient.radial(torch, r * 1.5, const [Color(0xFF000000), Color(0xCC000000), Color(0x00000000)], const [0.0, 0.55, 1.0]),
     );
     canvas.restore();
     canvas.drawCircle(torch, r, Paint()..shader = Gradient.radial(torch, r, const [Color(0x22FFE0A0), Color(0x00FFE0A0)]));
   }
 
+  roomGlow(room.art)?.call(canvas, view, time);
+
   for (final h in room.hotspots) {
     var c = h.area.center;
-    var near = (c - torch).distance < r;
+    var near = glintVisible(c, torch, r, glintReach);
     if (lens) {
       // Mark things where they appear through the glass.
       c = roomToLens(torch, c);
@@ -199,10 +223,14 @@ void paintRoomScene(
       if (!near) continue;
     }
     if (inspected.contains(h.id)) {
-      canvas.drawCircle(c, 4, Paint()..color = const Color(0x88E05A47));
+      canvas.drawCircle(c, 5, Paint()..color = const Color(0xFFE05A47));
+      canvas.drawCircle(c, 5, Paint()
+        ..color = const Color(0xAA000000)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5);
     } else if (near) {
-      final a = 0.35 + 0.35 * sin(time * 5 + c.dx);
-      canvas.drawCircle(c, 6, Paint()..color = Color.fromRGBO(255, 240, 200, a));
+      final a = 0.45 + 0.45 * (0.5 + 0.5 * sin(time * 5 + c.dx));
+      _glint(canvas, c, 9, Color.fromRGBO(255, 240, 200, a));
     }
   }
   if (targets != null) {
@@ -212,9 +240,23 @@ void paintRoomScene(
 }
 
 void _label(Canvas canvas, String text, Offset at, Color color) {
-  final pb = ParagraphBuilder(ParagraphStyle(textAlign: TextAlign.center, fontSize: 14, fontWeight: FontWeight.w700))
+  final pb = ParagraphBuilder(ParagraphStyle(textAlign: TextAlign.center, fontFamily: 'Roboto', fontSize: 14, fontWeight: FontWeight.w700))
     ..pushStyle(TextStyle(color: color))
     ..addText(text);
   final p = pb.build()..layout(const ParagraphConstraints(width: 200));
   canvas.drawParagraph(p, at - Offset(100, p.height / 2));
+}
+
+/// A soft four-point star.
+void _glint(Canvas canvas, Offset c, double radius, Color color) {
+  final path = Path()
+    ..moveTo(c.dx, c.dy - radius)
+    ..quadraticBezierTo(c.dx, c.dy, c.dx + radius, c.dy)
+    ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + radius)
+    ..quadraticBezierTo(c.dx, c.dy, c.dx - radius, c.dy)
+    ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - radius)
+    ..close();
+  canvas.drawPath(path, Paint()
+    ..color = color
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2));
 }

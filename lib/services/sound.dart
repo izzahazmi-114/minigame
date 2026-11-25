@@ -69,6 +69,17 @@ enum Sfx {
   shutter,
   msgSent,
   msgPing,
+  // The Night Train.
+  caught,
+  trainRumble,
+  tunnel,
+  footsteps,
+  paperSlide,
+  powerDown,
+  stationChime,
+  radioStatic,
+  whistle,
+  torchClick,
 }
 
 /// Plays short sound effects, with an on/off switch that's remembered.

@@ -37,13 +37,15 @@ class RoomSearchGame extends StoryPuzzleGame {
   @override
   void tapAt(Offset p) {
     final tap = p;
-    if ((tap - torch).distance > RoomGame.reach) {
+    final far = (tap - torch).distance > RoomGame.reach;
+    if (far && room.searchTool != SearchTool.torch) {
       torch = tap;
       return;
     }
     final spot = lensToRoom(room, torch, tap);
     for (final h in room.hotspots) {
       if (!h.area.inflate(8).contains(spot)) continue;
+      if (far && !glintVisible(h.area.center, torch, RoomGame.beamRadius, 1.3)) continue;
       looked.add(h.id);
       message = h.text;
       messageIsClue = targets.contains(h.id);

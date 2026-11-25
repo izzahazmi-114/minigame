@@ -6,7 +6,10 @@ import 'package:minigame/stories/engine/story_runner.dart';
 import 'package:minigame/stories/ui/case_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'real_fonts.dart';
+
 void main() {
+  setUpAll(loadRealFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final (name, size) in [('phone', const Size(390, 844)), ('tablet', const Size(820, 1180)), ('small phone', const Size(360, 640))]) {

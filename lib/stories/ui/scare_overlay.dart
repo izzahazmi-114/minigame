@@ -29,6 +29,12 @@ class ScareOverlay extends StatefulWidget {
 
   static const Duration loudLength = Duration(milliseconds: 1300);
 
+  /// The train shocks build slowly, so they last a little longer.
+  static const Duration slowLength = Duration(milliseconds: 1900);
+
+  /// The note stays long enough to read.
+  static const Duration noteLength = Duration(milliseconds: 3500);
+
   @override
   State<ScareOverlay> createState() => _ScareOverlayState();
 }
@@ -36,10 +42,28 @@ class ScareOverlay extends StatefulWidget {
 class _ScareOverlayState extends State<ScareOverlay> with SingleTickerProviderStateMixin {
   late final AnimationController _t = AnimationController(
     vsync: this,
-    duration: widget.loud ? ScareOverlay.loudLength : const Duration(milliseconds: 1200),
+    duration: widget.loud ? (widget.spec.kind == ScareKind.note ? ScareOverlay.noteLength : _slow ? ScareOverlay.slowLength : ScareOverlay.loudLength) : const Duration(milliseconds: 1200),
   );
   final Random _rng = Random();
   bool _done = false;
+  TextPainter? _tp;
+  double _tpWidth = -1;
+
+  /// The note's words, laid out once per width rather than every frame.
+  TextPainter _captionPainter(String text, double width) {
+    if (_tp == null || _tpWidth != width) {
+      _tp = TextPainter(
+        text: TextSpan(text: text, style: const TextStyle(color: Color(0xFF2A1A14), fontSize: 20, fontStyle: FontStyle.italic, height: 1.35)),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: width);
+      _tpWidth = width;
+    }
+    return _tp!;
+  }
+
+  /// The train shocks: no shake, no white flash, a slow build.
+  bool get _slow => const {ScareKind.lightsOut, ScareKind.note, ScareKind.footsteps}.contains(widget.spec.kind);
 
   /// Quieter shocks: no white flash, a darker screen.
   bool get _whisper => const {ScareKind.whisper, ScareKind.phoneBuzz, ScareKind.deleting}.contains(widget.spec.kind);
@@ -52,6 +76,9 @@ class _ScareOverlayState extends State<ScareOverlay> with SingleTickerProviderSt
         ScareKind.whisper => Sfx.whisper,
         ScareKind.phoneBuzz => Sfx.phoneBuzz,
         ScareKind.deleting => Sfx.deleting,
+        ScareKind.lightsOut => Sfx.powerDown,
+        ScareKind.note => Sfx.paperSlide,
+        ScareKind.footsteps => Sfx.footsteps,
         _ => Sfx.scare,
       }, volume: 1.0);
       HapticFeedback.heavyImpact().catchError((Object _) {});
@@ -82,20 +109,21 @@ class _ScareOverlayState extends State<ScareOverlay> with SingleTickerProviderSt
       builder: (_, _) {
         final v = _t.value;
         // Snap in, hold, then fade out over the last third.
-        final appear = (v / 0.06).clamp(0.0, 1.0);
-        final fade = v < 0.65 ? 1.0 : (1 - (v - 0.65) / 0.35).clamp(0.0, 1.0);
-        final shake = v < 0.45 ? (1 - v / 0.45) * 14 : 0.0;
-        final flash = _whisper ? 0.0 : (1 - v / 0.12).clamp(0.0, 1.0);
+        final appear = _slow ? 1.0 : (v / 0.06).clamp(0.0, 1.0);
+        final hold = widget.spec.kind == ScareKind.note ? 0.85 : 0.65;
+        final fade = v < hold ? 1.0 : (1 - (v - hold) / (1 - hold)).clamp(0.0, 1.0);
+        final shake = v < 0.45 && !_slow ? (1 - v / 0.45) * 14 : 0.0;
+        final flash = _whisper || _slow ? 0.0 : (1 - v / 0.12).clamp(0.0, 1.0);
         return IgnorePointer(
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Container(color: Colors.black.withValues(alpha: (_whisper ? 0.9 : 0.75) * fade)),
+              Container(color: Colors.black.withValues(alpha: (_slow ? 0.96 : _whisper ? 0.9 : 0.75) * fade)),
               Transform.translate(
                 offset: Offset((_rng.nextDouble() - 0.5) * shake, (_rng.nextDouble() - 0.5) * shake),
                 child: Opacity(
                   opacity: appear * fade,
-                  child: CustomPaint(painter: _ScarePainter(widget.spec.kind, v)),
+                  child: CustomPaint(painter: _ScarePainter(widget.spec.kind, v, widget.spec.caption, _captionPainter)),
                 ),
               ),
               if (_whisper)
@@ -140,9 +168,11 @@ class _ScareOverlayState extends State<ScareOverlay> with SingleTickerProviderSt
 
 /// The thing that jumps out, drawn in code.
 class _ScarePainter extends CustomPainter {
-  _ScarePainter(this.kind, this.t);
+  _ScarePainter(this.kind, this.t, [this.caption, this.layoutCaption]);
+  final TextPainter Function(String, double)? layoutCaption;
   final ScareKind kind;
   final double t;
+  final String? caption;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -163,6 +193,12 @@ class _ScarePainter extends CustomPainter {
         _deleting(canvas, c, s);
       case ScareKind.cctvFigure:
         _cctv(canvas, c, s, size);
+      case ScareKind.lightsOut:
+        _lightsOut(canvas, size);
+      case ScareKind.note:
+        _note(canvas, size, s);
+      case ScareKind.footsteps:
+        _footsteps(canvas, size, s);
       case ScareKind.whisper:
         // A pale hand at the edge of the screen.
         final hand = Paint()..color = const Color(0xFFD9D2C5);
@@ -277,6 +313,79 @@ class _ScarePainter extends CustomPainter {
     canvas.drawCircle(Offset(frame.right - 18, frame.top + 16), 5, Paint()..color = const Color(0xFFE5484D));
   }
 
+  /// Black, then a faint figure in a doorway, then the lights come back.
+  void _lightsOut(Canvas canvas, Size size) {
+    // The figure fades in from the dark, holds, and is gone when the light returns.
+    final seen = ((t - 0.2) / 0.2).clamp(0.0, 1.0) * (t > 0.7 ? (1 - (t - 0.7) / 0.1).clamp(0.0, 1.0) : 1.0);
+    final door = Rect.fromCenter(center: Offset(size.width / 2, size.height * 0.5), width: size.width * 0.42, height: size.height * 0.5);
+    canvas.drawRect(door, Paint()..color = Color.fromRGBO(30, 34, 44, 0.5 * seen));
+    final body = Paint()..color = Color.fromRGBO(4, 4, 6, 0.95 * seen);
+    final base = door.bottomCenter;
+    final w = door.width;
+    canvas.drawPath(
+      Path()
+        ..moveTo(base.dx - w * 0.2, base.dy)
+        ..lineTo(base.dx - w * 0.15, base.dy - door.height * 0.62)
+        ..lineTo(base.dx + w * 0.15, base.dy - door.height * 0.62)
+        ..lineTo(base.dx + w * 0.2, base.dy)
+        ..close(),
+      body,
+    );
+    canvas.drawOval(Rect.fromCenter(center: base.translate(0, -door.height * 0.72), width: w * 0.2, height: door.height * 0.15), body);
+    // The lights flicker back: a pale wash that stutters.
+    if (t > 0.78) {
+      final flick = ((t * 40).floor().isEven ? 0.35 : 0.12) * (1 - (t - 0.78) / 0.22).clamp(0.0, 1.0);
+      canvas.drawRect(Offset.zero & size, Paint()..color = Color.fromRGBO(255, 244, 214, flick));
+    }
+  }
+
+  /// A folded note slides in under a door, then unfolds and shows its words.
+  void _note(Canvas canvas, Size size, double s) {
+    final floor = size.height * 0.72;
+    canvas.drawRect(Rect.fromLTWH(0, floor, size.width, size.height - floor), Paint()..color = const Color(0xFF14110D));
+    canvas.drawRect(Rect.fromLTWH(size.width * 0.12, floor - s * 0.04, size.width * 0.76, s * 0.04), Paint()..color = const Color(0xFF3A2E22));
+    final slide = Curves.easeOut.transform((t / 0.15).clamp(0.0, 1.0));
+    final open = Curves.easeInOut.transform(((t - 0.15) / 0.15).clamp(0.0, 1.0));
+    final paper = Paint()..color = const Color(0xFFE9E1CC);
+    if (open < 1) {
+      // The folded square, sliding out from under the door.
+      final fold = Rect.fromCenter(center: Offset(size.width / 2, floor + s * 0.03 + slide * s * 0.1 - open * s * 0.1), width: s * 0.2, height: s * 0.14);
+      canvas.drawRect(fold, paper);
+      canvas.drawLine(fold.centerLeft, fold.centerRight, Paint()..color = const Color(0x33000000));
+    }
+    if (open > 0) {
+      final h = s * 0.62 * open;
+      final sheet = Rect.fromCenter(center: Offset(size.width / 2, floor - s * 0.25 - h / 2 + s * 0.1), width: s * 0.66, height: max(1.0, h));
+      canvas.drawRect(sheet, paper);
+      if (open > 0.8 && caption != null && layoutCaption != null) {
+        final tp = layoutCaption!(caption!, sheet.width - 28);
+        tp.paint(canvas, Offset(sheet.center.dx - tp.width / 2, sheet.center.dy - tp.height / 2));
+      }
+    }
+  }
+
+  /// The inside of a cabin door: a shadow under the gap, the handle turning.
+  void _footsteps(Canvas canvas, Size size, double s) {
+    final door = Rect.fromCenter(center: Offset(size.width / 2, size.height * 0.48), width: s * 0.62, height: size.height * 0.7);
+    canvas.drawRect(door, Paint()..color = const Color(0xFF2B2119));
+    canvas.drawRect(door.deflate(s * 0.05), Paint()..color = const Color(0xFF241C15));
+    // The gap at the bottom, with light from the corridor and two feet in it.
+    final gap = Rect.fromLTWH(door.left, door.bottom - s * 0.035, door.width, s * 0.035);
+    canvas.drawRect(gap, Paint()..color = const Color(0xFFB9A57A));
+    final shadow = Paint()..color = const Color(0xFF050404);
+    final sway = sin(t * 14) * s * 0.01;
+    canvas.drawRect(Rect.fromLTWH(door.center.dx - s * 0.12 + sway, gap.top, s * 0.08, gap.height), shadow);
+    canvas.drawRect(Rect.fromLTWH(door.center.dx + s * 0.04 - sway, gap.top, s * 0.08, gap.height), shadow);
+    // The handle, which turns slowly and then all the way down.
+    final handleAt = Offset(door.right - s * 0.09, door.center.dy + s * 0.05);
+    canvas.drawCircle(handleAt, s * 0.035, Paint()..color = const Color(0xFF8A7A55));
+    canvas.save();
+    canvas.translate(handleAt.dx, handleAt.dy);
+    canvas.rotate(Curves.easeIn.transform(((t - 0.3) / 0.4).clamp(0.0, 1.0)) * 0.7);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-s * 0.15, -s * 0.012, s * 0.17, s * 0.024), Radius.circular(s * 0.012)), Paint()..color = const Color(0xFFB09C6A));
+    canvas.restore();
+  }
+
   @override
-  bool shouldRepaint(_ScarePainter old) => old.t != t || old.kind != kind;
+  bool shouldRepaint(_ScarePainter old) => old.t != t || old.kind != kind || old.caption != caption;
 }

@@ -1,6 +1,6 @@
 # Mystery Stories: game flow and walkthrough
 
-How the Mystery Stories section works, and how to solve **Case 1: The Frangipani House** and **Case 2: The Penthouse Fall** from start to finish.
+How the Mystery Stories section works, and how to solve **Case 1: The Frangipani House**, **Case 2: The Penthouse Fall** and **Case 3: The Night Train** from start to finish.
 
 > **Spoilers.** This document gives away the killer and every puzzle answer.
 
@@ -357,3 +357,148 @@ Ryan Lee, PayLah's co-founder, moved RM 4 million of investors' money (Kamal's i
 | **Lucky Guess** | Anything more |
 
 Case 2 content lives in `lib/stories/cases/penthouse/`; the phone screens are in `lib/stories/ui/phone/`.
+
+---
+
+# Case 3: The Night Train
+
+> **Spoilers** for Case 3 below.
+
+The *Bintang Timur*, the overnight sleeper from KL Sentral to Padang Besar on the Thai border. At 11:40 pm the attendant finds retired judge **Datuk Rahim Othman** dead in Cabin 7. The door is still chained from the inside. You are **Inspector Tan Mei Ling**, on holiday in Cabin 3, and the killer is still on the train.
+
+## What's different from Case 2
+
+| | Case 2 | Case 3 |
+|---|---|---|
+| Feel | Grounded thriller | Locked-room thriller with **a killer who hunts you** |
+| Searching rooms | Magnifying glass, lit rooms | **Torch** in dark carriages; magnifying glass in the lit dining car, pantry and platform |
+| Shocks | Phone buzz, backup deleting, hooded figure | **Lights out**, a **note under your door**, **footsteps stopping at your door** |
+| New puzzles | — | **The Timetable** (break a fake alibi) and **Lights Out** (sneak past the killer in the dark) |
+| Phone | Seized phones | The same, plus **Nurul's chat closes** after she dies (no penalty) |
+| Pressure | Ryan's 6 am flight | The train's stops: chapter cards count down to **Ipoh** and then **the border** |
+
+## The train
+
+Front to back: **C** (dining car, pantry) → **A** (first-class corridor: Cabin 3 is yours, 5 is Victor's, 6 is empty, 7 is the judge's) → **B** (open berths behind curtains) → **D** (staff compartment, then the luggage van).
+
+## Your phone
+
+- **Chats:** Dr. Wong (friendly), and the five suspects from Chapter 2. Chats are colour only: **no clue you need comes from a chat**.
+- **Patience:** 3 dots per suspect, as in Case 2. Each suspect has **3 bad questions**, so asking all of them silences them, and every silence lowers your rating.
+- **Nurul's chat** goes read-only once she is found dead in Chapter 4. That never counts against you.
+- **Seized phone:** Nurul's (Chapter 4, after you unlock it in P8).
+
+### Chat tips
+
+| Contact | Good questions | Traps (cost patience) |
+|---|---|---|
+| Roslan | "When were we in the tunnel?", "Did you know the judge?", "Who carries staff keys?" | "What are you hiding?", "Your log could say anything.", "You could get into any cabin…" |
+| Wei Jie | "What was your uncle like?", "Did you hear anything?", "How much do you owe?" (after his lie) | "Convenient.", "Did you kill him for the money?", "He said no, so you made sure." |
+| Salmah | "Tell me about your son.", "Who saw you in the dining car?", "Did you know he'd be on this train?" | "That's a motive.", "A mother would do anything.", "You've waited years…" |
+| Victor | "What were you doing in the tunnel?", "Why the Rosli Hassan case?", "Why this train?" (after his lie) | "Journalists will do anything…", "A dead judge sells papers.", "…for the scoop?" |
+| Nurul | "Tell me about his tea.", "Where is your master key?", "Did you borrow Roslan's card?" (Ch 3) | "You were right outside his cabin.", "You found him. Very convenient." |
+
+## Chapter flow
+
+| # | Chapter (time) | Steps | Rooms | Goals | Shock |
+|---|---|---|---|---|---|
+| 1 | The Chain (11:50 pm) | Dialogue → Explore → Shock → Dialogue | Cabin 7, A corridor | P1, P2 | Lights out |
+| 2 | The Passengers (12:30 am) | Dialogue → Explore → Puzzle → Dialogue | Dining car, A corridor, Carriage B | 7 clues, P3 → P4 | — |
+| 3 | The Empty Cabin (1:10 am) | Dialogue → Explore ×3 → Shock → Dialogue | Cabin 6, A corridor, Cabin 3 | P5, prints, Roslan's line, P6, your notebook | Note under the door |
+| 4 | Ipoh (1:35 am) | Dialogue → Explore ×3 → Shock → Dialogue | Pantry, Luggage van | Pantry note, P7, P8 + 3 phone items | Footsteps at your door |
+| 5 | The Torn Notebook (2:55 am) | Dialogue → Explore ×2 → Dialogue | Pantry, Staff compartment | P9, jacket, badge, master key, P10, P11 | — |
+| 6 | Lights Out (3:20 am) | Dialogue → Puzzle → Explore → Dialogue | Carriage B, Luggage van | P12, the guard's radio | — |
+| 7 | The Border (6:00 am) | Dialogue → Accuse | Padang Besar platform | Name the killer | — |
+
+## Walkthrough
+
+**Chapter 1: The Chain** (Cabin 7)
+- **P1 Cabin 7** (tap the middle of the cabin). Find 6 things: the **door chain** (on the frame, unbroken), the **tea cup** and the **empty pill bottle** by the bunk, the **connecting door** to Cabin 6 (left wall), the **navy wool** on its latch plate, and the **newspaper clipping** in his wallet (2009: Rosli Hassan jailed).
+- **P2 The Judge's Briefcase** (under the bunk). The photo on the shelf says *"Aminah, 14·08"* → **1 4 0 8** → the anonymous letters ("You will answer for Rosli").
+- Shock: the corridor lights die for three seconds.
+
+**Chapter 2: The Passengers** (Dining car, then Carriage B)
+- Dining car, tap all of: **Salmah's stub** (B14, stamped RWG), **Roslan's log** (on the counter), the **ticket punch** (learn: *a stamp shows the station where the ticket was punched*), **Nurul's order pad** (nephew in Cabin 7 at 10:50; "Cup changed. RH said…"), **Victor's stub** (A5, stamped TJM) and **Victor's notebook** (the Rosli Hassan case).
+- Carriage B: **Wei Jie's ticket** in his berth curtain (B09, never punched).
+- **P3 Who Was Where in the Tunnel?** (tap the passengers in the dining car):
+
+  | Person | Place |
+  |---|---|
+  | Salmah | Dining car |
+  | Victor | Cabin 5 |
+  | Nurul | Carriage A corridor |
+  | Wei Jie | Carriage B berth |
+  | Roslan | Ticket rounds in B (his word only) |
+
+- **P4 Catch the Lies:** Wei Jie's "I never went near Uncle's cabin" ← **Nurul's order pad**; Victor's "I've never met the judge" ← **Victor's notebook**.
+
+**Chapter 3: The Empty Cabin** (Cabin 6, A corridor, Cabin 3)
+- **P5 Cabin 6** (tap the middle of the cabin). Find 5: the **made bunk** (under the window), the **booking card** "R. HASSAN" (on the door), the **boot print** (floor, left), the **print on the connecting-door handle** (left wall), and the **brass dust** under its keyhole.
+- A corridor: tap your **print cards** (on your case), **Roslan** by the vestibule ("I haven't set foot in it" → a lie), and the **door log** on the cupboard.
+- **P6 Carriage A Door Log:** flag **"Cabin 6 check-in: none (booked: R. Hassan)"**, **23:16:04 Cabin 6 opened: STAFF-02** and **23:20:51 Cabin 6 opened: STAFF-02**.
+- Roslan says STAFF-02 is his card and it went missing. In **Cabin 3**, tap **your notebook** to write it down.
+- Shock: a note slides under your door: *"Get off at Ipoh, Inspector. Before it's you."*
+
+**Chapter 4: Ipoh** (Pantry, Luggage van)
+- Nurul texts: she saw who went into Cabin 6, and asks you to meet her at the pantry after Ipoh.
+- Pantry: tap **Nurul's order pad** ("Gone to the van for milk — N.").
+- **P7 In the Luggage Van:** move the torch until the buzzing is loudest, then tap the **floor at the bottom of the right-hand cages, near the corner** → Nurul is found. Her chat closes.
+- **P8 Nurul's Phone** (on the floor, left): the charms make an **N** → **bottom left → middle left → top left → centre → bottom right → middle right → top right**.
+- Open *Seized phones → Nurul's phone*: **Messages → Inspector Tan (draft)** ("It was the"), **Recently deleted → IMG_0415** (a torn navy sleeve going into Cabin 6 at 11:15) and **Recently deleted → Deleted 1:36 am**. All three are needed.
+- Shock: back in Cabin 3, footsteps stop outside your door and the handle turns.
+
+**Chapter 5: The Torn Notebook** (Pantry, Staff compartment)
+- **P9 The Judge's Diary** (the pantry bin): a 3×3 jigsaw. Start with the corners. It reads *"…This year, the inspector. I know that face. Rosli's eyes."*
+- Staff compartment, tap: the **spare jacket** (torn left cuff, same navy wool), the **badge** in the drawer (**ROSLAN BIN HASSAN**), and **Nurul's master key** beside it.
+- **P10 The Timetable** (his logbook on the desk): pair each false entry with its proof.
+
+  | False log entry | Disproved by |
+  |---|---|
+  | 11:12 pm · seat B14 | Salmah's stub (stamped RWG) **or** the Rawang row (10:40–10:45 pm) |
+  | 11:18 pm · cabin A5 | Victor's stub (stamped TJM) **or** the Tanjung Malim row (11:30–11:33 pm) |
+  | 11:25 pm · seat B09 | Wei Jie's ticket (never punched) |
+
+  The 10:05 A3, 10:42 B20 and 11:36 B02 entries are true; leave them.
+- **P11 The Door Print** (your kit, unlocked after P10): an **arch**, with a **ridge break**, **11 ridges** → **Roslan**.
+
+**Chapter 6: Lights Out**
+- **P12 Lights Out** (the hide puzzle). Tap a berth next to you to creep to it. Roslan's torch beam is the danger; he can't see behind him. Two routes work:
+  - **Top row:** wait in the A-end corner until he has walked past the first berth. Follow behind him along the top row, one berth at a time, to the **toilet** at the far end (about 35 s in). Stay hidden while he faces the D door. **The moment he turns back down the aisle**, go to the open floor by the door, then through (about 61 s).
+  - **Bottom row:** creep along the bottom row to **B06** and stay there while he goes to the D door, listens at the toilet and walks back past you. Once he's gone by, go to the **rack**, the open floor and out (about 74 s).
+  - Never move while he listens for three beats at the toilet door. If you're caught, the puzzle restarts. Your hints stay used, but a catch doesn't count against your rating.
+- Luggage van: tap the **guard's radio** to call the police to Padang Besar.
+
+**Chapter 7: The Border**
+
+Choose **Encik Roslan**, then any one from each slot:
+
+| Slot | Accepted evidence |
+|---|---|
+| Motive | Newspaper clipping · Roslan's badge · The judge's diary · Anonymous letters |
+| Means | STAFF-02 door log · The way in · The tea cup · Nurul's order pad |
+| Opportunity | Roslan's faked log · Roslan's print on the door · Nurul's 11:15 photo |
+| The Chain Explained | The way in · Navy wool · Roslan's spare jacket · STAFF-02 door log |
+
+Nurul's master key is real evidence, but it proves who killed **her**, not the judge, so no slot accepts it.
+
+## The truth (full spoiler)
+
+In 2009 Judge Rahim jailed **Rosli Hassan** for a robbery he swore he didn't commit. Rosli died in prison. His older brother **Roslan Hassan** became the ticket inspector on this line, because the judge rides it north every year on the same date to visit his wife's grave. Roslan:
+1. Booked **Cabin 6** under "R. Hassan" and ticked it "boarded". Nobody ever used it. He put the judge next door in Cabin 7.
+2. Swapped the judge's tea cup ("RH said Datuk asked for his own mug") for one laced with the judge's own sleeping pills.
+3. At **11:16 pm, in the Berkelah Tunnel**, opened Cabin 6 with his card **STAFF-02**, unlocked the connecting door with his staff key, and smothered the sleeping judge. His cuff snagged on the latch. He left at 11:20 and locked the connecting door behind him, so the chain on the main door was never touched.
+4. Wrote **three fake ticket checks** into his log so he'd seem to be in Carriage B, and gave you the log himself.
+5. Nurul had seen a torn navy sleeve go into Cabin 6 and photographed it. When she texted you, Roslan read it over her shoulder. He killed her in the luggage van at Ipoh, took her master key, and deleted the photo at 1:36 am.
+6. Slid the warning note under your door, tried your handle in the tunnel, tore up the judge's diary, and hunted you through Carriage B when the lights went out at the signal stop.
+
+## Case 3 rating
+
+The same as Case 2. Getting caught in Lights Out never counts.
+
+| Rating | How to earn it |
+|---|---|
+| **Sharp-eyed Detective** | 0 hints, 0 wrong accusations, and no suspect ever stopped talking |
+| **Steady Investigator** | Up to 8 hints, and wrong accusations + silences ≤ 1 |
+| **Lucky Guess** | Anything more |
+
+Case 3 content lives in `lib/stories/cases/night_train/`; the two new puzzles are in `lib/stories/puzzles/timetable/` and `lib/stories/puzzles/hide/`.

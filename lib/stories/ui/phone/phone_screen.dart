@@ -112,7 +112,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
             leading: CircleAvatar(backgroundColor: const Color(0xFF2A2C36), child: Text(c.name.characters.first, style: const TextStyle(color: PhoneColors.text))),
             title: Text(c.name, style: const TextStyle(color: PhoneColors.text, fontWeight: FontWeight.w700)),
             subtitle: Text(_lastLine(c.id), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: PhoneColors.dim)),
-            trailing: r.isSilenced(c.id)
+            trailing: r.isSilenced(c.id) && !r.isClosed(c.id)
                 ? const Icon(Icons.block, color: PhoneColors.alert, size: 18)
                 : (r.unread(c.id) > 0 ? Badge(label: Text('${r.unread(c.id)}')) : null),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(runner: r, contactId: c.id))),
