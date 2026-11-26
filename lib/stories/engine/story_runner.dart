@@ -3,9 +3,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'case_check.dart';
 import 'case_data.dart';
 import 'case_progress.dart';
 import 'phone_data.dart';
+import 'rating.dart';
 
 /// What inspecting a hotspot gave you.
 class InspectResult {
@@ -23,7 +25,7 @@ class InspectResult {
   final bool locked;
 }
 
-enum AccuseOutcome { solved, wrongSuspect, weakEvidence }
+enum AccuseOutcome { solved, wrongSuspect, weakEvidence, badEnding }
 
 /// What asking a chat question did.
 class AskResult {
@@ -53,7 +55,29 @@ class StoryRunner extends ChangeNotifier {
   final Future<void> Function(CaseProgress)? onSave;
 
   Chapter get chapter => story.chapters[min(progress.chapter, story.chapters.length - 1)];
-  StoryStep get step => chapter.steps[min(progress.step, chapter.steps.length - 1)];
+  StoryStep get step {
+    var s = chapter.steps[min(progress.step, chapter.steps.length - 1)];
+    while (s is OnlyIf) {
+      s = s.step;
+    }
+    return s;
+  }
+
+  /// The chapter number to show the player.
+  int get chapterNumber => story.shownNumber(min(progress.chapter, story.chapters.length - 1));
+
+  /// The chapters on this path before the current one.
+  List<Chapter> get pastChapters {
+    final end = progress.finished ? story.chapters.length : min(progress.chapter, story.chapters.length);
+    return [
+      for (var i = 0; i < end; i++)
+        if (story.chapters[i].onlyIf?.met(progress) ?? true) story.chapters[i],
+    ];
+  }
+
+  bool hotspotShown(Hotspot h) => h.onlyIf?.met(progress) ?? true;
+
+  bool _stepOn(StoryStep s) => s is! OnlyIf || (s.need.met(progress) && _stepOn(s.step));
   bool get finished => progress.finished;
 
   List<String> get openRooms => switch (step) {
@@ -65,6 +89,7 @@ class StoryRunner extends ChangeNotifier {
     final s = step;
     if (s is ExploreStep) return progress.room != null && s.rooms.contains(progress.room) ? progress.room! : s.startRoom;
     if (s is DialogueStep && s.backdropRoom != null) return s.backdropRoom!;
+    if (s is ChoiceStep && s.backdropRoom != null) return s.backdropRoom!;
     return progress.room ?? story.rooms.first.id;
   }
 
@@ -80,25 +105,78 @@ class StoryRunner extends ChangeNotifier {
   void _enterStep() {
     final s = step;
     if (s is ExploreStep && (progress.room == null || !s.rooms.contains(progress.room))) progress.room = s.startRoom;
+    // Remember the moment before the path is decided, once, for replays.
+    if (s is ChoiceStep && s.decidesPath && progress.snapshot == null && !s.options.any((o) => progress.flags.contains(o.flag))) progress.snapshot = progress.toJson();
   }
+
+  /// Finished, and another path of this case is still unsolved.
+  bool get hasOtherPath => otherPathLeft(story, progress);
+
+  /// [hasOtherPath] without needing a runner.
+  static bool otherPathLeft(StoryCase story, CaseProgress progress) {
+    final paths = pathFlagSets(story);
+    return progress.finished && paths.length > 1 && progress.pathsSolved.length < paths.length;
+  }
+
+  /// Goes back to the path-deciding choice, keeping jump scares, solved
+  /// paths and the best rating.
+  void replayFromChoice() {
+    final snap = progress.snapshot;
+    final saved = snap == null ? null : CaseProgress.fromJson(snap);
+    if (saved == null) return;
+    progress.restoreFrom(saved);
+    _enterStep();
+    _deliver();
+    _changed();
+  }
+
+  static const _ratingOrder = ['Lucky Guess', 'Steady Investigator', 'Sharp-eyed Detective'];
 
   /// Finishes the current dialogue, scare or puzzle step and moves on.
   void advance() {
     if (progress.finished) return;
-    if (progress.step + 1 < chapter.steps.length) {
-      progress.step++;
-    } else if (progress.chapter + 1 < story.chapters.length) {
-      progress.chapter++;
-      progress.step = 0;
-    } else {
-      return;
+    // Find the next step that is on this path, never landing on a chapter
+    // or step whose condition isn't met.
+    var c = min(progress.chapter, story.chapters.length - 1);
+    var s = progress.step + 1;
+    while (true) {
+      final steps = story.chapters[c].steps;
+      if (s >= steps.length) {
+        c++;
+        s = 0;
+        if (c >= story.chapters.length) return;
+        continue;
+      }
+      if (s == 0 && !(story.chapters[c].onlyIf?.met(progress) ?? true)) {
+        s = steps.length;
+        continue;
+      }
+      if (_stepOn(steps[s])) break;
+      s++;
     }
+    progress.chapter = c;
+    progress.step = s;
     _enterStep();
     _deliver();
     _changed();
     // A step whose goals are already done (for example after a reload)
     // moves straight on.
     _checkGoals();
+  }
+
+  /// Picks option [option] of the current choice: sets its flag and returns
+  /// its reply lines. The screen plays them, then calls [advance].
+  List<Line> choose(int option) {
+    final s = step;
+    if (s is! ChoiceStep || option < 0 || option >= s.options.length) return const [];
+    final o = s.options[option];
+    // Choosing again (for example after a reload mid-reply) replaces the earlier pick.
+    for (final other in s.options) {
+      progress.flags.remove(other.flag);
+    }
+    progress.flags.add(o.flag);
+    _changed();
+    return o.reply;
   }
 
   void _checkGoals() {
@@ -127,6 +205,7 @@ class StoryRunner extends ChangeNotifier {
   InspectResult inspect(String hotspotId) {
     final h = _find(hotspotId);
     if (h == null) return const InspectResult(text: '');
+    if (!hotspotShown(h)) return const InspectResult(text: '', locked: true);
     final req = h.requires;
     if (req != null && !isDone(req)) return InspectResult(text: h.lockedText ?? 'Not yet.', locked: true);
     progress.inspected.add(h.id);
@@ -332,6 +411,7 @@ class StoryRunner extends ChangeNotifier {
     progress.solved.clear();
     progress.inspected.clear();
     progress.scaresSeen.clear();
+    progress.flags.clear();
     progress.hintsUsed.clear();
     progress.chatLog.clear();
     progress.patience.clear();
@@ -351,18 +431,51 @@ class StoryRunner extends ChangeNotifier {
     _changed();
   }
 
-  AccuseOutcome accuse(String suspectId, Map<AccuseSlot, String> evidence) {
+  /// The evidence each slot accepts on this path.
+  Map<AccuseSlot, Set<String>> get acceptedNow => acceptedFor(story.accusation, progress.flags);
+
+  List<Line> get confessionNow => _byFlag(story.accusation.confessionIf, story.accusation.confession);
+  List<Line> get epilogueNow => _byFlag(story.accusation.epilogueIf, story.accusation.epilogue);
+
+  List<Line> _byFlag(Map<String, List<Line>> byFlag, List<Line> base) {
+    for (final f in byFlag.keys) {
+      if (progress.flags.contains(f)) return byFlag[f]!;
+    }
+    return base;
+  }
+
+  String slotTitleNow(AccuseSlot s) {
     final a = story.accusation;
+    for (final f in a.slotTitlesIf.keys) {
+      final t = progress.flags.contains(f) ? a.slotTitlesIf[f]![s] : null;
+      if (t != null) return t;
+    }
+    return story.accuseSlotTitles[s] ?? defaultSlotTitles[s]!;
+  }
+
+  AccuseOutcome accuse(String suspectId, Map<AccuseSlot, String> evidence, {String? secondSuspect, Map<AccuseSlot, String> secondEvidence = const {}}) {
+    final a = story.accusation;
+    final part = a.second;
     final AccuseOutcome out;
-    if (suspectId != a.killerId) {
-      out = AccuseOutcome.wrongSuspect;
-    } else if (AccuseSlot.values.every((s) => (a.accepted[s] ?? const {}).contains(evidence[s]))) {
+    final firstWrong = suspectId != a.killerId;
+    final secondWrong = part != null && secondSuspect != part.culpritId;
+    final accepted = acceptedNow;
+    if (firstWrong || secondWrong) {
+      out = a.badEnding != null ? AccuseOutcome.badEnding : AccuseOutcome.wrongSuspect;
+    } else if (AccuseSlot.values.every((s) => (accepted[s] ?? const {}).contains(evidence[s])) &&
+        (part == null || part.accepted.keys.every((s) => part.accepted[s]!.contains(secondEvidence[s])))) {
       out = AccuseOutcome.solved;
     } else {
       out = AccuseOutcome.weakEvidence;
     }
     if (out == AccuseOutcome.solved) {
       progress.finished = true;
+      for (final path in pathFlagSets(story)) {
+        if (path.isNotEmpty && progress.flags.containsAll(path)) progress.pathsSolved.addAll(path);
+      }
+      final rating = detectiveRating(progress);
+      final best = progress.bestRating;
+      if (best == null || _ratingOrder.indexOf(rating) > _ratingOrder.indexOf(best)) progress.bestRating = rating;
     } else {
       progress.wrongAccusations++;
     }

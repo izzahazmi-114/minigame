@@ -1,0 +1,421 @@
+import 'dart:ui';
+
+import '../../../services/sound.dart' show Sfx;
+import '../../engine/case_data.dart';
+import '../../engine/phone_data.dart';
+import 'unit_901_art.dart';
+import 'unit_901_phone.dart';
+import 'unit_901_puzzles.dart';
+import 'unit_901_rooms.dart';
+import 'unit_901_script.dart';
+import 'unit_901_script_a.dart';
+import 'unit_901_script_b.dart';
+
+const Need _pathA = Need(flags: {'blamed_danish'});
+const Need _pathB = Need(flags: {'trusted_danish'});
+
+/// Case 4: Unit 9-01. Anis Raihana, 25, has a new job and her first flat,
+/// and is framed for the murder of the man next door.
+StoryCase buildUnit901Case() {
+  registerUnit901Art();
+  return StoryCase(
+    id: 'unit_901',
+    coverRoom: 'corridor_9',
+    coverColor: const Color(0xFFB4DCD4),
+    accent: const Color(0xFF6FB7A8),
+    title: 'Unit 9-01',
+    tagline: 'Your first job, your first flat, and the man next door dead. You have until the charge date to prove it wasn\'t you.',
+    contentWarning: 'Contains murder, a stalker, the death penalty, and sudden shocks.',
+    shockLabel: 'Sudden shocks',
+    accuseQuestion: 'Who killed Hairul Nizam?',
+    accuseSlotTitles: const {
+      AccuseSlot.motive: 'Why did he do it?',
+      AccuseSlot.means: 'How?',
+      AccuseSlot.opportunity: 'When?',
+      AccuseSlot.ghost: 'What did he do next?',
+    },
+    accuseSlotPrompts: const {
+      AccuseSlot.motive: 'Why did he kill Hairul?',
+      AccuseSlot.means: 'How did he do it?',
+      AccuseSlot.opportunity: 'When could he have done it?',
+      AccuseSlot.ghost: 'What did he do after the dinner?',
+    },
+    silencedLine: 'Talk to my lawyer, Anis.',
+    notebookOngoing: 'The charge date is coming.',
+    ambience: Sfx.city,
+    extraSpeakers: const {
+      'anis': ('Anis', Color(0xFFE8A0A8)),
+      'tan': ('Inspector Tan', Color(0xFF5C7A99)),
+      'mum': ('Mum', Color(0xFFD9B38C)),
+      'rajan': ('Encik Rajan', Color(0xFFA8957A)),
+    },
+    suspects: const [
+      Suspect(id: 'zafran', name: 'Zafran Idris', role: 'Your team head, 34', profile: 'Your mentor at Meranti & Co., and your neighbour in 9-07. Warm, generous, always checking you\'ve eaten.', color: Color(0xFF7FA0C8)),
+      Suspect(id: 'mira', name: 'Kak Mira', role: 'Night-shift nurse, 37', profile: 'Amira Salleh, in 9-05, with her daughter Aleya. Always rushing, always kind to you.', color: Color(0xFFC08A8A)),
+      Suspect(id: 'danish', name: 'Danish Iskandar', role: 'Student and streamer, 22', profile: 'In 9-03, headset on, day and night. Awkward. Says he notices nothing.', color: Color(0xFF8AB07A)),
+      Suspect(id: 'teoh', name: 'Uncle Teoh', role: 'Retired teacher, 67', profile: 'Teoh Beng Huat, in 9-06. On the residents\' committee. Writes everyone\'s comings and goings in his book.', color: Color(0xFFB8A070)),
+    ],
+    evidence: const [
+      // Chapter 1.
+      Evidence(id: 'e_pitch_won', name: 'The pitch', description: 'Seri Damai Homes said yes to your taglines. Zafran told the whole floor they were yours.', kind: EvidenceKind.fact),
+      Evidence(id: 'e_kopi_order', name: 'The kopi', description: 'Kopi peng, less sugar, exactly how you take it. Zafran brought it without asking. You never told him.', about: ['zafran']),
+      Evidence(id: 'e_sticky_note', name: "Zafran's sticky note", description: '"PROUD OF YOU. NOW GO EAT SOMETHING. — Z" In his neat capitals.', about: ['zafran']),
+      Evidence(id: 'e_moved_in', name: 'Moved in after you', description: 'Uncle Teoh says Zafran moved into 9-07 a month after you moved into 9-01, through the same agent.', kind: EvidenceKind.fact, about: ['zafran']),
+      Evidence(id: 'e_parcel_note', name: 'Parcel notification', description: '"Delivered to 9-01, 7:15 pm." A parcel for 9-02, left at your door by mistake. You took it round to him.'),
+      Evidence(id: 'e_car_question', name: "Hairul's question", description: 'He asked, coldly, whether the white Myvi in lot 117 was yours. Then he shut the door.', kind: EvidenceKind.fact),
+      Evidence(id: 'e_shoe_rack', name: "Danish's shoe rack", description: 'Outside 9-03: his sneakers, and a gym bag with a grey hoodie stuffed in the top.', about: ['danish']),
+      Evidence(id: 'e_mira_rushed', name: 'Kak Mira in a hurry', description: 'On Friday evening she rushed out in her nurse\'s uniform, telling Aleya to lock the door.', kind: EvidenceKind.fact, about: ['mira']),
+      Evidence(id: 'e_cardigan_hung', name: 'Your white cardigan', description: 'You hung it on the laundry-room rack on Friday night.', kind: EvidenceKind.fact),
+      Evidence(id: 'e_clip_left', name: 'Your hair clip', description: 'You left it on the laundry-room shelf on Friday night.', kind: EvidenceKind.fact),
+      // Chapter 2.
+      Evidence(id: 'e_teoh_log', name: "Uncle Teoh's entry", description: 'From his book: "12:12, girl from 9-01 (white cardigan) into 9-02."', about: ['teoh']),
+      Evidence(id: 'e_cardigan_blood', name: 'The cardigan cuff', description: 'Your white cardigan, found on the laundry rack with Hairul\'s blood on the cuff.'),
+      Evidence(id: 'e_clip_by_body', name: 'The clip by the body', description: 'Your hair clip, found on the floor of 9-02, beside him.'),
+      Evidence(id: 'e_page_one', name: 'Page 1 of his file', description: 'Your car, plate AKB 4873, circled. And in his hand: "She did it."'),
+      Evidence(id: 'e_prints_explained', name: 'Your prints, explained', description: 'Your prints are on his door and bell because you handed him his parcel on Friday evening.', kind: EvidenceKind.fact),
+      Evidence(id: 'e_burning_msg', name: 'Anyone smell burning?', description: 'In the residents\' group, at 12:30 am on the night he died. Uncle Teoh: "Anyone smell burning?"'),
+      Evidence(id: 'e_teoh_notice', name: "Uncle Teoh's notice", description: '"Residents please remain calm." Someone wrote "9-01" under it.', about: ['teoh']),
+      Evidence(id: 'e_aleya_scared', name: 'Aleya and the jacket', description: 'Aleya was glad your white cardigan was gone. "That jacket is scary."', kind: EvidenceKind.fact),
+      Evidence(id: 'e_cardigan_taken', name: 'The cardigan, seized', description: 'The police took your white cardigan from the laundry rack.', kind: EvidenceKind.fact),
+      Evidence(id: 'e_clip_gone', name: 'The clip, gone', description: 'Your hair clip is gone from the laundry shelf where you left it. It was found beside the body.', kind: EvidenceKind.fact),
+      Evidence(
+        id: 'e_midnight_accounts',
+        name: 'Midnight on Floor 9',
+        description: 'You: asleep. Danish: streaming. Kak Mira: at the hospital. Uncle Teoh: at his door from 12:10. Zafran: at the gym till 12:15. Only you were seen near 9-02.',
+        kind: EvidenceKind.fact,
+        about: ['danish', 'mira', 'teoh', 'zafran'],
+      ),
+      // Chapter 3.
+      Evidence(id: 'e_bandaged_hand', name: "Zafran's hand", description: 'His right hand, freshly bandaged on Monday. "Cooking. I\'m hopeless."', about: ['zafran']),
+      Evidence(id: 'e_shrine', name: 'The family shrine', description: 'Suraya and Iman, 2023. Hairul\'s wife and his little boy.'),
+      Evidence(id: 'e_file_cover', name: '"3 cars"', description: 'Hairul\'s file. Pages 1 and 2 are missing. Page 3 is a white Myvi whose owner was abroad: "NOT HIM."'),
+      Evidence(id: 'e_evidence_marker', name: 'The evidence marker', description: 'Where the police took page 1 from his desk. It names you.'),
+      Evidence(id: 'e_wrench_slot', name: 'The empty slot', description: 'Hairul\'s toolbox, never opened by the police. The 17 mm wrench is missing from its slot.'),
+      Evidence(id: 'e_brake_receipt', name: 'Brake-bleed kit', description: 'A receipt in his toolbox: a brake-bleed kit, RM 38, bought last Thursday.'),
+      Evidence(id: 'e_scheduled_msgs', name: 'Scheduled messages', description: 'On his old laptop, dozens of messages queued to your number. "You know what you did."'),
+      Evidence(id: 'e_brake_fluid', name: 'Brake fluid', description: 'A puddle of it under your car in lot 117.'),
+      Evidence(id: 'e_brakes_cut', name: 'Your brakes, cut', description: 'Your brake line was cut most of the way through, to fail on the highway. Hairul meant you to die.', kind: EvidenceKind.fact),
+      Evidence(id: 'e_glove', name: 'The glove', description: 'A man\'s large work glove under your car. The same brand as the box in 9-02.'),
+      Evidence(id: 'e_dashcam_led', name: 'A blinking light', description: 'In the car parked opposite lot 117, a dashcam, its red light blinking. Recording.'),
+      Evidence(id: 'e_tyre_marks', name: 'Tyre marks', description: 'Fresh marks out of the bay opposite your car, as if someone drove away in a hurry.'),
+      // Chapter 4.
+      Evidence(id: 'e_stream_poster', name: "Danish's poster", description: '"DANISH_PLAYS · LIVE · FRIDAYS 9 PM – 1 AM", on the door of 9-03.', about: ['danish']),
+      Evidence(id: 'e_school_form', name: "Aleya's school form", description: 'Signed by Kak Mira, "Fri, 11 pm". Aleya: "Mama was home."', about: ['mira']),
+      Evidence(id: 'e_mira_back_905', name: 'Back at 9:05', description: 'The guardhouse book: Kak Mira came back in through the gate at 9:05 pm that Friday.', about: ['mira']),
+      Evidence(id: 'e_teoh_glasses', name: "Uncle Teoh's glasses", description: 'A magnifier clipped to one lens, and a letter booking cataract surgery for both eyes.', about: ['teoh']),
+      Evidence(id: 'l_danish_asleep', name: "Danish's early night", description: 'He said he was asleep by eleven. Friday is his stream night, nine till one.', kind: EvidenceKind.lie, about: ['danish']),
+      Evidence(id: 'l_mira_shift', name: "Kak Mira's shift", description: 'She said she was on shift all Friday night. She signed Aleya\'s form at home at 11 pm.', kind: EvidenceKind.lie, about: ['mira']),
+      Evidence(id: 'l_teoh_saw', name: "Uncle Teoh's clear view", description: 'He said he saw your face clearly. He can barely read without a magnifier.', kind: EvidenceKind.lie, about: ['teoh']),
+      Evidence(id: 'e_teoh_eyes', name: "Uncle Teoh's eyes", description: 'He can\'t tell faces apart at a distance. His book named the wrong person three times that Friday alone.', kind: EvidenceKind.fact, about: ['teoh']),
+      Evidence(id: 'e_zafran_slip', name: 'What Zafran heard', description: '"Only that he was hit with something. A wrench, they said."', about: ['zafran']),
+      // Chapter 5, both paths.
+      Evidence(id: 'e_restored_stream', name: "Danish's restored stream", description: 'Friday\'s stream, back from the deleted folder. At 11:44 pm, a thud through the wall and a man shouting, "…stay away from her…" Danish is in his chair the whole time.', about: ['danish']),
+      // Chapter 5A.
+      Evidence(id: 'e_clip_doctored', name: 'The clip, doctored', description: 'The tip clip is the Friday before, looped: its chat talks about a patch that came out a week earlier, and forty seconds repeat frame for frame.', kind: EvidenceKind.fact, about: ['danish']),
+      Evidence(id: 'e_tip_office', name: 'The tip came from the office', description: 'The tip was sent at 9:14 on Wednesday over the Meranti & Co. Wi-Fi, from a laptop called MBP-ZI. Only Z. Idris had come in.', kind: EvidenceKind.fact, about: ['zafran']),
+      Evidence(id: 'e_hoodie_planted', name: 'The hoodie, planted', description: 'The blood is smeared inside the hoodie\'s cuff, wiped on, not spattered. Nobody was wearing it when Hairul was hit.', kind: EvidenceKind.fact, about: ['danish']),
+      Evidence(id: 'e_bag_open', name: "Danish's open bag", description: 'His gym bag sits on the open shoe rack outside 9-03. Anyone could have taken the hoodie.', kind: EvidenceKind.fact, about: ['danish']),
+      // Chapter 5B.
+      Evidence(id: 'e_retainer', name: 'The retainer', description: 'Encik Rajan\'s file label, decoded: "Client: ZI Ventures (Z. Idris), re: A. Raihana". Someone else is paying for your lawyer.', about: ['zafran']),
+      Evidence(id: 'e_courier_907', name: 'The courier book', description: 'Pillai & Co. sent a courier and a clerk to 9-07 on Wednesday morning, signed for by Z. Idris. They came to you on Thursday.', about: ['zafran']),
+      // Chapter 6.
+      Evidence(id: 'e_aleya_drawing', name: "Aleya's drawing", description: '"MAMA AT NITE in Kak Anis white jaket, going in Uncle Hairul door. Then FIRE in the tin."', about: ['mira']),
+      Evidence(id: 'e_burnt_page', name: 'The burnt page', description: 'A scorched corner from the tin on Kak Mira\'s balcony, in Hairul\'s hand: "…WVR 42…"', about: ['mira']),
+      Evidence(id: 'e_mira_old_car', name: "Kak Mira's old car", description: 'A Mudah listing, March 2023: white Myvi WVR 4271, "bumper baru tukar". The seller\'s address: Residensi Kenanga.', about: ['mira']),
+      Evidence(id: 'e_page2_torn', name: 'Page 2, torn out', description: 'Page 2 of Hairul\'s file was about Kak Mira\'s old car. Someone tore it out, and left page 1, yours, circled.', kind: EvidenceKind.fact, about: ['mira']),
+      Evidence(id: 'e_anis_alibi', name: 'Kak Long\'s wedding', description: 'Mum\'s photo: you at your cousin\'s wedding in Kuala Kangsar on 15 February 2023, the morning of the hit-and-run. You weren\'t in KL.'),
+      Evidence(id: 'e_stair_log', name: 'The stairwell log', description: 'Card 9-07: B2 at 11:31 pm, Floor 9 at 11:33, Floor 9 at 11:52, B2 at 11:54.', about: ['zafran']),
+      Evidence(id: 'e_gate_log', name: 'The B2 gate log', description: 'Zafran\'s car out through the B2 gate at 11:58 pm. Back in at 1:20 am.', about: ['zafran']),
+      Evidence(id: 'e_dashcam', name: 'The dashcam', description: 'Zafran\'s dashcam, opposite lot 117. 10:50 pm: Hairul at your brakes. 11:29 pm: Zafran gets out and follows him to the stairs.', about: ['zafran']),
+      Evidence(id: 'l_zafran_alibi', name: "Zafran's night", description: 'He said he was at the gym till 12:15, then home all night, and never near 9-02. The gym shuts at 11, his car went out at 11:58, and his dashcam saw him follow Hairul.', kind: EvidenceKind.lie, about: ['zafran']),
+    ],
+    rooms: unit901Rooms,
+    puzzles: unit901Puzzles,
+    phone: unit901Phone,
+    scares: const {
+      's1_dead_text': ScareSpec(id: 's1_dead_text', kind: ScareKind.phoneBuzz, caption: 'You know what you did.', quietText: 'Your phone buzzes. A text from Hairul\'s number: "You know what you did."'),
+      's2_footsteps': ScareSpec(id: 's2_footsteps', kind: ScareKind.footsteps, quietText: 'Footsteps in the corridor, slow, stop right outside your door. Something slides under it.'),
+      's3_note_b': ScareSpec(id: 's3_note_b', kind: ScareKind.note, caption: "You'll be fine. I've made sure. Stop digging.", quietText: 'A note is pushed under your door. Neat capitals: "YOU\'LL BE FINE. I\'VE MADE SURE. STOP DIGGING."'),
+      's3_note_a': ScareSpec(id: 's3_note_a', kind: ScareKind.note, caption: "It's Danish. Trust me. Let it go.", quietText: 'A note is pushed under your door. Neat capitals: "IT\'S DANISH. TRUST ME. LET IT GO."'),
+    },
+    chapters: const [
+      Chapter(
+        id: 'u1',
+        title: 'A Life of My Own',
+        timeLabel: 'Friday, 6:30 pm · A life of my own',
+        recap: 'You won your first pitch, met your neighbours, and handed the man in 9-02 his parcel. He asked about your car. On Saturday morning, Aleya found him dead.',
+        steps: [
+          DialogueStep(u9Ch1Open, backdropRoom: 'office'),
+          ExploreStep(rooms: ['office'], startRoom: 'office', goals: {'p1_pitch', 'e_kopi_order', 'e_sticky_note'}, objective: 'Win the pitch'),
+          DialogueStep(u9Ch1Won, backdropRoom: 'office'),
+          DialogueStep(u9Ch1Home, backdropRoom: 'corridor_9'),
+          ExploreStep(
+            rooms: ['corridor_9', 'anis_flat'],
+            startRoom: 'corridor_9',
+            goals: {'e_moved_in', 'e_parcel_note', 'e_car_question', 'e_shoe_rack', 'e_mira_rushed'},
+            objective: 'Say hello to the neighbours',
+          ),
+          ChoiceStep(
+            u9Ch1Mum,
+            backdropRoom: 'anis_flat',
+            options: [
+              ChoiceOption(
+                "I'm fine, Ma.",
+                flag: 'mum_fine',
+                reply: [
+                  Line('Fine, fine. Always fine. Your Ayah says the same thing with a fever of forty.', speaker: 'mum'),
+                  Line('I\'m proud of you, adik. Call me on Sunday.', speaker: 'mum'),
+                ],
+              ),
+              ChoiceOption(
+                'Honestly? I\'m tired.',
+                flag: 'mum_tired',
+                reply: [
+                  Line('Of course you\'re tired, you work like your Ayah. Go to bed early, okay?', speaker: 'mum'),
+                  Line('And I\'m proud of you, adik. Call me on Sunday.', speaker: 'mum'),
+                ],
+              ),
+            ],
+          ),
+          DialogueStep(u9Ch1Laundry, backdropRoom: 'anis_flat'),
+          ExploreStep(rooms: ['laundry', 'corridor_9', 'anis_flat'], startRoom: 'laundry', goals: {'e_cardigan_hung', 'e_clip_left'}, objective: 'Hang out your laundry'),
+          DialogueStep(u9Ch1Morning, backdropRoom: 'corridor_9'),
+        ],
+      ),
+      Chapter(
+        id: 'u2',
+        title: 'Suspect',
+        timeLabel: 'Saturday · The morning after',
+        recap: 'Inspector Tan arrested you. Teoh\'s book, your cardigan, your clip and Hairul\'s file all point at you. Only your prints on his door are explained.',
+        steps: [
+          DialogueStep(u9Ch2Open, backdropRoom: 'corridor_9'),
+          ChoiceStep(
+            u9Ch2Tan,
+            backdropRoom: 'corridor_9',
+            options: [
+              ChoiceOption(
+                'I want a lawyer.',
+                flag: 'tan_lawyer',
+                reply: [
+                  Line('That\'s your right. Then we\'ll do this at the station, with one present.', speaker: 'tan'),
+                  Line('Anis Raihana, I\'m arresting you on suspicion of the murder of Hairul Nizam.', speaker: 'tan'),
+                ],
+              ),
+              ChoiceOption(
+                'Ask me anything.',
+                flag: 'tan_ask',
+                reply: [
+                  Line('Good. Then I\'ll tell you what I have, and you tell me where I\'m wrong.', speaker: 'tan'),
+                  Line('But I\'ll be honest with you. After that, I\'m arresting you on suspicion of his murder.', speaker: 'tan'),
+                ],
+              ),
+            ],
+          ),
+          DialogueStep(u9Ch2Station, backdropRoom: 'meeting_room'),
+          PuzzleStep('p2_case_against'),
+          DialogueStep(u9Ch2OneDown, backdropRoom: 'meeting_room'),
+          DialogueStep(u9Ch2Home, backdropRoom: 'anis_flat'),
+          ExploreStep(
+            rooms: ['anis_flat', 'corridor_9', 'laundry'],
+            startRoom: 'anis_flat',
+            goals: {'e_burning_msg', 'e_teoh_notice', 'e_aleya_scared', 'e_cardigan_taken', 'e_clip_gone'},
+            objective: 'Look around Floor 9',
+          ),
+          PuzzleStep('p3_midnight'),
+          DialogueStep(u9Ch2After, backdropRoom: 'anis_flat'),
+        ],
+      ),
+      Chapter(
+        id: 'u3',
+        title: 'The Man Next Door',
+        timeLabel: 'Monday · 7 days to the charge',
+        recap: 'Hairul blamed you for the deaths of his wife and son, and cut your brake line to kill you. A dashcam was blinking in the car opposite.',
+        steps: [
+          DialogueStep(u9Ch3Open, backdropRoom: 'office'),
+          ExploreStep(rooms: ['office'], startRoom: 'office', goals: {'e_bandaged_hand'}, objective: 'Talk to Zafran'),
+          DialogueStep(u9Ch3Thanks, backdropRoom: 'office'),
+          DialogueStep(u9Ch3Teoh, backdropRoom: 'corridor_9'),
+          PuzzleStep('p4_unit902'),
+          ScareStep('s1_dead_text'),
+          DialogueStep(u9Ch3Text, backdropRoom: 'unit_902'),
+          PuzzleStep('p5_lot117'),
+          DialogueStep(u9Ch3Reveal, backdropRoom: 'basement_b2'),
+          ChoiceStep(
+            u9Ch3Danish,
+            backdropRoom: 'corridor_9',
+            options: [
+              ChoiceOption('Thanks.', flag: 'danish_thanks', reply: [Line('Okay. Cool. Yeah. I\'m just… next door. Mostly awake.', speaker: 'danish')]),
+              ChoiceOption('Why are you helping me?', flag: 'danish_why', reply: [Line('Because everyone decided in about five minutes. That\'s not how evidence works. I watch a lot of true crime.', speaker: 'danish')]),
+            ],
+          ),
+          DialogueStep(u9Ch3After, backdropRoom: 'anis_flat'),
+        ],
+      ),
+      Chapter(
+        id: 'u4',
+        title: 'Dinner',
+        timeLabel: 'Tuesday · 6 days to the charge',
+        recap: 'Danish, Kak Mira and Uncle Teoh all lied to you. Teoh can\'t see faces. Danish deleted his Friday stream, and is getting it back. Over dinner, Zafran asked who you think did it.',
+        steps: [
+          DialogueStep(u9Ch4Open, backdropRoom: 'corridor_9'),
+          ExploreStep(
+            rooms: ['corridor_9', 'mira_flat', 'guardhouse'],
+            startRoom: 'corridor_9',
+            goals: {'e_stream_poster', 'e_school_form', 'e_mira_back_905', 'e_teoh_glasses'},
+            objective: 'Check their stories',
+          ),
+          PuzzleStep('p6_three_lies'),
+          DialogueStep(u9Ch4Book, backdropRoom: 'guardhouse'),
+          PuzzleStep('p7_teoh_book'),
+          DialogueStep(u9Ch4Teoh, backdropRoom: 'guardhouse'),
+          DialogueStep(u9Ch4Danish, backdropRoom: 'corridor_9'),
+          DialogueStep(u9Ch4Dinner, backdropRoom: 'restaurant'),
+          ChoiceStep(
+            u9Ch4Question,
+            backdropRoom: 'restaurant',
+            decidesPath: true,
+            replayLabel: 'Replay from the dinner',
+            options: [
+              ChoiceOption(
+                'I think it\'s Danish. He lied about being asleep.',
+                flag: 'blamed_danish',
+                reply: [Line('He nods slowly, as if he\'s putting something away for later.'), Line("Then we'll prove it.", speaker: 'zafran')],
+              ),
+              ChoiceOption(
+                "Not Danish. He's a kid. He's trying to help me.",
+                flag: 'trusted_danish',
+                reply: [Line('He nods slowly, and looks down at his plate.'), Line("Then we'll prove it.", speaker: 'zafran')],
+              ),
+            ],
+          ),
+        ],
+      ),
+      Chapter(
+        id: 'u5a',
+        title: 'The Boy Next Door',
+        timeLabel: 'Thursday · 4 days to the charge',
+        recap: 'Danish was arrested on a doctored clip and a planted hoodie. You proved both, and the tip came from your office. He was released. The evidence against you still stands.',
+        onlyIf: _pathA,
+        number: 5,
+        steps: [
+          DialogueStep(u9Ch5aOpen, backdropRoom: 'corridor_9'),
+          DialogueStep(u9Ch5aTan, backdropRoom: 'meeting_room'),
+          PuzzleStep('p8a_clip'),
+          DialogueStep(u9Ch5aClipDone, backdropRoom: 'meeting_room'),
+          ExploreStep(rooms: ['office'], startRoom: 'office', goals: {'p9a_wifi'}, objective: 'Check the office Wi-Fi'),
+          DialogueStep(u9Ch5aWifi, backdropRoom: 'office'),
+          DialogueStep(u9Ch5aBins, backdropRoom: 'guardhouse'),
+          ExploreStep(rooms: ['bin_room', 'guardhouse', 'corridor_9'], startRoom: 'bin_room', goals: {'e_hoodie_planted', 'e_bag_open'}, objective: 'Find out how the hoodie got there'),
+          DialogueStep(u9Ch5aNight, backdropRoom: 'anis_flat'),
+          ScareStep('s2_footsteps'),
+          DialogueStep(u9Ch5aCard, backdropRoom: 'anis_flat'),
+          DialogueStep(u9Ch5aClose, backdropRoom: 'meeting_room'),
+        ],
+      ),
+      Chapter(
+        id: 'u5b',
+        title: 'The Free Lawyer',
+        timeLabel: 'Thursday · 4 days to the charge',
+        recap: 'A famous lawyer took your case for free. Zafran\'s company is paying him, and hired him the morning after your dinner. Zafran\'s dashcam was recording the night Hairul died.',
+        onlyIf: _pathB,
+        number: 5,
+        steps: [
+          DialogueStep(u9Ch5bOpen, backdropRoom: 'anis_flat'),
+          DialogueStep(u9Ch5bRajan, backdropRoom: 'anis_flat'),
+          PuzzleStep('p8b_retainer'),
+          DialogueStep(u9Ch5bRetainer, backdropRoom: 'anis_flat'),
+          DialogueStep(u9Ch5bGuard, backdropRoom: 'guardhouse'),
+          ExploreStep(rooms: ['guardhouse'], startRoom: 'guardhouse', goals: {'p9b_courier'}, objective: 'Read the courier book'),
+          DialogueStep(u9Ch5bCourier, backdropRoom: 'guardhouse'),
+          DialogueStep(u9Ch5bNight, backdropRoom: 'anis_flat'),
+          ScareStep('s2_footsteps'),
+          DialogueStep(u9Ch5bCard, backdropRoom: 'anis_flat'),
+          DialogueStep(u9Ch5bErrand, backdropRoom: 'basement_b2'),
+          ExploreStep(rooms: ['zafran_car', 'basement_b2'], startRoom: 'zafran_car', goals: {'e_dashcam'}, objective: 'Fetch Zafran\'s laptop'),
+          DialogueStep(u9Ch5bAfter, backdropRoom: 'anis_flat'),
+        ],
+      ),
+      Chapter(
+        id: 'u6',
+        title: 'The Night of the Murder',
+        timeLabel: 'Saturday · 2 days to the charge',
+        recap: 'Kak Mira wore your cardigan and burned page 2: her own old car. Zafran\'s card and his dashcam put him on Floor 9 when Hairul died. His alibi is false.',
+        number: 6,
+        steps: [
+          DialogueStep(u9Ch6Open, backdropRoom: 'mira_flat'),
+          PuzzleStep('p10_drawing'),
+          DialogueStep(u9Ch6Drawing, backdropRoom: 'mira_flat'),
+          ExploreStep(rooms: ['mira_flat', 'mira_balcony'], startRoom: 'mira_flat', goals: {'e_burnt_page'}, objective: 'Look at the balcony'),
+          DialogueStep(u9Ch6Balcony, backdropRoom: 'anis_flat'),
+          OnlyIf(_pathA, DialogueStep(u9Ch6aDanish, backdropRoom: 'anis_flat')),
+          OnlyIf(_pathB, DialogueStep(u9Ch6bDanish, backdropRoom: 'anis_flat')),
+          DialogueStep(u9Ch6Cars, backdropRoom: 'anis_flat'),
+          PuzzleStep('p11_three_cars'),
+          DialogueStep(u9Ch6CarsDone, backdropRoom: 'anis_flat'),
+          DialogueStep(u9Ch6Guard, backdropRoom: 'guardhouse'),
+          PuzzleStep('p12_stair_cards'),
+          DialogueStep(u9Ch6Stairs, backdropRoom: 'guardhouse'),
+          OnlyIf(_pathA, DialogueStep(u9Ch6aDashcam, backdropRoom: 'basement_b2')),
+          OnlyIf(_pathA, ExploreStep(rooms: ['zafran_car', 'basement_b2'], startRoom: 'zafran_car', goals: {'e_dashcam'}, objective: 'Find the dashcam card')),
+          OnlyIf(_pathA, DialogueStep(u9Ch6aCopied, backdropRoom: 'anis_flat')),
+          DialogueStep(u9Ch6Night, backdropRoom: 'anis_flat'),
+          ExploreStep(rooms: ['anis_flat'], startRoom: 'anis_flat', goals: {'p13_zafran_night'}, objective: 'Lay out his night'),
+          OnlyIf(_pathA, ScareStep('s3_note_a')),
+          OnlyIf(_pathA, DialogueStep(u9Ch6aNote, backdropRoom: 'anis_flat')),
+          OnlyIf(_pathB, ScareStep('s3_note_b')),
+          OnlyIf(_pathB, DialogueStep(u9Ch6bNote, backdropRoom: 'anis_flat')),
+          DialogueStep(u9Ch6Close, backdropRoom: 'anis_flat'),
+        ],
+      ),
+      Chapter(
+        id: 'u7',
+        title: 'The Charge',
+        timeLabel: 'Monday, 9:00 am · The charge',
+        recap: 'In the meeting room before the charge, you named who killed Hairul, and who framed you.',
+        number: 7,
+        steps: [DialogueStep(u9Ch7Open, backdropRoom: 'meeting_room'), AccuseStep()],
+      ),
+    ],
+    accusation: const Accusation(
+      killerId: 'zafran',
+      accepted: {
+        AccuseSlot.motive: {'e_dashcam', 'e_brakes_cut'},
+        AccuseSlot.means: {'e_wrench_slot', 'e_bandaged_hand', 'e_zafran_slip'},
+        AccuseSlot.opportunity: {'e_stair_log', 'l_zafran_alibi', 'e_restored_stream'},
+        // Either path's fourth-slot proof; each path narrows it below.
+        AccuseSlot.ghost: {'e_clip_doctored', 'e_tip_office', 'e_retainer', 'e_courier_907'},
+      },
+      acceptedIf: {
+        'blamed_danish': {
+          AccuseSlot.ghost: {'e_clip_doctored', 'e_tip_office'},
+        },
+        'trusted_danish': {
+          AccuseSlot.ghost: {'e_retainer', 'e_courier_907'},
+        },
+      },
+      slotTitlesIf: {
+        'blamed_danish': {AccuseSlot.ghost: 'Why frame Danish?'},
+        'trusted_danish': {AccuseSlot.ghost: 'Why stay silent?'},
+      },
+      second: AccusePart(
+        question: 'Who framed you?',
+        culpritId: 'mira',
+        accepted: {
+          AccuseSlot.motive: {'e_mira_old_car', 'e_burnt_page', 'e_page2_torn'},
+          AccuseSlot.means: {'e_aleya_drawing', 'e_teoh_eyes', 'l_mira_shift'},
+        },
+        slotTitles: {AccuseSlot.motive: 'Why frame you?', AccuseSlot.means: 'How?'},
+        slotPrompts: {AccuseSlot.motive: 'Why did she frame you?', AccuseSlot.means: 'How did she do it?'},
+        wrongSuspect: {'zafran': [Line('Frame you? Anis, I\'ve done nothing but try to help you.', speaker: 'zafran')], 'danish': [Line('I\'m on your side! I\'ve been on your side the whole time!', speaker: 'danish')], 'teoh': [Line('I made a mistake, Anis. I did not make a plan.', speaker: 'teoh')]},
+      ),
+      wrongSuspect: u9Wrong,
+      weakEvidence: u9Weak,
+      confession: u9Confession,
+      confessionIf: {'blamed_danish': u9ConfessionA, 'trusted_danish': u9ConfessionB},
+      epilogue: u9Epilogue,
+      badEnding: u9BadEnding,
+      badEndingBack: 'Go back to the meeting room',
+      otherPathLine: 'There was another way that dinner could have gone.',
+    ),
+  );
+}

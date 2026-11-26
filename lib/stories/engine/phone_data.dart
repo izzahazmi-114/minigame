@@ -2,13 +2,23 @@ import 'case_data.dart';
 import 'case_progress.dart';
 
 /// What must be true before something in the phone appears: these evidence
-/// or puzzle ids done, and at least this chapter reached.
+/// or puzzle ids done, at least this chapter reached, every story flag in
+/// [flags] set, at least one of [anyFlags] (when it isn't empty), and none
+/// of [notFlags].
 class Need {
-  const Need({this.done = const {}, this.chapter = 0});
+  const Need({this.done = const {}, this.chapter = 0, this.flags = const {}, this.anyFlags = const {}, this.notFlags = const {}});
   final Set<String> done;
   final int chapter;
+  final Set<String> flags;
+  final Set<String> anyFlags;
+  final Set<String> notFlags;
 
-  bool met(CaseProgress p) => p.chapter >= chapter && done.every((id) => p.evidence.contains(id) || p.solved.contains(id));
+  bool met(CaseProgress p) =>
+      p.chapter >= chapter &&
+      done.every((id) => p.evidence.contains(id) || p.solved.contains(id)) &&
+      flags.every(p.flags.contains) &&
+      (anyFlags.isEmpty || anyFlags.any(p.flags.contains)) &&
+      !notFlags.any(p.flags.contains);
 }
 
 /// Friendly contacts help; suspects lose patience; threats only send.

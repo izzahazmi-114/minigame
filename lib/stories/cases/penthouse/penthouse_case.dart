@@ -13,6 +13,8 @@ StoryCase buildPenthouseCase() {
   registerPenthouseArt();
   return StoryCase(
     id: 'penthouse',
+    coverRoom: 'living_room',
+    coverColor: const Color(0xFFA8C0E8),
     accent: const Color(0xFF5C8DD6),
     title: 'The Penthouse Fall',
     tagline: 'Kuala Lumpur, tonight. Thirty floors up, the lights go out for ten seconds.',

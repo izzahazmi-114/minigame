@@ -16,6 +16,8 @@ StoryCase buildNightTrainCase() {
   registerNightTrainArt();
   return StoryCase(
     id: 'night_train',
+    coverRoom: 'a_corridor',
+    coverColor: const Color(0xFFE8D0A0),
     accent: const Color(0xFFD9A441),
     title: 'The Night Train',
     tagline: 'The overnight sleeper to the border. A judge dead behind a chained door, and nowhere to get off.',

@@ -11,6 +11,8 @@ StoryCase buildFrangipaniCase() {
   registerFrangipaniArt();
   return StoryCase(
     id: 'frangipani',
+    coverRoom: 'garden',
+    coverColor: const Color(0xFFE8B4A8),
     title: 'The Frangipani House',
     tagline: 'Bukit Damar, 1987. A storm. A death. A ghost who laughs in the garden.',
     suspects: const [

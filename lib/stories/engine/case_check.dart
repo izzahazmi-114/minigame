@@ -1,5 +1,6 @@
 import 'case_data.dart';
 import 'phone_data.dart';
+import '../puzzles/call_tagger/call_tagger_logic.dart';
 import '../puzzles/hide/hide_logic.dart';
 import '../puzzles/timetable/timetable_logic.dart';
 
@@ -53,6 +54,11 @@ List<String> validateCase(StoryCase c) {
         problems.add('Puzzle "${p.id}": $m');
       }
     }
+    if (p.type == PuzzleType.callTagger && cfg is CallTaggerConfig) {
+      for (final m in callTaggerProblems(cfg)) {
+        problems.add('Puzzle "${p.id}": $m');
+      }
+    }
     if (p.type == PuzzleType.hide && cfg is HideConfig) {
       for (final m in hideProblems(cfg)) {
         problems.add('Puzzle "${p.id}": $m');
@@ -68,10 +74,17 @@ List<String> validateCase(StoryCase c) {
   }
 
   for (final ch in c.chapters) {
-    for (final s in ch.steps) {
-      switch (s) {
+    for (final raw in ch.steps) {
+      switch (_unwrap(raw)) {
         case DialogueStep(:final backdropRoom):
           if (backdropRoom != null && !roomIds.contains(backdropRoom)) problems.add('Chapter "${ch.id}" dialogue uses unknown room "$backdropRoom"');
+        case ChoiceStep(:final backdropRoom, :final options):
+          if (backdropRoom != null && !roomIds.contains(backdropRoom)) problems.add('Chapter "${ch.id}" choice uses unknown room "$backdropRoom"');
+          if (options.length < 2 || options.length > 3) problems.add('Chapter "${ch.id}" has a choice with ${options.length} options (needs 2 or 3)');
+          final flags = <String>{};
+          for (final o in options) {
+            if (!flags.add(o.flag)) problems.add('Chapter "${ch.id}" has a choice with a duplicate flag "${o.flag}"');
+          }
         case ExploreStep(:final rooms, :final startRoom, :final goals):
           for (final r in rooms) {
             if (!roomIds.contains(r)) problems.add('Chapter "${ch.id}" explores unknown room "$r"');
@@ -85,6 +98,8 @@ List<String> validateCase(StoryCase c) {
         case ScareStep(:final scareId):
           if (!scareIds.contains(scareId)) problems.add('Chapter "${ch.id}" uses unknown scare "$scareId"');
         case AccuseStep():
+          break;
+        case OnlyIf():
           break;
       }
     }
@@ -158,7 +173,7 @@ List<String> validateCase(StoryCase c) {
   // given by a good question (bad ones can silence the suspect first).
   final needed = <String>{
     for (final ch in c.chapters)
-      for (final s in ch.steps)
+      for (final s in ch.steps.map(_unwrap))
         if (s is ExploreStep) ...s.goals.where(evidenceIds.contains),
   };
   for (final slot in AccuseSlot.values) {
@@ -182,7 +197,7 @@ List<String> validateCase(StoryCase c) {
     }
   }
 
-  final last = c.chapters.isEmpty || c.chapters.last.steps.isEmpty ? null : c.chapters.last.steps.last;
+  final last = c.chapters.isEmpty || c.chapters.last.steps.isEmpty ? null : _unwrap(c.chapters.last.steps.last);
   if (last is! AccuseStep) problems.add('The last step of the case must be the accusation');
 
   final a = c.accusation;
@@ -194,5 +209,159 @@ List<String> validateCase(StoryCase c) {
       if (!awarded.contains(e)) problems.add('Accusation evidence "$e" (${slot.name}) can never be found');
     }
   }
+  final part = a.second;
+  if (part != null) {
+    if (!suspectIds.contains(part.culpritId)) problems.add('Unknown second culprit "${part.culpritId}"');
+    for (final slot in part.accepted.keys) {
+      final ok = part.accepted[slot]!;
+      if (ok.isEmpty) problems.add('Second accusation slot ${slot.name} has no evidence');
+      for (final e in ok) {
+        if (!awarded.contains(e)) problems.add('Second accusation evidence "$e" (${slot.name}) can never be found');
+      }
+    }
+  }
+  for (final f in a.acceptedIf.keys) {
+    for (final slot in a.acceptedIf[f]!.keys) {
+      final ok = a.acceptedIf[f]![slot]!;
+      if (ok.isEmpty) problems.add('Accusation slot ${slot.name} on path "$f" has no evidence');
+      for (final e in ok) {
+        if (!awarded.contains(e)) problems.add('Accusation evidence "$e" (${slot.name}, path "$f") can never be found');
+      }
+    }
+  }
+
+  // Flag keys must be set by some choice; wrongSuspect keys must be suspects.
+  final setFlags = <String>{
+    for (final ch in c.chapters)
+      for (final s in ch.steps.map(_unwrap))
+        if (s is ChoiceStep) ...s.options.map((o) => o.flag),
+  };
+  void flagKeys(String what, Iterable<String> keys) {
+    for (final k in keys) {
+      if (!setFlags.contains(k)) problems.add('Accusation $what uses flag "$k" that no ChoiceOption sets');
+    }
+  }
+
+  flagKeys('acceptedIf', a.acceptedIf.keys);
+  flagKeys('slotTitlesIf', a.slotTitlesIf.keys);
+  flagKeys('confessionIf', a.confessionIf.keys);
+  flagKeys('epilogueIf', a.epilogueIf.keys);
+  if (part != null) {
+    for (final k in part.wrongSuspect.keys) {
+      if (!suspectIds.contains(k)) problems.add('Second accusation wrongSuspect has unknown suspect "$k"');
+    }
+  }
+
+  _checkPaths(c, problems);
   return problems;
 }
+
+/// One flag set per option of each path-deciding choice (decoy choices are
+/// ignored); `[{}]` when the case has no such choice.
+List<Set<String>> pathFlagSets(StoryCase c) {
+  final sets = <Set<String>>[
+    for (final ch in c.chapters)
+      for (final s in ch.steps.map(_unwrap))
+        if (s is ChoiceStep && s.decidesPath)
+          for (final o in s.options) {o.flag},
+  ];
+  return sets.isEmpty ? [<String>{}] : sets;
+}
+
+/// Flags and notFlags only: `done` and `chapter` are ignored here.
+bool _flagsOk(Need n, Set<String> flags) => n.flags.every(flags.contains) && !n.notFlags.any(flags.contains);
+
+/// Checks every path of a branching case. What a path can obtain is an
+/// approximation: evidence from shown hotspots in the rooms of an explore
+/// step on the path, rewards of puzzles on the path (a puzzle step, a shown
+/// hotspot, or a phone unlock) and phone content whose flags are met. It
+/// ignores `Hotspot.requires`, `Need.done` and `Need.chapter`.
+void _checkPaths(StoryCase c, List<String> problems) {
+  for (var i = 0; i < c.chapters.length; i++) {
+    final n = c.chapters[i].onlyIf;
+    if (n == null) continue;
+    if (i == 0) problems.add('The first chapter "${c.chapters[i].id}" must not have an onlyIf');
+    if (n.done.isNotEmpty || n.chapter != 0) problems.add('Chapter "${c.chapters[i].id}" onlyIf must use only flags and notFlags');
+  }
+
+  final evidenceIds = {for (final e in c.evidence) e.id};
+  for (final flags in pathFlagSets(c)) {
+    final tag = flags.isEmpty ? '' : '[${(flags.toList()..sort()).join(',')}] ';
+    final shown = [
+      for (var i = 0; i < c.chapters.length; i++)
+        if (c.chapters[i].onlyIf == null || _flagsOk(c.chapters[i].onlyIf!, flags)) i,
+    ];
+    var lastNumber = 0;
+    for (final i in shown) {
+      final num = c.shownNumber(i);
+      if (num < lastNumber) problems.add('${tag}Chapter "${c.chapters[i].id}" is number $num after number $lastNumber');
+      lastNumber = num;
+    }
+
+    // The steps that happen on this path.
+    final steps = <(Chapter, StoryStep)>[
+      for (final i in shown)
+        for (final raw in c.chapters[i].steps)
+          if (_shownStep(raw, flags)) (c.chapters[i], _unwrap(raw)),
+    ];
+
+    // Evidence and puzzles reachable with the given rooms.
+    Set<String> reach(Iterable<String> rooms) {
+      final got = <String>{};
+      final puzzles = <String>{for (final (_, s) in steps) if (s is PuzzleStep) s.puzzleId};
+      for (final r in c.rooms) {
+        if (!rooms.contains(r.id)) continue;
+        for (final h in r.hotspots) {
+          if (h.onlyIf != null && !_flagsOk(h.onlyIf!, flags)) continue;
+          if (h.evidenceId != null) got.add(h.evidenceId!);
+          if (h.puzzleId != null) puzzles.add(h.puzzleId!);
+        }
+      }
+      final phone = c.phone;
+      if (phone != null) {
+        for (final q in phone.questions) {
+          if (_flagsOk(q.need, flags)) got.addAll(q.gives);
+        }
+        for (final m in phone.messages) {
+          if (_flagsOk(m.need, flags) && m.attach != null) got.add(m.attach!);
+        }
+        for (final ph in phone.phones) {
+          if (ph.unlockPuzzleId != null) puzzles.add(ph.unlockPuzzleId!);
+          for (final it in ph.items) {
+            if (it.evidenceId != null) got.add(it.evidenceId!);
+          }
+        }
+      }
+      for (final p in puzzles) {
+        got.add(p);
+        got.addAll(c.puzzles[p]?.rewards ?? const []);
+      }
+      return got;
+    }
+
+    final allRooms = <String>{for (final (_, s) in steps) if (s is ExploreStep) ...s.rooms};
+    for (final (ch, s) in steps) {
+      if (s is! ExploreStep) continue;
+      final got = reach(s.rooms);
+      for (final g in s.goals) {
+        if ((evidenceIds.contains(g) || c.puzzles.containsKey(g)) && !got.contains(g)) problems.add('${tag}Chapter "${ch.id}" has unobtainable goal "$g"');
+      }
+    }
+
+    final got = reach(allRooms);
+    void slots(String what, Map<AccuseSlot, Set<String>> accepted) {
+      for (final slot in accepted.keys) {
+        final ok = accepted[slot]!;
+        if (ok.isNotEmpty && !ok.any(got.contains)) problems.add('$tag$what slot ${slot.name} has no obtainable evidence');
+      }
+    }
+
+    slots('Accusation', acceptedFor(c.accusation, flags));
+    final part = c.accusation.second;
+    if (part != null) slots('Second accusation', part.accepted);
+  }
+}
+
+bool _shownStep(StoryStep s, Set<String> flags) => s is OnlyIf ? _flagsOk(s.need, flags) && _shownStep(s.step, flags) : true;
+
+StoryStep _unwrap(StoryStep s) => s is OnlyIf ? _unwrap(s.step) : s;

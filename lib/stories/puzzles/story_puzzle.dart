@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/case_data.dart';
 import '../engine/story_runner.dart';
+import 'call_tagger/call_tagger_game.dart';
+import 'call_tagger/call_tagger_logic.dart';
 import 'cipher/cipher_game.dart';
 import 'cipher/cipher_logic.dart';
 import 'code_lock/code_lock_game.dart';
@@ -122,7 +124,7 @@ StoryPuzzleGame buildPuzzle(PuzzleSpec spec, StoryRunner runner) => switch (spec
   PuzzleType.present => PresentGame(
     spec.config! as PresentConfig,
     evidence: [for (final e in runner.story.evidence) if (runner.progress.evidence.contains(e.id)) e],
-    names: {for (final s in runner.story.suspects) s.id: s.name},
+    names: {for (final e in runner.story.extraSpeakers.entries) e.key: e.value.$1, for (final s in runner.story.suspects) s.id: s.name},
   ),
   PuzzleType.soundSearch => SoundSearchGame(spec.config! as SoundSearchConfig),
   PuzzleType.jigsaw => JigsawGame(spec.config! as JigsawConfig),
@@ -132,9 +134,10 @@ StoryPuzzleGame buildPuzzle(PuzzleSpec spec, StoryRunner runner) => switch (spec
   PuzzleType.evidenceBoard => EvidenceBoardGame(spec.config! as EvidenceBoardConfig),
   PuzzleType.logReader => LogReaderGame(spec.config! as LogReaderConfig),
   PuzzleType.timetable => TimetableGame(spec.config! as TimetableConfig),
+  PuzzleType.callTagger => CallTaggerGame(spec.config! as CallTaggerConfig),
   PuzzleType.hide => HideGame(spec.config! as HideConfig, shocksOn: runner.progress.jumpScares),
   PuzzleType.roomSearch => () {
     final c = spec.config! as RoomSearchConfig;
-    return RoomSearchGame(runner.story.room(c.roomId), c.targets);
+    return RoomSearchGame(runner.story.room(c.roomId), c.targets, hotspotShown: runner.hotspotShown);
   }(),
 };

@@ -77,6 +77,7 @@ import '../games/ultimate_ttt/ultimate_ttt_game.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
+import '../stories/ui/case_file.dart';
 import '../stories/ui/stories_home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/sound.dart';
@@ -1735,16 +1736,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final played = _bests.values.where((b) => b > 0).length;
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1B1C3A), Color(0xFF14152B), Color(0xFF0E0F20)],
-          ),
-        ),
-        child: SafeArea(
+    final content = SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
@@ -1761,8 +1753,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
-        ),
-      ),
+        );
+    return Scaffold(
+      // The mysteries sit on a detective's desk; the games keep the night sky.
+      body: _stories
+          ? DeskBackground(child: content)
+          : Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1B1C3A), Color(0xFF14152B), Color(0xFF0E0F20)],
+                ),
+              ),
+              child: content,
+            ),
     );
   }
 

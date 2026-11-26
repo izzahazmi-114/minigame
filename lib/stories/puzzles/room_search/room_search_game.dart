@@ -19,7 +19,10 @@ class RoomSearchConfig {
 /// Search a room by torchlight for the things that don't fit. Every target
 /// found is marked; when all are found, it's solved.
 class RoomSearchGame extends StoryPuzzleGame {
-  RoomSearchGame(this.room, this.targets);
+  RoomSearchGame(this.room, this.targets, {this.hotspotShown});
+
+  /// Whether a hotspot exists on the current story path (null: all do).
+  final bool Function(Hotspot)? hotspotShown;
 
   final Room room;
   final Set<String> targets;
@@ -44,6 +47,7 @@ class RoomSearchGame extends StoryPuzzleGame {
     }
     final spot = lensToRoom(room, torch, tap);
     for (final h in room.hotspots) {
+      if (hotspotShown?.call(h) == false) continue;
       if (!h.area.inflate(8).contains(spot)) continue;
       if (far && !glintVisible(h.area.center, torch, RoomGame.beamRadius, 1.3)) continue;
       looked.add(h.id);
@@ -73,7 +77,7 @@ class RoomSearchGame extends StoryPuzzleGame {
   @override
   void paint(Canvas canvas) {
     final view = camera.visibleWorldRect;
-    paintRoomScene(canvas, room, view, torch: torch, time: time, inspected: found, targets: targets, showExits: false);
+    paintRoomScene(canvas, room, view, torch: torch, time: time, inspected: found, targets: targets, showExits: false, hotspotShown: hotspotShown);
     final m = message;
     if (m != null) {
       final box = messageRect(view);

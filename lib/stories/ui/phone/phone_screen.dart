@@ -160,8 +160,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
   }
 
   Widget _notes() {
-    final p = r.progress;
-    final past = r.story.chapters.take(p.finished ? r.story.chapters.length : p.chapter).toList();
+    final past = r.pastChapters;
     if (past.isEmpty) return const _Empty('Notes fill in as the case goes on.');
     return ListView(
       padding: const EdgeInsets.all(14),

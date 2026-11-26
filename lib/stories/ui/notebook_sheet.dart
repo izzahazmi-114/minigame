@@ -40,9 +40,7 @@ class NotebookSheet extends StatelessWidget {
       for (final e in found)
         if (e.kind == EvidenceKind.lie) e,
     ];
-    final pastChapters = story.chapters
-        .take(p.finished ? story.chapters.length : p.chapter)
-        .toList();
+    final pastChapters = runner.pastChapters;
     return DefaultTabController(
       length: 3,
       child: Column(
@@ -124,7 +122,7 @@ class NotebookSheet extends StatelessWidget {
                 ),
                 pastChapters.isEmpty
                     ? _Empty(
-                        'Chapter ${p.chapter + 1}: ${runner.chapter.title}. The night has only begun.',
+                        'Chapter ${runner.chapterNumber}: ${runner.chapter.title}. ${story.notebookOngoing}',
                       )
                     : ListView(
                         padding: const EdgeInsets.all(16),

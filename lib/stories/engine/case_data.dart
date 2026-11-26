@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'dart:ui' show Color, Rect;
 
 import '../../services/sound.dart' show Sfx;
@@ -52,6 +53,7 @@ class Hotspot {
     this.scareId,
     this.requires,
     this.lockedText,
+    this.onlyIf,
   });
   final String id;
   final Rect area;
@@ -63,6 +65,9 @@ class Hotspot {
   /// An evidence or puzzle id that must be done before this works.
   final String? requires;
   final String? lockedText;
+
+  /// When set, the hotspot only exists while this is met.
+  final Need? onlyIf;
 }
 
 class RoomExit {
@@ -97,6 +102,38 @@ class DialogueStep extends StoryStep {
   final String? backdropRoom;
 }
 
+/// One thing the player can say in a [ChoiceStep]. Picking it sets [flag].
+class ChoiceOption {
+  const ChoiceOption(this.text, {required this.flag, this.reply = const []});
+  final String text;
+  final String flag;
+
+  /// What is said back, played before the story moves on.
+  final List<Line> reply;
+}
+
+/// A line of dialogue that ends with 2-3 things to say. It looks like
+/// ordinary dialogue; picking an option sets a story flag.
+class ChoiceStep extends StoryStep {
+  const ChoiceStep(this.lines, {required this.options, this.backdropRoom, this.decidesPath = false, this.replayLabel});
+  final List<Line> lines;
+  final List<ChoiceOption> options;
+  final String? backdropRoom;
+
+  /// Whether this choice sends the story down a different path.
+  final bool decidesPath;
+
+  /// What a replay of this choice is called.
+  final String? replayLabel;
+}
+
+/// A step that only happens while [need] is met; otherwise it is skipped.
+class OnlyIf extends StoryStep {
+  const OnlyIf(this.need, this.step);
+  final Need need;
+  final StoryStep step;
+}
+
 /// Free exploring. Ends once every goal (evidence or puzzle id) is done.
 class ExploreStep extends StoryStep {
   const ExploreStep({required this.rooms, required this.startRoom, required this.goals, this.objective});
@@ -121,7 +158,7 @@ class AccuseStep extends StoryStep {
 }
 
 class Chapter {
-  const Chapter({required this.id, required this.title, required this.recap, required this.steps, this.timeLabel});
+  const Chapter({required this.id, required this.title, required this.recap, required this.steps, this.timeLabel, this.onlyIf, this.number});
   final String id;
   final String title;
   final String recap;
@@ -129,9 +166,16 @@ class Chapter {
 
   /// Shown under the chapter title, for example "1:00 am".
   final String? timeLabel;
+
+  /// When set, the chapter is only on the path while this is met.
+  final Need? onlyIf;
+
+  /// The chapter number shown to the player; null means its index + 1.
+  /// Two branch chapters can share a number.
+  final int? number;
 }
 
-enum PuzzleType { switches, match, codeLock, cipher, logicGrid, present, soundSearch, jigsaw, spotDiff, roomSearch, phoneUnlock, fingerprint, evidenceBoard, logReader, timetable, hide }
+enum PuzzleType { switches, match, codeLock, cipher, logicGrid, present, soundSearch, jigsaw, spotDiff, roomSearch, phoneUnlock, fingerprint, evidenceBoard, logReader, timetable, hide, callTagger }
 
 class PuzzleSpec {
   const PuzzleSpec({
@@ -182,6 +226,14 @@ class Accusation {
     required this.weakEvidence,
     required this.confession,
     required this.epilogue,
+    this.second,
+    this.acceptedIf = const {},
+    this.slotTitlesIf = const {},
+    this.confessionIf = const {},
+    this.epilogueIf = const {},
+    this.badEnding,
+    this.badEndingBack = 'Go back',
+    this.otherPathLine,
   });
   final String killerId;
 
@@ -193,6 +245,62 @@ class Accusation {
   final List<Line> weakEvidence;
   final List<Line> confession;
   final List<Line> epilogue;
+
+  /// A second question to answer, such as who framed the killer.
+  final AccusePart? second;
+
+  /// Path flags (this and the maps below) are expected to be mutually
+  /// exclusive; if several are set, the first in map order wins.
+
+  /// While the flag is set, each slot listed replaces the base evidence set.
+  final Map<String, Map<AccuseSlot, Set<String>>> acceptedIf;
+
+  /// While the flag is set, each slot listed gets this title.
+  final Map<String, Map<AccuseSlot, String>> slotTitlesIf;
+
+  /// Used in place of [confession] and [epilogue] while the flag is set.
+  final Map<String, List<Line>> confessionIf;
+  final Map<String, List<Line>> epilogueIf;
+
+  /// Played when either suspect is wrong, if the case has one.
+  final List<Line>? badEnding;
+
+  /// The label of the button that follows the bad ending.
+  final String badEndingBack;
+
+  /// Shown on the result card after a good ending while another path is
+  /// still unsolved.
+  final String? otherPathLine;
+}
+
+/// The evidence each slot accepts for a path with these [flags]: the first
+/// [Accusation.acceptedIf] flag (in map order) that is set replaces the
+/// slots it lists in the base set.
+Map<AccuseSlot, Set<String>> acceptedFor(Accusation a, Set<String> flags) {
+  for (final f in a.acceptedIf.keys) {
+    if (flags.contains(f)) return {...a.accepted, ...a.acceptedIf[f]!};
+  }
+  return a.accepted;
+}
+
+/// The second half of an accusation. Its slots are the keys of [accepted].
+class AccusePart {
+  const AccusePart({
+    required this.question,
+    required this.culpritId,
+    required this.accepted,
+    required this.slotTitles,
+    this.slotPrompts = const {},
+    this.wrongSuspect = const {},
+  });
+  final String question;
+  final String culpritId;
+  final Map<AccuseSlot, Set<String>> accepted;
+  final Map<AccuseSlot, String> slotTitles;
+  final Map<AccuseSlot, String> slotPrompts;
+
+  /// What each wrongly named suspect says.
+  final Map<String, List<Line>> wrongSuspect;
 }
 
 const Map<AccuseSlot, String> defaultSlotTitles = {
@@ -230,10 +338,29 @@ class StoryCase {
     this.ambience = Sfx.rain,
     this.extraSpeakers = const {},
     this.accent = const Color(0xFFE05A47),
+    this.silencedLine = 'Talk to my lawyer, Inspector.',
+    this.notebookOngoing = 'The night has only begun.',
+    this._coverRoom,
+    this._coverColor,
   });
   final String id;
   final String title;
   final String tagline;
+
+  final String? _coverRoom;
+  final Color? _coverColor;
+
+  /// The room shown in the case's Polaroid on the home screen.
+  String get coverRoom => _coverRoom ?? rooms.first.id;
+
+  /// The paper colour of the case's folder on the home screen.
+  Color get coverColor => _coverColor ?? Color.lerp(accent, const Color(0xFFF2E8D8), 0.6)!;
+
+  /// What a suspect who has stopped replying says in their chat.
+  final String silencedLine;
+
+  /// The notebook's note before any chapter is finished.
+  final String notebookOngoing;
 
   /// The case's highlight colour (door chips and the like).
   final Color accent;
@@ -264,6 +391,12 @@ class StoryCase {
   /// the victim's family, helpers).
   final Map<String, (String, Color)> extraSpeakers;
 
+  /// The number shown for the chapter at [index].
+  int shownNumber(int index) => chapters[index].number ?? index + 1;
+
+  /// The highest shown chapter number.
+  int get chapterTotal => [for (var i = 0; i < chapters.length; i++) shownNumber(i)].fold(0, max);
+
   Room room(String id) => rooms.firstWhere((r) => r.id == id);
   Evidence ev(String id) => evidence.firstWhere((e) => e.id == id);
   Suspect suspect(String id) => suspects.firstWhere((s) => s.id == id);
@@ -279,6 +412,8 @@ class StoryCase {
     String? contentWarning,
     String? shockLabel,
     PhoneSetup? phone,
+    String? silencedLine,
+    String? notebookOngoing,
   }) => StoryCase(
     id: id,
     title: title,
@@ -299,5 +434,9 @@ class StoryCase {
     ambience: ambience,
     extraSpeakers: extraSpeakers,
     accent: accent,
+    silencedLine: silencedLine ?? this.silencedLine,
+    notebookOngoing: notebookOngoing ?? this.notebookOngoing,
+    coverRoom: _coverRoom,
+    coverColor: _coverColor,
   );
 }

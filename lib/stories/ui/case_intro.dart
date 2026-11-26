@@ -33,6 +33,21 @@ class _CaseIntroState extends State<CaseIntro> {
     return p != null && (p.chapter > 0 || p.step > 0 || p.evidence.isNotEmpty || p.finished);
   }
 
+  /// The label of the replay button, if a replay is on offer.
+  String? get _replayLabel {
+    final p = _saved;
+    if (p == null || p.snapshot == null || p.pathsSolved.isEmpty) return null;
+    for (final ch in widget.story.chapters) {
+      for (var s in ch.steps) {
+        while (s is OnlyIf) {
+          s = s.step;
+        }
+        if (s is ChoiceStep && s.decidesPath) return s.replayLabel;
+      }
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -57,12 +72,22 @@ class _CaseIntroState extends State<CaseIntro> {
     await ProgressStore.save(_id, p);
   }
 
-  Future<void> _play({required bool fresh}) async {
+  Future<void> _play({required bool fresh, bool replay = false}) async {
     Sound.play(Sfx.thunder, volume: 0.7);
     var p = fresh ? null : _saved;
+    final old = _saved;
     if (fresh) await ProgressStore.clear(_id);
     p ??= CaseProgress()..jumpScares = _jumpScares;
+    // Starting again keeps the solved paths, the best rating and the replay point.
+    if (fresh && old != null && (old.pathsSolved.isNotEmpty || old.bestRating != null || old.snapshot != null)) {
+      p
+        ..pathsSolved.addAll(old.pathsSolved)
+        ..bestRating = old.bestRating
+        ..snapshot = old.snapshot;
+      await ProgressStore.save(_id, p);
+    }
     final runner = StoryRunner(widget.story, p, onSave: (x) => ProgressStore.save(_id, x));
+    if (replay) runner.replayFromChoice();
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => caseScreenBuilder(runner)));
     _load();
@@ -123,6 +148,10 @@ class _CaseIntroState extends State<CaseIntro> {
                   if (_loaded && _hasProgress) ...[
                     _BigButton(label: 'Continue', filled: true, onTap: () => _play(fresh: false)),
                     const SizedBox(height: 12),
+                    if (_replayLabel case final label?) ...[
+                      _BigButton(key: const Key('replay_from_choice'), label: label, onTap: () => _play(fresh: false, replay: true)),
+                      const SizedBox(height: 12),
+                    ],
                     _BigButton(label: 'Start again', onTap: () => _play(fresh: true)),
                   ] else if (_loaded)
                     _BigButton(label: 'Start case', filled: true, onTap: () => _play(fresh: false)),
@@ -137,7 +166,7 @@ class _CaseIntroState extends State<CaseIntro> {
 }
 
 class _BigButton extends StatelessWidget {
-  const _BigButton({required this.label, required this.onTap, this.filled = false});
+  const _BigButton({super.key, required this.label, required this.onTap, this.filled = false});
 
   final String label;
   final VoidCallback onTap;

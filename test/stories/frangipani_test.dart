@@ -20,6 +20,10 @@ StoryRunner playUntil(int until) {
     switch (r.step) {
       case DialogueStep():
         r.advance();
+      case ChoiceStep():
+        r
+          ..choose(0)
+          ..advance();
       case ScareStep(:final scareId):
         r
           ..markScareSeen(scareId)
@@ -44,6 +48,8 @@ StoryRunner playUntil(int until) {
         }
       case AccuseStep():
         return r;
+      case OnlyIf():
+        break; // The runner unwraps these, so a walker never sees one.
     }
   }
   return r;

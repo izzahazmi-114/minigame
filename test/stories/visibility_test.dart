@@ -2,8 +2,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/stories/cases/dead_air/dead_air_rooms.dart';
 import 'package:minigame/stories/cases/frangipani/frangipani_rooms.dart';
 import 'package:minigame/stories/cases/night_train/night_train_rooms.dart';
+import 'package:minigame/stories/cases/unit_901/unit_901_rooms.dart';
 import 'package:minigame/stories/engine/case_data.dart';
 import 'package:minigame/stories/puzzles/sound_search/sound_search_game.dart';
 import 'package:minigame/stories/puzzles/sound_search/sound_search_logic.dart';
@@ -148,6 +150,36 @@ void main() {
       expect(luma, greaterThanOrEqualTo(_minFrameLumaCase3), reason: room.id);
     }
   });
+
+  testWidgets('case 4 torch rooms show the condo outside the beam', (tester) async {
+    for (final build in allCases) {
+      build();
+    }
+    const torch = ui.Offset(-190, -360);
+    const view = ui.Rect.fromLTWH(-_w / 2, -_h / 2, _w * 1.0, _h * 1.0);
+    final rooms = unit901Rooms.where((r) => r.searchTool == SearchTool.torch).toList();
+    expect(rooms.map((r) => r.id).toSet(), {'unit_902', 'basement_b2', 'bin_room', 'zafran_car'});
+    for (final room in rooms) {
+      final data = await _render(tester, (c, v) => paintRoomScene(c, room, v, torch: torch, time: 2, inspected: {}, showExits: false));
+      final luma = _meanLuma(data, view);
+      expect(luma, greaterThanOrEqualTo(_minFrameLumaCase4), reason: room.id);
+    }
+  });
+
+  testWidgets('case 5 torch rooms show the station outside the beam', (tester) async {
+    for (final build in allCases) {
+      build();
+    }
+    const torch = ui.Offset(-190, -360);
+    const view = ui.Rect.fromLTWH(-_w / 2, -_h / 2, _w * 1.0, _h * 1.0);
+    final rooms = deadAirRooms.where((r) => r.searchTool == SearchTool.torch).toList();
+    expect(rooms.map((r) => r.id).toSet(), {'roof', 'transmitter_hut'});
+    for (final room in rooms) {
+      final data = await _render(tester, (c, v) => paintRoomScene(c, room, v, torch: torch, time: 2, inspected: {}, showExits: false));
+      final luma = _meanLuma(data, view);
+      expect(luma, greaterThanOrEqualTo(_minFrameLumaCase5), reason: room.id);
+    }
+  });
 }
 
 /// The least whole-frame mean luminance (0-255) a Case 1 torch room may
@@ -168,3 +200,17 @@ const double _minFrameLuma = 10.76;
 ///   staff_compartment 28.06, luggage_van 21.45.
 /// Lowest: cabin_7 18.23, so T3 = 0.8 x 18.23 = 14.58.
 const double _minFrameLumaCase3 = 14.58;
+
+/// The least whole-frame mean luminance (0-255) a Case 4 torch room may
+/// have with the torch in the far top-left corner: 80% of the lowest value
+/// measured on the finished art (time 2 s, 390x844 view):
+///   unit_902 40.20, basement_b2 35.56, bin_room 29.92, zafran_car 25.82.
+/// Lowest: zafran_car 25.82, so T4 = 0.8 x 25.82 = 20.66.
+const double _minFrameLumaCase4 = 20.66;
+
+/// The least whole-frame mean luminance (0-255) a Case 5 torch room may
+/// have with the torch in the far top-left corner: 80% of the lowest value
+/// measured on the finished art (time 2 s, 390x844 view):
+///   roof 24.28, transmitter_hut 26.56.
+/// Lowest: roof 24.28, so T5 = 0.8 x 24.28 = 19.42.
+const double _minFrameLumaCase5 = 19.42;

@@ -60,6 +60,10 @@ StoryRunner playPenthouse(int until, {bool silenceEveryone = false}) {
     switch (r.step) {
       case DialogueStep():
         r.advance();
+      case ChoiceStep():
+        r
+          ..choose(0)
+          ..advance();
       case ScareStep(:final scareId):
         r
           ..markScareSeen(scareId)
@@ -88,6 +92,8 @@ StoryRunner playPenthouse(int until, {bool silenceEveryone = false}) {
         }
       case AccuseStep():
         return r;
+      case OnlyIf():
+        break; // The runner unwraps these, so a walker never sees one.
     }
   }
   return r;

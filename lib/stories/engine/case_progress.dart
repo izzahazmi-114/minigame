@@ -13,6 +13,9 @@ class CaseProgress {
   /// Hotspot ids already inspected.
   final Set<String> inspected = {};
   final Set<String> scaresSeen = {};
+
+  /// Story flags set by dialogue choices.
+  final Set<String> flags = {};
   final Map<String, int> hintsUsed = {};
   int wrongAccusations = 0;
   bool jumpScares = true;
@@ -33,6 +36,16 @@ class CaseProgress {
   /// Seized-phone items opened, and `pin:phoneId` once a PIN is entered.
   final Set<String> openedItems = {};
 
+  // Kept across replays.
+  /// `toJson()` of the progress just before the path-deciding choice.
+  Map<String, dynamic>? snapshot;
+
+  /// Path flags that have been solved.
+  final Set<String> pathsSolved = {};
+
+  /// The best rating earned on any path.
+  String? bestRating;
+
   int get totalHints => hintsUsed.values.fold(0, (a, b) => a + b);
 
   Map<String, dynamic> toJson() => {
@@ -44,6 +57,7 @@ class CaseProgress {
     'solved': solved.toList(),
     'inspected': inspected.toList(),
     'scaresSeen': scaresSeen.toList(),
+    'flags': flags.toList(),
     'hintsUsed': hintsUsed,
     'wrongAccusations': wrongAccusations,
     'jumpScares': jumpScares,
@@ -56,7 +70,45 @@ class CaseProgress {
     'readUpTo': readUpTo,
     'phonesUnlocked': phonesUnlocked.toList(),
     'openedItems': openedItems.toList(),
+    'snapshot': snapshot,
+    'pathsSolved': pathsSolved.toList(),
+    'bestRating': bestRating,
   };
+
+  /// Copies everything from [o] except the things kept across replays:
+  /// jump scares, the snapshot, solved paths and the best rating.
+  void restoreFrom(CaseProgress o) {
+    chapter = o.chapter;
+    step = o.step;
+    room = o.room;
+    wrongAccusations = o.wrongAccusations;
+    finished = o.finished;
+    silencedCount = o.silencedCount;
+    void copy<T>(Set<T> to, Set<T> from) => to
+      ..clear()
+      ..addAll(from);
+    copy(evidence, o.evidence);
+    copy(solved, o.solved);
+    copy(inspected, o.inspected);
+    copy(scaresSeen, o.scaresSeen);
+    copy(flags, o.flags);
+    copy(silenced, o.silenced);
+    copy(contacts, o.contacts);
+    copy(phonesUnlocked, o.phonesUnlocked);
+    copy(openedItems, o.openedItems);
+    hintsUsed
+      ..clear()
+      ..addAll(o.hintsUsed);
+    chatLog
+      ..clear()
+      ..addAll(o.chatLog);
+    patience
+      ..clear()
+      ..addAll(o.patience);
+    readUpTo
+      ..clear()
+      ..addAll(o.readUpTo);
+  }
 
   /// Reads saved progress, or null if it's missing or not understood.
   static CaseProgress? fromJson(Object? json) {
@@ -74,6 +126,7 @@ class CaseProgress {
       p.solved.addAll(strings(json['solved']));
       p.inspected.addAll(strings(json['inspected']));
       p.scaresSeen.addAll(strings(json['scaresSeen']));
+      p.flags.addAll(strings(json['flags']));
       final hints = json['hintsUsed'] as Map? ?? const {};
       hints.forEach((k, v) => p.hintsUsed[k as String] = v as int);
       p.chatLog.addAll([for (final x in (json['chatLog'] as List? ?? const [])) x as String]);
@@ -84,6 +137,10 @@ class CaseProgress {
       (json['readUpTo'] as Map? ?? const {}).forEach((k, v) => p.readUpTo[k as String] = v as int);
       p.phonesUnlocked.addAll(strings(json['phonesUnlocked']));
       p.openedItems.addAll(strings(json['openedItems']));
+      final snap = json['snapshot'];
+      if (snap is Map) p.snapshot = Map<String, dynamic>.from(snap);
+      p.pathsSolved.addAll(strings(json['pathsSolved']));
+      p.bestRating = json['bestRating'] as String?;
       return p;
     } catch (_) {
       return null;

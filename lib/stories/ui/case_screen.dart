@@ -31,6 +31,9 @@ class CaseScreenState extends State<CaseScreen> {
   StoryRunner get runner => widget.runner;
 
   int _line = 0;
+
+  /// The chosen option's reply while it plays, after a [ChoiceStep].
+  List<Line>? _reply;
   String? _message;
   Evidence? _found;
   RoomGame? _game;
@@ -136,13 +139,35 @@ class CaseScreenState extends State<CaseScreen> {
 
   void nextLine() {
     final s = runner.step;
-    if (s is! DialogueStep) return;
+    final lines = _reply ?? switch (s) {
+      DialogueStep(:final lines) || ChoiceStep(:final lines) => lines,
+      _ => null,
+    };
+    if (lines == null) return;
+    // The last line of a choice waits for the player to pick a reply.
+    if (_reply == null && s is ChoiceStep && _line >= lines.length - 1) return;
     Sound.play(Sfx.paper, volume: 0.25);
-    if (_line < s.lines.length - 1) {
+    if (_line < lines.length - 1) {
       setState(() => _line++);
     } else {
       _line = 0;
+      _reply = null;
       runner.advance();
+    }
+  }
+
+  void _pick(int option) {
+    if (_reply != null || runner.step is! ChoiceStep) return;
+    Sound.play(Sfx.paper, volume: 0.25);
+    final reply = runner.choose(option);
+    if (reply.isEmpty) {
+      _line = 0;
+      runner.advance();
+    } else {
+      setState(() {
+        _reply = reply;
+        _line = 0;
+      });
     }
   }
 
@@ -228,6 +253,7 @@ class CaseScreenState extends State<CaseScreen> {
         onExit: handleExit,
         inspected: runner.progress.inspected,
         interactive: interactive,
+        hotspotShown: runner.hotspotShown,
       );
     }
     return _game!;
@@ -239,6 +265,7 @@ class CaseScreenState extends State<CaseScreen> {
         runner.setJumpScares(!runner.progress.jumpScares);
       case 'restart':
         _line = 0;
+        _reply = null;
         _openedFor = null;
         runner.restart();
       case 'leave':
@@ -250,10 +277,15 @@ class CaseScreenState extends State<CaseScreen> {
   Widget build(BuildContext context) {
     final s = runner.step;
     final chapter = runner.chapter;
-    final dialogue = s is DialogueStep ? s : null;
+    final (List<Line>? dialogueLines, String? backdrop) = switch (s) {
+      DialogueStep(:final lines, :final backdropRoom) => (lines, backdropRoom),
+      ChoiceStep(:final lines, :final backdropRoom) => (_reply ?? lines, backdropRoom),
+      _ => (null, null),
+    };
+    final choice = s is ChoiceStep && _reply == null ? s : null;
     final explore = s is ExploreStep ? s : null;
     final roomId =
-        dialogue?.backdropRoom ?? (explore != null ? runner.currentRoom : null);
+        backdrop ?? (explore != null ? runner.currentRoom : null);
     final game = roomId == null
         ? null
         : _roomFor(roomId, interactive: explore != null);
@@ -281,13 +313,15 @@ class CaseScreenState extends State<CaseScreen> {
               ),
             ),
           ),
-          if (dialogue != null) Container(color: const Color(0x88000000)),
-          if (dialogue != null)
+          if (dialogueLines != null) Container(color: const Color(0x88000000)),
+          if (dialogueLines != null)
             DialogueBox(
               story: runner.story,
-              lines: dialogue.lines,
+              lines: dialogueLines,
               index: _line,
               onNext: nextLine,
+              replies: [if (choice != null) for (final o in choice.options) o.text],
+              onReply: _pick,
             ),
           SafeArea(
             top: false,
@@ -362,7 +396,7 @@ class CaseScreenState extends State<CaseScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Chapter ${runner.progress.chapter + 1}',
+                      'Chapter ${runner.chapterNumber}',
                       style: const TextStyle(
                         color: StoryColors.ember,
                         fontSize: 18,

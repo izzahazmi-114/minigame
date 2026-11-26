@@ -19,12 +19,19 @@ class DialogueBox extends StatelessWidget {
     required this.lines,
     required this.index,
     required this.onNext,
+    this.replies = const [],
+    this.onReply,
   });
 
   final StoryCase story;
   final List<Line> lines;
   final int index;
   final VoidCallback onNext;
+
+  /// Things the player can say. Shown on the last line, in place of the
+  /// continue arrow, in the same style as the dialogue text.
+  final List<String> replies;
+  final ValueChanged<int>? onReply;
 
   (String, Color)? _speaker(String? id) {
     if (id == null) return null;
@@ -114,16 +121,48 @@ class DialogueBox extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: Icon(
-                                  index < lines.length - 1
-                                      ? Icons.play_arrow
-                                      : Icons.stop,
-                                  color: Colors.white38,
-                                  size: 14,
+                              if (replies.isNotEmpty && index >= lines.length - 1)
+                                for (var i = 0; i < replies.length; i++)
+                                  GestureDetector(
+                                    key: Key('reply_$i'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => onReply?.call(i),
+                                    // Every reply looks the same, so no choice stands out, but each
+                                    // reads as a button you can tap.
+                                    child: Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.only(top: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x14FFFFFF),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: (who?.$2 ?? StoryColors.ember).withValues(alpha: 0.5)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.chevron_right, size: 18, color: who?.$2 ?? StoryColors.ember),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              replies[i],
+                                              style: const TextStyle(color: StoryColors.bone, fontSize: 16, height: 1.3),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                              else
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Icon(
+                                    index < lines.length - 1
+                                        ? Icons.play_arrow
+                                        : Icons.stop,
+                                    color: Colors.white38,
+                                    size: 14,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),

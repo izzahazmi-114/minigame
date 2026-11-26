@@ -134,3 +134,39 @@ StoryCase testPhoneCase() {
     ),
   );
 }
+
+/// The test case with a decoy choice and then a path-deciding choice, both
+/// with the same shape, before the final step.
+StoryCase testBranchCase({List<ChoiceOption>? decoyOptions}) {
+  final base = testCase();
+  return base.copyWith(
+    chapters: [
+      Chapter(
+        id: 'b1',
+        title: 'The Fork',
+        recap: 'You chose.',
+        steps: [
+          ChoiceStep(
+            const [Line('Which way?', speaker: 'aziz')],
+            options: decoyOptions ?? const [
+              ChoiceOption('Left', flag: 'went_left', reply: [Line('Left it is.', speaker: 'aziz')]),
+              ChoiceOption('Right', flag: 'went_right', reply: [Line('Right, then.', speaker: 'aziz')]),
+            ],
+          ),
+          const ChoiceStep(
+            [Line('Trust her?', speaker: 'aziz')],
+            decidesPath: true,
+            replayLabel: 'Trust Mei',
+            options: [
+              ChoiceOption('Yes', flag: 'trusted', reply: [Line('Then we trust.', speaker: 'aziz')]),
+              ChoiceOption('No', flag: 'doubted', reply: [Line('Then we doubt.', speaker: 'aziz')]),
+            ],
+          ),
+          ExploreStep(rooms: ['hall', 'kitchen'], startRoom: 'hall', goals: {'e_note', 'p_match'}),
+          PuzzleStep('p_final'),
+          AccuseStep(),
+        ],
+      ),
+    ],
+  );
+}

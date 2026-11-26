@@ -17,7 +17,7 @@ bool glintVisible(Offset spot, Offset torch, double radius, double reach) => (sp
 /// A dark room explored by torchlight. Drag to move the torch; tap
 /// something under the beam to inspect it.
 class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
-  RoomGame(this.room, {required this.onInspect, required this.onExit, this.searchTargets, Set<String>? inspected, this.interactive = true})
+  RoomGame(this.room, {required this.onInspect, required this.onExit, this.searchTargets, Set<String>? inspected, this.interactive = true, this.hotspotShown})
     : inspected = inspected ?? {};
 
   static final Vector2 viewSize = Vector2(420, 760);
@@ -42,6 +42,9 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
 
   /// False for a backdrop behind dialogue.
   final bool interactive;
+
+  /// Whether a hotspot exists right now (null means all do).
+  final bool Function(Hotspot)? hotspotShown;
 
   Offset torch = const Offset(0, 40);
   double time = 0;
@@ -75,6 +78,7 @@ class RoomGame extends FlameGame with DragCallbacks, TapCallbacks {
       return;
     }
     for (final h in room.hotspots) {
+      if (hotspotShown?.call(h) == false) continue;
       if (!h.area.inflate(8).contains(p)) continue;
       // A glint you can see can always be tapped, even past the usual reach.
       if (!far || glintVisible(h.area.center, torch, beamRadius, 1.3)) {
@@ -136,7 +140,7 @@ class _RoomView extends Component with HasGameReference<RoomGame> {
   @override
   void render(Canvas canvas) {
     final g = game;
-    paintRoomScene(canvas, g.room, g.camera.visibleWorldRect, torch: g.torch, time: g.time, inspected: g.inspected, targets: g.searchTargets, showExits: false, darknessOverride: g.interactive ? null : max(0, g.room.darkness - 0.1));
+    paintRoomScene(canvas, g.room, g.camera.visibleWorldRect, torch: g.torch, time: g.time, inspected: g.inspected, targets: g.searchTargets, showExits: false, hotspotShown: g.hotspotShown, darknessOverride: g.interactive ? null : max(0, g.room.darkness - 0.1));
   }
 }
 
@@ -154,6 +158,7 @@ void paintRoomScene(
   bool showExits = true,
   double glintReach = 1.3,
   double? darknessOverride,
+  bool Function(Hotspot)? hotspotShown,
 }) {
   final art = roomArt(room.art);
   art(canvas, view, time);
@@ -214,6 +219,7 @@ void paintRoomScene(
   roomGlow(room.art)?.call(canvas, view, time);
 
   for (final h in room.hotspots) {
+    if (hotspotShown?.call(h) == false) continue;
     var c = h.area.center;
     var near = glintVisible(c, torch, r, glintReach);
     if (lens) {

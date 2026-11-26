@@ -14,8 +14,6 @@ class ChatScreen extends StatefulWidget {
   final StoryRunner runner;
   final String contactId;
 
-  static const String silencedLine = 'Talk to my lawyer, Inspector.';
-
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -77,7 +75,7 @@ class _ChatScreenState extends State<ChatScreen> {
               padding: const EdgeInsets.all(12),
               children: [
                 for (final e in r.chatEntries(widget.contactId)) ..._bubblesFor(e),
-                if (silenced) const _Banner(ChatScreen.silencedLine),
+                if (silenced) _Banner(r.story.silencedLine),
               ],
             ),
           ),

@@ -59,6 +59,19 @@ void main() {
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('ask_')), findsNothing);
   });
 
+  testWidgets('silenced line is per case', (tester) async {
+    final r = StoryRunner(testPhoneCase().copyWith(silencedLine: 'Talk to my lawyer, Anis.'), CaseProgress())..advance();
+    r
+      ..ask('q_bad1')
+      ..ask('q_bad2')
+      ..inspect('mat')
+      ..ask('q_bad3');
+    await tester.pumpWidget(MaterialApp(home: ChatScreen(runner: r, contactId: 'ali')));
+    await settle(tester);
+    expect(find.text('Talk to my lawyer, Anis.'), findsOneWidget);
+    expect(find.text('Talk to my lawyer, Inspector.'), findsNothing);
+  });
+
   testWidgets('chat shows ended footer', (tester) async {
     final base = testPhoneCase();
     final c = base.copyWith(
