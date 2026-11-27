@@ -62,6 +62,9 @@ class SliceGame extends CookMove {
 
   static const Rect foodRect = Rect.fromLTWH(-160, -85, 320, 110);
 
+  /// The chopping board under the food.
+  static final Rect boardRect = Rect.fromLTRB(foodRect.left - 36, foodRect.top - 60, foodRect.right + 36, foodRect.bottom + 60);
+
   final SliceLogic logic;
   Offset? _from;
   Offset? _to;
@@ -103,9 +106,9 @@ class SliceGame extends CookMove {
   @override
   void paint(Canvas c) {
     // The chopping board.
-    c.drawRRect(RRect.fromRectAndRadius(foodRect.inflate(60), const Radius.circular(24)), Paint()..color = const Color(0xFFD7A86E));
+    c.drawRRect(RRect.fromRectAndRadius(boardRect, const Radius.circular(24)), Paint()..color = const Color(0xFFD7A86E));
     c.drawRRect(
-      RRect.fromRectAndRadius(foodRect.inflate(60), const Radius.circular(24)),
+      RRect.fromRectAndRadius(boardRect, const Radius.circular(24)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4

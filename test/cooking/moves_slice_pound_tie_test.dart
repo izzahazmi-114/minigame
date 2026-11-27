@@ -9,6 +9,9 @@ import 'package:minigame/cooking/moves/slice.dart';
 import 'package:minigame/cooking/moves/tie.dart';
 
 const food = Rect.fromLTWH(0, 0, 300, 100);
+
+/// Whether [r] lies inside the 420×760 world.
+bool fits(Rect r) => CookMove.worldRect.contains(r.topLeft) && CookMove.worldRect.contains(r.bottomRight);
 const sliceSpec = MoveSpec(kind: MoveKind.slice, instruction: 'Slice.', food: FoodId.cucumber, count: 3);
 const poundSpec = MoveSpec(kind: MoveKind.pound, instruction: 'Pound.', food: FoodId.sambal);
 const tieSpec = MoveSpec(kind: MoveKind.tie, instruction: 'Tie.', food: FoodId.pandanLeaf);
@@ -137,6 +140,16 @@ void main() {
       game.traceStroke(p);
       expect(game.outcome.value, Graded(3));
     });
+  });
+
+  test('the chopping board fits on screen', () {
+    expect(fits(SliceGame.boardRect), isTrue);
+  });
+
+  test('the whole knot, with room for its label, fits on screen', () {
+    for (final p in TieGame.knotPath()) {
+      expect(fits(Rect.fromCircle(center: p, radius: 50)), isTrue, reason: '$p');
+    }
   });
 
   test('every MoveKind builds a real move', () {

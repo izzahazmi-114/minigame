@@ -120,14 +120,17 @@ class SpreadGame extends CookMove {
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: doughCenter, width: 380, height: 380), const Radius.circular(20)), Paint()..color = const Color(0xFFC9D1D6));
     final base = foodColor(spec.food);
     final cs = logic.cellSize;
+    // One sheet of dough that grows as it thins…
+    final grow = 0.75 + 0.3 * (1 - logic.mean);
+    final sheet = Rect.fromCenter(center: doughCenter, width: logic.size * grow, height: logic.size * grow);
+    c.drawRRect(RRect.fromRectAndRadius(sheet, Radius.circular(sheet.width * 0.3)), Paint()..color = base.withValues(alpha: 0.5));
     for (var r = 0; r < logic.cells; r++) {
       for (var col = 0; col < logic.cells; col++) {
         final t = logic.thickness[r][col];
-        final center = doughCenter + logic.cellCenter(r, col);
-        // Thinner dough spreads wider and lets the table show through.
-        final grow = 1 + (1 - t) * 0.25;
-        final rect = Rect.fromCenter(center: center, width: cs * grow, height: cs * grow);
-        c.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(cs * 0.4)), Paint()..color = base.withValues(alpha: 0.35 + 0.65 * t));
+        final center = doughCenter + logic.cellCenter(r, col) * grow;
+        // …with thick patches darker and thin ones see-through.
+        final rect = Rect.fromCenter(center: center, width: cs * 1.1 * grow, height: cs * 1.1 * grow);
+        c.drawOval(rect, Paint()..color = base.withValues(alpha: 0.15 + 0.6 * t));
         if (guided && t > SpreadLogic.thinEnough + 0.1) {
           c.drawCircle(center, 6, Paint()..color = const Color(0xCC4E9A4B));
         }

@@ -60,7 +60,7 @@ class TieGame extends CookMove {
   static List<Offset> knotPath() {
     final out = <Offset>[];
     for (var i = 0; i <= 6; i++) {
-      out.add(Offset(-160 + i * 20.0, 120 - i * 25.0));
+      out.add(Offset(-140 + i * 18.0, 120 - i * 25.0));
     }
     const c = Offset(0, -60);
     final start = (out.last - c).direction;
@@ -70,7 +70,7 @@ class TieGame extends CookMove {
     }
     final last = out.last;
     for (var i = 1; i <= 8; i++) {
-      out.add(Offset.lerp(last, const Offset(170, 120), i / 8)!);
+      out.add(Offset.lerp(last, const Offset(150, 120), i / 8)!);
     }
     return out;
   }
