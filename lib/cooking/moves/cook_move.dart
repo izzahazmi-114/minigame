@@ -10,11 +10,14 @@ import '../art/cook_paint.dart';
 import '../engine/cook_data.dart';
 import '../engine/grading.dart';
 import 'float_scoop.dart';
+import 'fold.dart';
+import 'fry_flip.dart';
 import 'knead.dart';
 import 'plate.dart';
 import 'pour.dart';
 import 'roll_balls.dart';
 import 'scoop.dart';
+import 'spread.dart';
 import 'stir.dart';
 
 /// A cooking step you do with your finger. Each move draws its scene, feeds
@@ -160,6 +163,9 @@ CookMove buildMove(MoveSpec spec, {bool guided = false}) => switch (spec.kind) {
   MoveKind.knead => KneadGame(spec, guided: guided),
   MoveKind.rollBalls => RollBallsGame(spec, guided: guided),
   MoveKind.floatScoop => FloatScoopGame(spec, guided: guided),
+  MoveKind.spread => SpreadGame(spec, guided: guided),
+  MoveKind.fold => FoldGame(spec, guided: guided),
+  MoveKind.fryFlip => FryFlipGame(spec, guided: guided),
   _ => PlaceholderMove(spec, guided: guided),
 };
 
