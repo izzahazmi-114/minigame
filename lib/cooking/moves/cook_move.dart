@@ -9,9 +9,11 @@ import 'package:flutter/services.dart';
 import '../art/cook_paint.dart';
 import '../engine/cook_data.dart';
 import '../engine/grading.dart';
+import 'knead.dart';
 import 'plate.dart';
 import 'pour.dart';
 import 'scoop.dart';
+import 'stir.dart';
 
 /// A cooking step you do with your finger. Each move draws its scene, feeds
 /// touches into its logic and calls [finish] once with how it went.
@@ -152,6 +154,8 @@ CookMove buildMove(MoveSpec spec, {bool guided = false}) => switch (spec.kind) {
   MoveKind.scoop => ScoopGame(spec, guided: guided),
   MoveKind.pour => PourGame(spec, guided: guided),
   MoveKind.plate => PlateGame(spec, guided: guided),
+  MoveKind.stir => StirGame(spec, guided: guided),
+  MoveKind.knead => KneadGame(spec, guided: guided),
   _ => PlaceholderMove(spec, guided: guided),
 };
 
