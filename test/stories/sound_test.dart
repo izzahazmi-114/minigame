@@ -8,7 +8,7 @@ void main() {
     for (final s in Sfx.values) {
       expect(File('assets/audio/${s.name}.wav').existsSync(), isTrue, reason: s.name);
     }
-    for (final name in ['heartbeat', 'rain', 'wind', 'laugh', 'whisper', 'scare', 'fuse', 'paper', 'lock', 'creak', 'thunder']) {
+    for (final name in ['heartbeat', 'rain', 'wind', 'laugh', 'whisper', 'scare', 'fuse', 'paper', 'lock', 'creak', 'thunder', 'chop', 'sizzle', 'bubble', 'pestle', 'aww', 'kampung']) {
       expect(Sfx.values.any((s) => s.name == name), isTrue, reason: name);
     }
   });

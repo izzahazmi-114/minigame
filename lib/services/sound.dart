@@ -80,6 +80,13 @@ enum Sfx {
   radioStatic,
   whistle,
   torchClick,
+  // Cooking Stories.
+  chop,
+  sizzle,
+  bubble,
+  pestle,
+  aww,
+  kampung,
 }
 
 /// Plays short sound effects, with an on/off switch that's remembered.

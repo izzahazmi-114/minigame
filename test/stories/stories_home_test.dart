@@ -17,12 +17,12 @@ void main() {
     await tester.pumpWidget(const MiniGamesApp());
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Orbit Hop'), findsOneWidget);
-    await tester.tap(find.text('Mystery Stories'));
+    await tester.tap(find.text('Mystery'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('More cases coming…'), findsOneWidget);
     expect(find.text('Orbit Hop'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('home_tab_stories'), isTrue);
+    expect(prefs.getString('home_tab'), 'mystery');
   });
 
   testWidgets('home remembers the stories tab', (tester) async {
