@@ -36,7 +36,11 @@ class FallingDisc {
 
 /// Four in a Row: drop discs, line up four. Play the computer or a friend.
 class FourInARowGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGame<World> {
-  FourInARowGame({this.rng});
+  FourInARowGame({this.rng, this.firstPlayer});
+
+  /// Who drops first (1 or 2): null picks at random each game.
+  final int? firstPlayer;
+  late final Random _rng = rng ?? Random();
 
   static final Vector2 viewSize = Vector2(420, 760);
   static const double cell = 54;
@@ -108,6 +112,9 @@ class FourInARowGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
       FourMode.twoPlayer => null,
     };
     board.reset();
+    board.turn = firstPlayer ?? (_rng.nextBool() ? 1 : 2);
+    _thinkTimer = -0.6; // A moment to read who starts.
+    world.add(FloatingText('${nameOf(board.turn)} ${vsComputer && board.turn == 1 ? 'go' : 'goes'} first', at: Vector2(0, origin.y - 40), color: board.turn == 1 ? coral : gold, fontSize: 24, rise: 30, life: 1.6));
     _announce();
   }
 

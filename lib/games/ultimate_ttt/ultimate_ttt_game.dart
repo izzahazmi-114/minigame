@@ -17,7 +17,11 @@ enum UltimateMode { easy, normal, hard, twoPlayer }
 /// Ultimate Tic-Tac-Toe: nine boards in one. Your move picks the board your
 /// opponent must play in next. Play the computer or a friend.
 class UltimateTttGame extends FlameGame with TapCallbacks, MiniGame<World> {
-  UltimateTttGame({this.rng});
+  UltimateTttGame({this.rng, this.firstPlayer});
+
+  /// Who plays first (1 or 2): null picks at random each game.
+  final int? firstPlayer;
+  late final Random _rng = rng ?? Random();
 
   static final Vector2 viewSize = Vector2(420, 760);
   static const double cell = 38;
@@ -108,6 +112,9 @@ class UltimateTttGame extends FlameGame with TapCallbacks, MiniGame<World> {
     };
     board.reset();
     placedAt.clear();
+    board.turn = firstPlayer ?? (_rng.nextBool() ? 1 : 2);
+    _thinkTimer = -0.6; // A moment to read who starts.
+    world.add(FloatingText('${nameOf(board.turn)} ${vsComputer && board.turn == 1 ? 'go' : 'goes'} first', at: Vector2(0, origin.dy - 80), color: board.turn == 1 ? xColor : oColor, fontSize: 24, rise: 30, life: 1.6));
     _announce();
   }
 

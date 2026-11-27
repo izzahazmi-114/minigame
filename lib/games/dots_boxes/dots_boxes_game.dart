@@ -14,7 +14,11 @@ import 'dots_logic.dart';
 
 /// Dots and Boxes against the computer on a 5 × 5 grid.
 class DotsBoxesGame extends FlameGame with TapCallbacks, MiniGame<World> {
-  DotsBoxesGame({Random? rng}) : ai = DotsAi(rng: rng);
+  DotsBoxesGame({Random? rng, this.playerStarts}) : ai = DotsAi(rng: rng), _rng = rng ?? Random();
+
+  /// Who draws the first line: null picks at random each game.
+  final bool? playerStarts;
+  final Random _rng;
 
   static final Vector2 viewSize = Vector2(420, 760);
   static const double gap = 66;
@@ -64,6 +68,9 @@ class DotsBoxesGame extends FlameGame with TapCallbacks, MiniGame<World> {
     _thinkTimer = 0;
     _endTimer = null;
     banner = '';
+    dots.turn = (playerStarts ?? _rng.nextBool()) ? 1 : -1;
+    _thinkTimer = -0.6; // A moment to read who starts.
+    world.add(FloatingText(dots.turn == 1 ? 'You go first' : 'Computer goes first', at: Vector2(0, origin.y - 30), color: dots.turn == 1 ? const Color(0xFF1B6FB5) : computerColor, fontSize: 22, rise: 30, life: 1.6));
     _refresh();
   }
 

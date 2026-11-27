@@ -78,7 +78,7 @@ void main() {
     expect(game.board.winner, isNotNull);
   });
 
-  testWithGame<DotsBoxesGame>('dots & boxes: the computer moves after you', () => DotsBoxesGame(rng: Random(4)), (game) async {
+  testWithGame<DotsBoxesGame>('dots & boxes: the computer moves after you', () => DotsBoxesGame(rng: Random(4), playerStarts: true), (game) async {
     await game.ready();
     game.dots.play(0);
     run(game, 2);

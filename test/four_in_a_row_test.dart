@@ -111,7 +111,7 @@ void main() {
     expect(hardWins, greaterThanOrEqualTo(4));
   });
 
-  testWithGame<FourInARowGame>('vs computer: it answers your move, and a win ends the game', () => FourInARowGame(rng: Random(1)), (game) async {
+  testWithGame<FourInARowGame>('vs computer: it answers your move, and a win ends the game', () => FourInARowGame(rng: Random(1), firstPlayer: 1), (game) async {
     await game.ready();
     expect(game.mode, isNull);
     game.start(FourMode.normal);
@@ -137,7 +137,7 @@ void main() {
     expect(game.wins, 1);
   });
 
-  testWithGame<FourInARowGame>('two players take turns with no computer', FourInARowGame.new, (game) async {
+  testWithGame<FourInARowGame>('two players take turns with no computer', () => FourInARowGame(firstPlayer: 1), (game) async {
     await game.ready();
     game.start(FourMode.twoPlayer);
     expect(game.vsComputer, isFalse);
