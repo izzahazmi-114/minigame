@@ -13,7 +13,7 @@ class TieLogic {
   TieLogic({required this.path, this.tolerance = 26});
 
   final List<Offset> path;
-  final double tolerance;
+  double tolerance;
 
   /// Index of the next point to reach.
   int next = 0;
@@ -75,6 +75,9 @@ class TieGame extends CookMove {
     return out;
   }
 
+  @override
+  void onGuided() => logic.tolerance = 40;
+
   /// Traces [points] as one stroke (finger down, along, up).
   void traceStroke(List<Offset> points) {
     pointerDown(99, Vector2(points.first.dx, points.first.dy));
@@ -86,7 +89,8 @@ class TieGame extends CookMove {
 
   @override
   void onStrokeStart(Vector2 p) {
-    logic.reset();
+    // A guided try keeps its place, so the knot can be done in pieces.
+    if (!guided) logic.reset();
     logic.trace(p.toOffset());
   }
 
@@ -99,7 +103,7 @@ class TieGame extends CookMove {
 
   @override
   void onStrokeEnd() {
-    if (!isDone && logic.next > 0) {
+    if (!isDone && logic.next > 0 && !guided) {
       tried();
       logic.reset();
     }
@@ -129,6 +133,6 @@ class TieGame extends CookMove {
     final target = logic.done ? path.last : path[logic.next];
     c.drawCircle(target, 14 + sin(time * 5) * 3, Paint()..color = const Color(0xCCFFFFFF));
     if (logic.next == 0) drawLabel(c, 'Start here', path.first.translate(0, 34), size: 15);
-    drawLabel(c, 'Trace the knot without lifting your finger', const Offset(0, 230), size: 15);
+    drawLabel(c, guided ? 'Follow the green line. You can lift and carry on.' : 'Trace the knot without lifting your finger', const Offset(0, 230), size: 15);
   }
 }

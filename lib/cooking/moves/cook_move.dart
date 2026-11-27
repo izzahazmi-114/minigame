@@ -38,7 +38,18 @@ abstract class CookMove extends FlameGame with DragCallbacks, TapCallbacks {
   final MoveSpec spec;
 
   /// A guided try shows a guide and can't fail.
-  final bool guided;
+  bool guided;
+
+  /// Turns this try guided without starting it again, so nothing done so far
+  /// is lost.
+  void becomeGuided() {
+    if (guided) return;
+    guided = true;
+    onGuided();
+  }
+
+  /// Loosens the move's rules for a guided try (wider targets and so on).
+  void onGuided() {}
 
   final ValueNotifier<MoveOutcome?> outcome = ValueNotifier(null);
 

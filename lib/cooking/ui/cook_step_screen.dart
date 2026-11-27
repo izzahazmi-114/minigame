@@ -88,14 +88,20 @@ class _CookStepScreenState extends State<CookStepScreen> {
 
   void _tick() {
     if (_leaving || _game.isDone) return;
-    final a = widget.runner.attempt;
-    a.tick(1);
-    if (!_spec.canFail && a.guided && !_game.guided) _rebuild(guided: true);
+    widget.runner.attempt.tick(1);
+    _guideIfStuck();
   }
 
   void _onTry() {
-    final a = widget.runner.attempt..tryAgain();
-    if (!_spec.canFail && a.guided && !_game.guided && !_game.isDone) _rebuild(guided: true);
+    widget.runner.attempt.tryAgain();
+    _guideIfStuck();
+  }
+
+  /// A move that can't fail turns guided in place when the player is
+  /// struggling, keeping everything done so far.
+  void _guideIfStuck() {
+    if (_spec.canFail || _game.guided || _game.isDone || !widget.runner.attempt.guided) return;
+    setState(_game.becomeGuided);
   }
 
   void _onOutcome() {

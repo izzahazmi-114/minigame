@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flame/events.dart';
 
 import '../art/cook_paint.dart';
 import '../art/foods.dart';
@@ -97,11 +98,29 @@ class RollBallsGame extends CookMove {
     if (logic.done) finish(Graded(logic.grade));
   }
 
+  bool _onLump(Vector2 p) => (p.toOffset() - lump).distance < 80;
+
+  /// Touch-down starts the pinch at once, even if the finger never moves
+  /// (a still finger is a tap, not a drag).
+  @override
+  void onTapDown(TapDownEvent event) {
+    if (!isDone && _onLump(camera.globalToLocal(event.canvasPosition))) _holdStart = time;
+  }
+
+  @override
+  void onTap(Vector2 p) => _endPinch();
+
+  void _endPinch() {
+    final start = _holdStart;
+    _holdStart = null;
+    if (start != null) pinchBall(((time - start) / holdForFull).clamp(0.15, 1.0));
+  }
+
   @override
   void onStrokeStart(Vector2 p) {
     final at = p.toOffset();
-    if ((at - lump).distance < 80) {
-      _holdStart = time;
+    if (_onLump(p)) {
+      _holdStart ??= time;
     } else if (logic.current != null && (at - workSpot).distance < 120) {
       _lastRoll = at;
     }
@@ -128,10 +147,8 @@ class RollBallsGame extends CookMove {
 
   @override
   void onStrokeEnd() {
-    final start = _holdStart;
-    _holdStart = null;
     _lastRoll = null;
-    if (start != null) pinchBall(((time - start) / holdForFull).clamp(0.15, 1.0));
+    _endPinch();
   }
 
   @override

@@ -16,7 +16,7 @@ class PlateLogic {
   final List<Offset> targets;
 
   /// How close a drop must be to its spot to stay.
-  final double snap;
+  double snap;
   final List<Offset?> placed;
 
   bool get done => placed.every((p) => p != null);
@@ -60,6 +60,9 @@ class PlateGame extends CookMove {
     final r = n <= 4 ? 70.0 : 100.0;
     return [for (var i = 0; i < n; i++) plateCenter + Offset(cos(i / n * 2 * pi - pi / 2) * r, sin(i / n * 2 * pi - pi / 2) * r)];
   }
+
+  @override
+  void onGuided() => logic.snap = 70;
 
   Offset trayPos(int i) => Offset((i - (items.length - 1) / 2) * min(70, 380 / items.length), trayY);
 

@@ -79,22 +79,18 @@ class KneadGame extends CookMove {
     _startTime = time;
   }
 
-  /// The last place the finger was seen; a push ends there.
+  /// The last place the finger was seen on the board; a push ends there.
   Offset? _lastSeen;
 
   @override
-  void pointerMove(int id, Vector2 p) {
-    _lastSeen = p.toOffset();
-    super.pointerMove(id, p);
-  }
+  void onStroke(Vector2 p) => _lastSeen = p.toOffset();
 
   @override
-  void pointerUp(int id) {
+  void onStrokeEnd() {
     final s = _start, e = _lastSeen;
-    super.pointerUp(id);
-    if (s != null && e != null) knead(s, e, time - _startTime);
     _start = null;
     _lastSeen = null;
+    if (s != null && e != null) knead(s, e, time - _startTime);
   }
 
   @override
