@@ -14,11 +14,14 @@ import 'fold.dart';
 import 'fry_flip.dart';
 import 'knead.dart';
 import 'plate.dart';
+import 'pound.dart';
 import 'pour.dart';
 import 'roll_balls.dart';
 import 'scoop.dart';
+import 'slice.dart';
 import 'spread.dart';
 import 'stir.dart';
+import 'tie.dart';
 
 /// A cooking step you do with your finger. Each move draws its scene, feeds
 /// touches into its logic and calls [finish] once with how it went.
@@ -166,19 +169,10 @@ CookMove buildMove(MoveSpec spec, {bool guided = false}) => switch (spec.kind) {
   MoveKind.spread => SpreadGame(spec, guided: guided),
   MoveKind.fold => FoldGame(spec, guided: guided),
   MoveKind.fryFlip => FryFlipGame(spec, guided: guided),
-  _ => PlaceholderMove(spec, guided: guided),
+  MoveKind.slice => SliceGame(spec, guided: guided),
+  MoveKind.pound => PoundGame(spec, guided: guided),
+  MoveKind.tie => TieGame(spec, guided: guided),
 };
-
-/// Stands in for a move that isn't built yet: tap to finish.
-class PlaceholderMove extends CookMove {
-  PlaceholderMove(super.spec, {super.guided});
-
-  @override
-  void onTap(Vector2 p) => finish(Graded(3));
-
-  @override
-  void paint(Canvas c) => drawLabel(c, '${spec.kind.name}: tap to finish', Offset.zero);
-}
 
 class _MoveView extends Component with HasGameReference<CookMove> {
   @override
