@@ -77,6 +77,7 @@ import '../games/ultimate_ttt/ultimate_ttt_game.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
+import '../cooking/ui/recipe_book.dart';
 import '../stories/ui/case_file.dart';
 import '../stories/ui/stories_home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1620,6 +1621,9 @@ final List<_Entry> _brainPuzzles = [
 /// Every game, for counting best scores.
 List<_Entry> get _allGames => [..._games, ..._malaysianGames, ..._classicGames, ..._lastCardVariants, ..._brainPuzzles];
 
+/// The three sections of the home screen.
+enum HomeTab { games, mystery, cooking }
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -1634,9 +1638,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     duration: const Duration(milliseconds: 900),
   )..forward();
 
-  /// Which side of the Mini Games | Mystery Stories switch is showing.
-  bool _stories = false;
-  static const String _tabKey = 'home_tab_stories';
+  /// Which side of the Games | Mystery | Cooking switch is showing.
+  HomeTab _tab = HomeTab.games;
+  static const String _tabKey = 'home_tab';
+
+  /// The two-way switch's old setting, read once for players upgrading.
+  static const String _oldTabKey = 'home_tab_stories';
+
+  bool get _stories => _tab == HomeTab.mystery;
+  bool get _cooking => _tab == HomeTab.cooking;
 
   @override
   void initState() {
@@ -1648,41 +1658,55 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _loadTab() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final v = prefs.getBool(_tabKey) ?? false;
-      if (mounted && v != _stories) setState(() => _stories = v);
+      final saved = prefs.getString(_tabKey);
+      final tab = saved != null
+          ? HomeTab.values.firstWhere((t) => t.name == saved, orElse: () => HomeTab.games)
+          : (prefs.getBool(_oldTabKey) ?? false)
+          ? HomeTab.mystery
+          : HomeTab.games;
+      if (mounted && tab != _tab) setState(() => _tab = tab);
     } catch (_) {
       // Keep the games tab.
     }
   }
 
-  Future<void> _setTab(bool stories) async {
-    if (stories == _stories) return;
-    Sound.play(stories ? Sfx.creak : Sfx.select, volume: 0.6);
-    setState(() => _stories = stories);
+  Future<void> _setTab(HomeTab tab) async {
+    if (tab == _tab) return;
+    Sound.play(switch (tab) {
+      HomeTab.mystery => Sfx.creak,
+      HomeTab.cooking => Sfx.pop,
+      HomeTab.games => Sfx.select,
+    }, volume: 0.6);
+    setState(() => _tab = tab);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_tabKey, stories);
+      await prefs.setString(_tabKey, tab.name);
     } catch (_) {
       // Not saved this time.
     }
   }
 
   Widget _tabSwitch() => Center(
-    child: SegmentedButton<bool>(
+    child: SegmentedButton<HomeTab>(
       showSelectedIcon: false,
       style: SegmentedButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: 0.06),
         foregroundColor: Colors.white70,
-        selectedBackgroundColor: _stories ? const Color(0xFF8E1B1B) : const Color(0xFF5B4BD6),
+        selectedBackgroundColor: switch (_tab) {
+          HomeTab.mystery => const Color(0xFF8E1B1B),
+          HomeTab.cooking => const Color(0xFFE8833A),
+          HomeTab.games => const Color(0xFF5B4BD6),
+        },
         selectedForegroundColor: Colors.white,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
         textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
       ),
       segments: const [
-        ButtonSegment(value: false, label: Text('Mini Games'), icon: Icon(Icons.sports_esports)),
-        ButtonSegment(value: true, label: Text('Mystery Stories'), icon: Icon(Icons.search)),
+        ButtonSegment(value: HomeTab.games, label: Text('Games'), icon: Icon(Icons.sports_esports)),
+        ButtonSegment(value: HomeTab.mystery, label: Text('Mystery'), icon: Icon(Icons.search)),
+        ButtonSegment(value: HomeTab.cooking, label: Text('Cooking'), icon: Icon(Icons.restaurant)),
       ],
-      selected: {_stories},
+      selected: {_tab},
       onSelectionChanged: (s) => _setTab(s.first),
     ),
   );
@@ -1748,7 +1772,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   const SizedBox(height: 18),
                   _tabSwitch(),
                   const SizedBox(height: 24),
-                  if (_stories) StoriesHome() else ..._sections(),
+                  if (_stories)
+                    StoriesHome()
+                  else if (_cooking)
+                    const RecipeBook()
+                  else
+                    ..._sections(),
                 ],
               ),
             ),
@@ -1758,6 +1787,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       // The mysteries sit on a detective's desk; the games keep the night sky.
       body: _stories
           ? DeskBackground(child: content)
+          : _cooking
+          ? Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF6B4226), Color(0xFF4A2D18), Color(0xFF2E1B0E)],
+                ),
+              ),
+              child: content,
+            )
           : Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -1813,20 +1853,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Column(
       children: [
         ShaderMask(
-          shaderCallback: (r) => LinearGradient(colors: _stories ? const [Color(0xFFFFFFFF), Color(0xFFE05A47)] : const [Color(0xFFFFFFFF), Color(0xFFC9B8FF)]).createShader(r),
+          shaderCallback: (r) => LinearGradient(colors: switch (_tab) {
+            HomeTab.mystery => const [Color(0xFFFFFFFF), Color(0xFFE05A47)],
+            HomeTab.cooking => const [Color(0xFFFFFFFF), Color(0xFFFFC97A)],
+            HomeTab.games => const [Color(0xFFFFFFFF), Color(0xFFC9B8FF)],
+          }).createShader(r),
           child: Text(
-            _stories ? 'Mystery Stories' : 'Mini Games',
+            switch (_tab) {
+              HomeTab.mystery => 'Mystery Stories',
+              HomeTab.cooking => 'Cooking Stories',
+              HomeTab.games => 'Mini Games',
+            },
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900, letterSpacing: -0.5),
           ),
         ),
         const SizedBox(height: 6),
         Text(
-          _stories ? 'Scary cases to solve' : '${_allGames.length} games · pick one',
+          switch (_tab) {
+            HomeTab.mystery => 'Scary cases to solve',
+            HomeTab.cooking => 'Cosy recipes from Nenek’s kitchen',
+            HomeTab.games => '${_allGames.length} games · pick one',
+          },
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white70, fontSize: 16),
         ),
-        if (played > 0 && !_stories) ...[
+        if (played > 0 && _tab == HomeTab.games) ...[
           const SizedBox(height: 12),
           Center(
             child: Container(
