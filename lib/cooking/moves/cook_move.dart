@@ -9,9 +9,11 @@ import 'package:flutter/services.dart';
 import '../art/cook_paint.dart';
 import '../engine/cook_data.dart';
 import '../engine/grading.dart';
+import 'float_scoop.dart';
 import 'knead.dart';
 import 'plate.dart';
 import 'pour.dart';
+import 'roll_balls.dart';
 import 'scoop.dart';
 import 'stir.dart';
 
@@ -156,6 +158,8 @@ CookMove buildMove(MoveSpec spec, {bool guided = false}) => switch (spec.kind) {
   MoveKind.plate => PlateGame(spec, guided: guided),
   MoveKind.stir => StirGame(spec, guided: guided),
   MoveKind.knead => KneadGame(spec, guided: guided),
+  MoveKind.rollBalls => RollBallsGame(spec, guided: guided),
+  MoveKind.floatScoop => FloatScoopGame(spec, guided: guided),
   _ => PlaceholderMove(spec, guided: guided),
 };
 
