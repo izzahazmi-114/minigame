@@ -32,6 +32,23 @@ class Dictionary {
 
   bool _has(String w) => w.length >= 2 && _words.contains(w);
 
+  /// Every word, sorted, for prefix lookups. Built on first use.
+  late final List<String> _sorted = _words.toList()..sort();
+
+  /// True when some listed word starts with [prefix] (lowercase).
+  bool hasPrefix(String prefix) {
+    var lo = 0, hi = _sorted.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_sorted[mid].compareTo(prefix) < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo < _sorted.length && _sorted[lo].startsWith(prefix);
+  }
+
   bool contains(String word) {
     final w = word.toLowerCase();
     if (_has(w)) return true;

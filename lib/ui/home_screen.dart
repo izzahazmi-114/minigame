@@ -47,9 +47,13 @@ import '../games/fruit_merge/fruit_merge_game.dart';
 import '../games/guli/guli_game.dart';
 import '../games/hartanah/hartanah_game.dart';
 import '../games/highway_dash/highway_dash_game.dart';
+import '../games/hot_potato/hot_potato_game.dart';
 import '../games/laser_lab/laser_lab_game.dart';
+import '../games/letter_grid/letter_grid_game.dart';
+import '../games/lights_out/lights_out_game.dart';
 import '../games/last_card/last_card_game.dart';
 import '../games/last_card/last_card_logic.dart';
+import '../games/loop_line/loop_line_game.dart';
 import '../games/ludo/ludo_game.dart';
 import '../games/mini_golf/golf_scorecard.dart';
 import '../games/mini_golf/mini_golf_game.dart';
@@ -988,6 +992,29 @@ final List<_Entry> _classicGames = [
     },
   ),
   _Entry(
+    title: 'Hot Potato',
+    subtitle: 'A party game for 2 to 8. Shout an answer, tap the potato and pass the phone before it explodes!',
+    icon: Icons.local_fire_department,
+    colors: const [Color(0xFFFF7A2F), Color(0xFF2A1B3D)],
+    scoreKey: 'hot_potato',
+    howToPlay: 'Shout an answer, tap the potato until the dots fill, then pass the phone',
+    tips: const [
+      'Sit in a circle. The potato always goes to the next player.',
+      'Shout an answer to the prompt while you tap.',
+      'The potato jumps after every tap, so keep your eyes on it.',
+      'The fuse is hidden. Faster ticking means it’s close!',
+      'Get burned 3 times and you’re out. Last one standing wins.',
+    ],
+    build: (e) {
+      final game = HotPotatoGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([('Winner', game.match.winner == null ? '-' : game.nameOf(game.match.winner!)), ('Passes', '${game.match.passes}')]),
+      );
+    },
+  ),
+  _Entry(
     title: 'Big Two',
     subtitle: 'Cap Sa against three computers. Beat the cards on the table and empty your hand first.',
     icon: Icons.style,
@@ -1482,6 +1509,34 @@ final List<_Entry> _brainPuzzles = [
     },
   ),
   _Entry(
+    title: 'Letter Grid',
+    subtitle: 'Shake 16 letter dice, then drag across touching letters to find as many words as you can in 2 minutes.',
+    icon: Icons.casino,
+    colors: const [Color(0xFF8E5532), Color(0xFFF6EBDD)],
+    accent: const Color(0xFFE8833A),
+    scoreKey: 'letter_grid',
+    howToPlay: 'Drag across touching letters, then lift to play the word',
+    tips: const [
+      'Letters can join sideways, up, down or diagonally.',
+      'Each die can only be used once in a word.',
+      'Words need 3 letters or more. Longer words score much more.',
+      'Slide back onto the last letter to undo it.',
+      'Stuck? Shake once for a fresh grid. Your words stay.',
+    ],
+    build: (e) {
+      final game = LetterGridGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Words', '${game.found.length}'),
+          ('Longest', game.longestFound.isEmpty ? '-' : game.longestFound.toUpperCase()),
+          if (game.bestMissed != null) ('You missed', game.bestMissed!.toUpperCase()),
+        ]),
+      );
+    },
+  ),
+  _Entry(
     title: 'Spell It',
     subtitle: 'A picture shows a word. Spell it in English or Bahasa Melayu before time runs out.',
     icon: Icons.spellcheck,
@@ -1613,6 +1668,49 @@ final List<_Entry> _brainPuzzles = [
     build: (e) {
       final game = BlockPuzzleGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Lines', '${game.board.linesCleared}')]));
+    },
+  ),
+  _Entry(
+    title: 'Lights Out',
+    subtitle: 'Each tap flips a lamp and its neighbours. Switch every lamp off in as few taps as you can.',
+    icon: Icons.lightbulb,
+    colors: const [Color(0xFF141A33), Color(0xFFFFC94A)],
+    accent: const Color(0xFF3A4A8C),
+    scoreKey: 'lights_out',
+    howToPlay: 'Tap a lamp to flip it and the four lamps beside it',
+    tips: const [
+      'Every board can be switched off.',
+      'Reach the Goal number of taps for 3 stars.',
+      'Tapping the same lamp twice undoes it, so order never matters.',
+      'Try clearing one row at a time: tap the lamp under each lit one.',
+      'Hints show the best lamp to tap next, but cap that level at 2 stars.',
+    ],
+    build: (e) {
+      final game = LightsOutGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([('Levels', '${game.stars.length}'), ('Stars', '${game.totalStars}')]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Loop Line',
+    subtitle: 'Draw one closed loop between the dots. Each number tells how many of its sides the loop uses.',
+    icon: Icons.all_inclusive,
+    colors: const [Color(0xFF2E3A59), Color(0xFF3D7BF7)],
+    scoreKey: 'loop_line',
+    howToPlay: 'Tap between dots to draw a line, or drag along the dots',
+    tips: const [
+      'The loop never crosses itself or branches.',
+      'A 0 means none of its sides are used; cross them off.',
+      'Tap a line again to mark it with an X, a third time to clear it.',
+      'Numbers turn grey when they’re done and red when there are too many lines.',
+      'Solve fast for a time bonus. Hints fix one wrong or missing line.',
+    ],
+    build: (e) {
+      final game = LoopLineGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Loops', '${game.solvedCount}/${game.puzzles.length}')]));
     },
   ),
 ];
@@ -2024,7 +2122,11 @@ class _ResultStats extends StatelessWidget {
             child: Column(
               children: [
                 Text(label.toUpperCase(), style: TextStyle(fontSize: 11, letterSpacing: 1, color: Colors.grey.shade600, fontWeight: FontWeight.w800)),
-                Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                // Long values (like a long word) shrink instead of wrapping.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(value, maxLines: 1, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                ),
               ],
             ),
           ),
