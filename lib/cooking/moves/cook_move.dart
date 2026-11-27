@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/sound.dart';
 import '../art/cook_paint.dart';
 import '../engine/cook_data.dart';
 import '../engine/grading.dart';
@@ -78,6 +79,20 @@ abstract class CookMove extends FlameGame with DragCallbacks, TapCallbacks {
   }
 
   void tried() => tries.value++;
+
+  /// Plays a sound (silent in tests and before the app sets up audio).
+  void sfx(Sfx s, {double volume = 0.7}) => Sound.play(s, volume: volume);
+
+  double _loopIn = 0;
+
+  /// Repeats [s] every [every] seconds while called from [update], for
+  /// sizzling and bubbling.
+  void sfxEvery(Sfx s, double every, double dt, {double volume = 0.5}) {
+    _loopIn -= dt;
+    if (_loopIn > 0) return;
+    _loopIn = every;
+    sfx(s, volume: volume);
+  }
 
   /// A light vibration on phones; nothing where unsupported.
   void buzz({bool heavy = false}) {

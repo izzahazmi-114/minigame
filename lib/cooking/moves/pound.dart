@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../../services/sound.dart';
 import '../art/cook_paint.dart';
 import '../art/foods.dart';
 import '../engine/grading.dart';
@@ -71,6 +72,7 @@ class PoundGame extends CookMove {
     if (isDone) return;
     logic.hit(time);
     _hitAge = 0;
+    sfx(Sfx.pestle);
     if (logic.splashes > _lastSplashes) {
       _lastSplashes = logic.splashes;
       _splashAge = 0;

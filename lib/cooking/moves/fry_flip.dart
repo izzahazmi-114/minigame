@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../../services/sound.dart';
 import '../art/cook_paint.dart';
 import '../art/foods.dart';
 import '../engine/grading.dart';
@@ -85,6 +86,7 @@ class FryFlipGame extends CookMove {
     _flipAge += dt;
     if (isDone) return;
     logic.tick(dt);
+    sfxEvery(Sfx.sizzle, 0.85, dt, volume: 0.4);
     if (logic.burnt) finish(const Failed());
   }
 

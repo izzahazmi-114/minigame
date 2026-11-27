@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/sound.dart';
 import '../art/foods.dart';
 import '../engine/cook_data.dart';
 import '../engine/cook_runner.dart';
@@ -34,11 +35,13 @@ class _ChapterScreenState extends State<ChapterScreen> {
     super.initState();
     _r.open(widget.chapterIndex);
     _r.addListener(_changed);
+    Sound.loop(Sfx.kampung, volume: 0.25);
   }
 
   @override
   void dispose() {
     _r.removeListener(_changed);
+    Sound.stopLoops();
     super.dispose();
   }
 

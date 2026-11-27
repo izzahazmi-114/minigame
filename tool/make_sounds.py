@@ -181,6 +181,28 @@ def train_sounds():
     }
 
 
+def kitchen_sounds():
+    """Soft, homely sounds for Cooking Stories. Uses its own random source so
+    the other sounds stay exactly as they were."""
+    krng = random.Random(27)
+    birds = []
+    for _ in range(9):
+        f = krng.uniform(2400, 3600)
+        birds += seq(silence(krng.uniform(0.15, 0.5)), *[seq(tone(f, 0.05, 'sine', 0.12, f * 1.15), silence(0.03)) for _ in range(krng.randint(2, 4))])
+    cluck = seq(silence(0.4), *[seq(mix(tone(520, 0.05, 'square', 0.08, 420), noise(0.04, 0.08, 0.5, 40)), silence(0.09)) for _ in range(3)])
+    ambience = birds + cluck
+    pad = int(RATE * 4.3) - len(ambience)
+    ambience = ambience + [0.0] * max(pad, 0)
+    return {
+        'chop': mix(tone(240, 0.05, 'triangle', 0.6, 140), noise(0.05, 0.6, 0.7, 60)),
+        'sizzle': [x * (0.7 + 0.3 * math.sin(i / 300)) for i, x in enumerate(noise(0.9, 0.35, 0.9, 1.5))],
+        'bubble': seq(*[seq(tone(krng.uniform(300, 520), 0.06, 'sine', 0.4, krng.uniform(700, 1000)), silence(krng.uniform(0.03, 0.12))) for _ in range(5)]),
+        'pestle': mix(tone(95, 0.16, 'sine', 0.8, 60), noise(0.07, 0.45, 0.3, 35)),
+        'aww': seq(tone(520, 0.22, 'triangle', 0.35, 470), tone(392, 0.4, 'triangle', 0.35, 330)),
+        'kampung': loopable(ambience),
+    }
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sounds = {
@@ -231,6 +253,7 @@ def main():
     sounds.update(scary_sounds())
     sounds.update(thriller_sounds())
     sounds.update(train_sounds())
+    sounds.update(kitchen_sounds())
     for name, samples in sounds.items():
         save(name, samples)
     print('Wrote %d sounds to %s' % (len(sounds), os.path.normpath(OUT)))

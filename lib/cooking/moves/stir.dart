@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../../services/sound.dart';
 import '../art/cook_paint.dart';
 import '../art/foods.dart';
 import '../engine/grading.dart';
@@ -99,6 +100,7 @@ class StirGame extends CookMove {
     super.update(dt);
     if (isDone) return;
     logic.tick(dt);
+    if (spec.heat) sfxEvery(Sfx.bubble, 1.4, dt, volume: 0.35);
     if (logic.failed) finish(const Failed());
   }
 

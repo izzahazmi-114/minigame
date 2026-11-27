@@ -111,8 +111,7 @@ class _CookStepScreenState extends State<CookStepScreen> {
           if (mounted) Navigator.of(context).maybePop();
         });
       case Failed():
-        // A soft sound for now; Task 12 swaps in the gentler "aww".
-        Sound.play(Sfx.lose, volume: 0.5);
+        Sound.play(Sfx.aww, volume: 0.6);
         widget.runner.report(o);
         setState(() => _bubble = _spec.failLine);
         _pending = Timer(failPause, () {

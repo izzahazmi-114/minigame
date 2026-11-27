@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/sound.dart';
 import '../art/foods.dart';
 import '../engine/cook_data.dart';
 import 'cook_theme.dart';
@@ -20,6 +21,12 @@ class PlateUpView extends StatefulWidget {
 
 class _PlateUpViewState extends State<PlateUpView> with SingleTickerProviderStateMixin {
   late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    Sound.play(Sfx.star);
+  }
 
   @override
   void dispose() {

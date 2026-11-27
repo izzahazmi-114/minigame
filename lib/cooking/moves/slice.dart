@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../../services/sound.dart';
 import '../art/cook_paint.dart';
 import '../art/foods.dart';
 import '../engine/grading.dart';
@@ -70,6 +71,7 @@ class SliceGame extends CookMove {
     if (isDone) return;
     if (logic.cut(a, b)) {
       _chopAge = 0;
+      sfx(Sfx.chop);
       buzz();
       if (logic.done) finish(Graded(logic.grade));
     }

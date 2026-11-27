@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
+import '../../services/sound.dart';
 import '../art/cook_paint.dart';
 import '../art/foods.dart';
 import '../engine/grading.dart';
@@ -64,6 +65,7 @@ class FloatScoopGame extends CookMove {
   void scoopPiece(int i) {
     if (isDone) return;
     if (logic.scoop(i)) {
+      sfx(Sfx.pop, volume: 0.6);
       buzz();
       if (logic.done) finish(Graded(logic.grade));
     }
@@ -84,6 +86,7 @@ class FloatScoopGame extends CookMove {
     super.update(dt);
     if (isDone) return;
     logic.tick(dt);
+    sfxEvery(Sfx.bubble, 1.2, dt, volume: 0.35);
     if (logic.failed) finish(const Failed());
   }
 
