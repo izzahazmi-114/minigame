@@ -57,7 +57,7 @@ class SliceLogic {
 
 /// Slice: swipe down across the food, top to bottom, for each slice.
 class SliceGame extends CookMove {
-  SliceGame(super.spec, {super.guided}) : logic = SliceLogic(cuts: spec.count > 1 ? spec.count : 5, food: foodRect);
+  SliceGame(super.spec, {super.guided}) : logic = SliceLogic(cuts: max(1, spec.count), food: foodRect);
 
   static const Rect foodRect = Rect.fromLTWH(-160, -85, 320, 110);
 
