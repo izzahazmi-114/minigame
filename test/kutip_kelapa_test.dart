@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -591,5 +592,44 @@ void main() {
     game.update(0.6);
     game.continueRound();
     expect(game.screen, KScreen.play);
+  });
+
+  testWithGame<KutipKelapaGame>('computer moves are slow enough to follow', () => KutipKelapaGame(rng: Random(8)), (game) async {
+    game.startMatch();
+    final m = game.match!;
+    // Let the deal finish, then watch two computer moves.
+    for (var i = 0; i < 400 && (m.phase != KPhase.turn || game.isFriend[m.actor]); i++) {
+      if (m.canStay && game.isFriend[m.actor]) game.turun();
+      if (m.phase == KPhase.chooseTarget && game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+      if (m.forcedSeat != null && game.isFriend[m.forcedSeat!]) game.petik();
+      game.update(0.05);
+    }
+    expect(KutipKelapaGame.botPause, greaterThanOrEqualTo(1.3));
+    expect(KutipKelapaGame.dealPause, greaterThanOrEqualTo(0.8));
+    expect(KutipKelapaGame.friendPause, greaterThanOrEqualTo(0.5));
+    String snap() => m.seats.map((s) => '${s.numbers.length}${s.bonuses.length}${s.state.index}').join() + m.phase.name;
+    game.update(5); // let the current pause run out
+    game.update(0.01); // a computer moves
+    final after = snap();
+    game.update(1.2);
+    expect(snap(), after, reason: 'no second move within 1.2 s');
+  });
+
+  testWithGame<KutipKelapaGame>('every screen draws without errors', () => KutipKelapaGame(rng: Random(9)), (game) async {
+    final canvas = Canvas(PictureRecorder());
+    game.render(canvas);
+    game.changePlayers(3);
+    game.toggleSeat(1);
+    game.startMatch();
+    for (var i = 0; i < 3000 && !game.isGameOver.value; i++) {
+      game.render(canvas);
+      final m = game.match!;
+      if (game.screen == KScreen.pass) game.passReady();
+      if (game.screen == KScreen.summary) game.continueRound();
+      if (m.phase == KPhase.chooseTarget && game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.last);
+      if (m.canStay && game.isFriend[m.actor] && m.seats[m.actor].numbers.length > 4) game.turun();
+      game.petik();
+      game.update(0.15);
+    }
   });
 }
