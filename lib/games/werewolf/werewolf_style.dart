@@ -27,6 +27,51 @@ String roleEmoji(Role r) => switch (r) {
   Role.tanner => '😵',
 };
 
+/// The role's card art (it has the role name printed on it).
+String roleArt(Role r) => 'assets/werewolf/${r.name}.png';
+
+/// A role's picture at [height], rounded like a card.
+class RolePicture extends StatelessWidget {
+  const RolePicture({
+    super.key,
+    required this.role,
+    this.height = 300,
+    this.imageKey,
+  });
+
+  final Role role;
+  final double height;
+  final Key? imageKey;
+
+  /// The art's width over its height.
+  static const double aspect = 210 / 374;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(height * 0.05),
+    child: Image.asset(
+      roleArt(role),
+      key: imageKey,
+      height: height,
+      width: height * aspect,
+      fit: BoxFit.cover,
+      semanticLabel: role.title,
+      filterQuality: FilterQuality.medium,
+      // Falls back to the emoji if the picture can't be loaded.
+      errorBuilder: (_, _, _) => SizedBox(
+        height: height,
+        width: height * aspect,
+        child: Center(
+          child: Text(
+            roleEmoji(role),
+            style: TextStyle(fontSize: height * 0.3),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 Color teamColor(Team t) => switch (t) {
   Team.village => WColors.village,
   Team.wolves => WColors.wolves,
@@ -148,7 +193,7 @@ class RoleCard extends StatelessWidget {
     final c = teamColor(role.team);
     return Container(
       width: 280,
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         gradient: LinearGradient(
@@ -174,16 +219,12 @@ class RoleCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(roleEmoji(role), style: const TextStyle(fontSize: 78)),
-          const SizedBox(height: 8),
-          Text(
-            role.title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w900,
-            ),
+          RolePicture(
+            role: role,
+            height: 300,
+            imageKey: Key('ww_role_${role.name}'),
           ),
+          const SizedBox(height: 12),
           Text(
             teamName(role.team),
             style: const TextStyle(

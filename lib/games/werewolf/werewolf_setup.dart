@@ -178,8 +178,9 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
       contentPadding: EdgeInsets.zero,
       value: value,
       onChanged: (v) => setState(() => onChanged(v)),
+      secondary: RolePicture(role: role, height: 58),
       title: Text(
-        '${roleEmoji(role)}  ${role.title}',
+        role.title,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 17,

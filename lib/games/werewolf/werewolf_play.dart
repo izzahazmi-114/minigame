@@ -511,7 +511,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             ),
             child: Row(
               children: [
-                Text(roleEmoji(p.role), style: const TextStyle(fontSize: 24)),
+                RolePicture(role: p.role, height: 54),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

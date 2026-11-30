@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_play.dart';
 import 'package:minigame/games/werewolf/werewolf_reveal.dart';
 import 'package:minigame/games/werewolf/werewolf_setup.dart';
+import 'package:minigame/games/werewolf/werewolf_style.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
 import 'package:minigame/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -316,22 +318,23 @@ void main() {
       final g = WerewolfGame.dealt(['A', 'B', 'C', 'D', 'E'], const [Role.werewolf, Role.seer, Role.doctor, Role.villager, Role.villager]);
       var done = false;
       await pumpReveal(t, g, () => done = true);
+      Finder card(Role r) => find.byKey(Key('ww_role_${r.name}'));
       expect(find.text('Pass the phone to A'), findsOneWidget);
-      expect(find.text('Werewolf'), findsNothing);
+      expect(card(Role.werewolf), findsNothing);
       await t.tap(find.byKey(const Key('ww_im')));
       await t.pump();
-      expect(find.text('Werewolf'), findsNothing);
+      expect(card(Role.werewolf), findsNothing);
       expect(find.byKey(const Key('ww_got_it')), findsNothing, reason: 'look first');
-      await hold(t, () => expect(find.text('Werewolf'), findsOneWidget));
-      expect(find.text('Werewolf'), findsNothing, reason: 'hidden again after letting go');
+      await hold(t, () => expect(card(Role.werewolf), findsOneWidget));
+      expect(card(Role.werewolf), findsNothing, reason: 'hidden again after letting go');
       await t.tap(find.byKey(const Key('ww_got_it')));
       await t.pump();
       expect(find.text('Pass the phone to B'), findsOneWidget);
-      for (final (name, role) in [('B', 'Seer'), ('C', 'Doctor'), ('D', 'Villager'), ('E', 'Villager')]) {
+      for (final (name, role) in [('B', Role.seer), ('C', Role.doctor), ('D', Role.villager), ('E', Role.villager)]) {
         expect(find.text('Pass the phone to $name'), findsOneWidget);
         await t.tap(find.byKey(const Key('ww_im')));
         await t.pump();
-        await hold(t, () => expect(find.text(role), findsOneWidget));
+        await hold(t, () => expect(card(role), findsOneWidget));
         await t.tap(find.byKey(const Key('ww_got_it')));
         await t.pump();
       }
@@ -362,7 +365,10 @@ void main() {
 
     Future<void> tapKey(WidgetTester t, String key) async {
       final f = find.byKey(Key(key));
-      await t.ensureVisible(f);
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.pump(const Duration(seconds: 1)); // let the list stop gliding
+      }
       await t.tap(f);
       await t.pump(const Duration(milliseconds: 100));
     }
@@ -602,6 +608,25 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       final reveal = t.widget<WerewolfReveal>(find.byType(WerewolfReveal));
       expect(reveal.game.skipDeadRoles, isTrue, reason: 'reveal on by default, so dead roles are skipped');
+    });
+  });
+
+  group('Werewolf role art', () {
+    testWidgets('every role card shows its picture, named for screen readers', (t) async {
+      for (final r in Role.values) {
+        await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: RoleCard(role: r)))));
+        final img = t.widget<Image>(find.byKey(Key('ww_role_${r.name}')));
+        expect((img.image as AssetImage).assetName, 'assets/werewolf/${r.name}.png');
+        expect(img.semanticLabel, r.title);
+        expect(find.text(r.power), findsOneWidget);
+      }
+    });
+
+    test('every role picture is in the app', () {
+      for (final r in Role.values) {
+        expect(File('assets/werewolf/${r.name}.png').existsSync(), isTrue, reason: r.name);
+      }
+      expect(File('pubspec.yaml').readAsStringSync(), contains('assets/werewolf/'));
     });
   });
 }
