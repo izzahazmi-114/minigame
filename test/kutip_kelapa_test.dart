@@ -1,9 +1,11 @@
 import 'dart:math';
 
+import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_bot.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_cards.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_logic.dart';
+import 'package:minigame/games/kutip_kelapa/kutip_kelapa_game.dart';
 
 /// Puts [cards] on top of the draw pile, first card drawn first.
 void stack(KutipKelapa g, List<KCard> cards) => g.deck = cards.reversed.toList();
@@ -442,5 +444,83 @@ void main() {
         expect(g.seats.map((s) => s.total).reduce(max), greaterThanOrEqualTo(200));
       }
     });
+  });
+
+  testWithGame<KutipKelapaGame>('setup rules: 2 to 6 seats, always one friend', () => KutipKelapaGame(rng: Random(1)), (game) async {
+    expect(game.screen, KScreen.setup);
+    expect(game.playerCount, 3);
+    for (var i = 0; i < 10; i++) {
+      game.changePlayers(1);
+    }
+    expect(game.playerCount, 6);
+    for (var i = 0; i < 10; i++) {
+      game.changePlayers(-1);
+    }
+    expect(game.playerCount, 2);
+    game.toggleSeat(0);
+    expect(game.isFriend[0], isTrue);
+    game.toggleSeat(1);
+    expect(game.isFriend[1], isTrue);
+    game.toggleSeat(0);
+    expect(game.isFriend[0], isFalse);
+    game.toggleSeat(4);
+    expect(game.isFriend[4], isFalse);
+  });
+
+  testWithGame<KutipKelapaGame>('two friends pass the phone; a friend can finish a game', () => KutipKelapaGame(rng: Random(2)), (game) async {
+    game.changePlayers(1);
+    game.toggleSeat(1);
+    game.startMatch();
+    expect(game.screen, KScreen.play);
+    var sawPass = false;
+    var sawSummary = false;
+    for (var i = 0; i < 200000 && !game.isGameOver.value; i++) {
+      switch (game.screen) {
+        case KScreen.pass:
+          sawPass = true;
+          game.passReady();
+        case KScreen.summary:
+          sawSummary = true;
+          game.continueRound();
+        default:
+          final m = game.match!;
+          if (m.phase == KPhase.chooseTarget) {
+            if (game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+          } else if (m.canStay && game.isFriend[m.actor] && m.seats[m.actor].numbers.length >= 3) {
+            game.turun();
+          } else {
+            game.petik();
+          }
+          game.update(0.2);
+      }
+    }
+    expect(sawPass, isTrue);
+    expect(sawSummary, isTrue);
+    expect(game.isGameOver.value, isTrue);
+    expect(game.match!.phase, KPhase.gameOver);
+    expect(game.score.value, game.match!.seats.take(2).map((s) => s.total).reduce(max));
+    game.restart();
+    expect(game.screen, KScreen.setup);
+    expect(game.score.value, 0);
+  });
+
+  testWithGame<KutipKelapaGame>('taps during a computer turn do nothing', () => KutipKelapaGame(rng: Random(3)), (game) async {
+    game.startMatch();
+    final m = game.match!;
+    for (var i = 0; i < 2000; i++) {
+      if (m.phase == KPhase.turn && !game.isFriend[m.actor] && game.screen == KScreen.play) break;
+      if (m.forcedSeat != null && game.isFriend[m.forcedSeat!]) game.petik();
+      if (m.phase == KPhase.turn && game.isFriend[m.actor]) game.turun();
+      if (m.phase == KPhase.chooseTarget && game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+      if (game.screen == KScreen.summary) game.continueRound();
+      game.update(0.1);
+    }
+    expect(game.isFriend[m.actor], isFalse);
+    final who = m.actor;
+    final before = m.seats[who].numbers.length;
+    game.petik();
+    game.turun();
+    expect(m.seats[who].numbers.length, before);
+    expect(m.seats[who].inRound, isTrue);
   });
 }

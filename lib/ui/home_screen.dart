@@ -55,6 +55,7 @@ import '../games/hot_potato/hot_potato_game.dart';
 import '../games/laser_lab/laser_lab_game.dart';
 import '../games/letter_grid/letter_grid_game.dart';
 import '../games/lights_out/lights_out_game.dart';
+import '../games/kutip_kelapa/kutip_kelapa_game.dart';
 import '../games/last_card/last_card_game.dart';
 import '../games/last_card/last_card_logic.dart';
 import '../games/loop_line/loop_line_game.dart';
@@ -1115,6 +1116,34 @@ final List<_Entry> _classicGames = [
     build: (e) {
       final game = SeaBattleGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Shots', '${game.shots}'), ('Hits', '${game.hitsMade}')]));
+    },
+  ),
+  _Entry(
+    title: 'Kutip Kelapa',
+    subtitle: 'Pick coconuts or climb down. Pick the same number twice and you fall! Play with friends on one phone.',
+    icon: Icons.forest,
+    colors: const [Color(0xFF6D8B3A), Color(0xFF2E3B1F)],
+    scoreKey: 'kutip_kelapa',
+    howToPlay: 'Petik to take a coconut, Turun to bank your points',
+    tips: const [
+      'Two of the same number and you fall: 0 points this round.',
+      'Collect 7 different numbers for a +15 bonus.',
+      'Hujan stops a player, Ribut makes them pick 3, Tangga saves you once.',
+      'Pass the phone when it says so. First to 200 wins!',
+    ],
+    build: (e) {
+      final game = KutipKelapaGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () {
+          final m = game.match;
+          return _ResultStats([
+            ('Winner', m == null || m.winners.isEmpty ? '-' : m.winners.map(game.nameOf).join(' & ')),
+            ('Top score', m == null ? '-' : '${m.seats.map((s) => s.total).reduce((a, b) => a > b ? a : b)}'),
+          ]);
+        },
+      );
     },
   ),
 ];
