@@ -1,5 +1,21 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_cards.dart';
+import 'package:minigame/games/kutip_kelapa/kelapa_logic.dart';
+
+/// Puts [cards] on top of the draw pile, first card drawn first.
+void stack(KutipKelapa g, List<KCard> cards) => g.deck = cards.reversed.toList();
+
+/// A fresh 3-player game dealt 5, 6, 7 (seats 1, 2, 0), then [more].
+KutipKelapa dealt567([List<KCard> more = const []]) {
+  final g = KutipKelapa(players: 3, rng: Random(1));
+  stack(g, [KCard.n(5), KCard.n(6), KCard.n(7), ...more]);
+  g.hit();
+  g.hit();
+  g.hit();
+  return g;
+}
 
 void main() {
   group('Kutip Kelapa cards', () {
@@ -54,6 +70,131 @@ void main() {
       expect(s.hasTangga, isFalse);
       expect(s.inRound, isTrue);
       expect(s.total, 40);
+    });
+  });
+
+  group('Kutip Kelapa rounds', () {
+    test('dealing gives one card each starting left of the dealer, then turns start', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      stack(g, [KCard.n(5), KCard.n(6), KCard.n(7)]);
+      expect(g.phase, KPhase.dealing);
+      expect(g.mustHit, isTrue);
+      expect(g.canStay, isFalse);
+      expect(g.actor, 1);
+      g.hit();
+      g.hit();
+      g.hit();
+      expect(g.seats.map((s) => s.numbers.single), [7, 5, 6]);
+      expect(g.phase, KPhase.turn);
+      expect(g.actor, 1);
+      expect(g.canStay, isTrue);
+    });
+
+    test('a duplicate number busts', () {
+      final g = dealt567([KCard.n(5)]);
+      final d = g.hit();
+      expect(d.seat, 1);
+      expect(d.outcome, DrawOutcome.bust);
+      expect(g.seats[1].state, SeatState.busted);
+      expect(g.seats[1].roundScore, 0);
+      expect(g.actor, 2);
+    });
+
+    test('staying banks and passes the turn', () {
+      final g = dealt567();
+      g.stay();
+      expect(g.seats[1].state, SeatState.stayed);
+      expect(g.actor, 2);
+    });
+
+    test('seven different numbers ends the round with +15', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      stack(g, [for (final v in [0, 10, 11, 1, 2, 3, 4, 5, 6]) KCard.n(v)]);
+      g.hit();
+      g.hit();
+      g.hit();
+      expect(g.hit().outcome, DrawOutcome.added); // seat 1 takes 1
+      g.stay(); // seat 2
+      g.stay(); // seat 0
+      KDraw? last;
+      for (var i = 0; i < 5; i++) {
+        expect(g.actor, 1);
+        last = g.hit();
+      }
+      expect(last!.outcome, DrawOutcome.seven);
+      expect(g.phase, KPhase.roundOver);
+      expect(g.seats[1].total, 21 + 15);
+      expect(g.seats[2].total, 10);
+      expect(g.seats[0].total, 11);
+    });
+
+    test('the round ends when nobody is still in, and totals add up', () {
+      final g = dealt567();
+      g.stay();
+      g.stay();
+      expect(g.phase, KPhase.turn);
+      g.stay();
+      expect(g.phase, KPhase.roundOver);
+      expect(g.seats.map((s) => s.total), [7, 5, 6]);
+    });
+
+    test('reaching 200 ends the game; ties share the win', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      g.seats[0].total = 195;
+      g.seats[1].total = 195;
+      g.seats[2].total = 10;
+      stack(g, [KCard.n(5), KCard.n(1), KCard.n(5)]);
+      g.hit();
+      g.hit();
+      g.hit();
+      g.stay();
+      g.stay();
+      g.stay();
+      expect(g.phase, KPhase.gameOver);
+      expect(g.winners, [0, 1]);
+    });
+
+    test('next round moves the dealer and clears the table', () {
+      final g = dealt567();
+      g.stay();
+      g.stay();
+      g.stay();
+      g.nextRound();
+      expect(g.dealer, 1);
+      expect(g.round, 2);
+      expect(g.phase, KPhase.dealing);
+      expect(g.actor, 2);
+      expect(g.seats.every((s) => s.numbers.isEmpty && s.inRound), isTrue);
+      expect(g.discard, containsAll([KCard.n(5), KCard.n(6), KCard.n(7)]));
+    });
+
+    test('empty draw pile reshuffles the discards', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      g.deck = [];
+      g.discard = [KCard.n(3)];
+      expect(g.hit().card, KCard.n(3));
+      expect(g.discard, isEmpty);
+    });
+
+    test('hit and stay do nothing between rounds', () {
+      final g = dealt567();
+      g.stay();
+      g.stay();
+      g.stay();
+      g.stay();
+      expect(g.phase, KPhase.roundOver);
+      expect(g.hit, throwsStateError);
+    });
+
+    test('reset starts a new game', () {
+      final g = dealt567();
+      g.seats[0].total = 150;
+      g.reset();
+      expect(g.seats.every((s) => s.total == 0 && s.numbers.isEmpty), isTrue);
+      expect(g.round, 1);
+      expect(g.dealer, 0);
+      expect(g.deck.length, 94);
+      expect(g.phase, KPhase.dealing);
     });
   });
 }
