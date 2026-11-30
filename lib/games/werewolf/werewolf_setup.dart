@@ -90,7 +90,10 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
 
   void _add() {
     final name = _field.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) {
+      setState(() => _nameProblem = 'Type a name first.');
+      return;
+    }
     setState(() {
       if (_names.any((n) => n.toLowerCase() == name.toLowerCase())) {
         _nameProblem = '$name is already playing. Use a different name.';

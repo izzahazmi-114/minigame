@@ -629,4 +629,60 @@ void main() {
       expect(File('pubspec.yaml').readAsStringSync(), contains('assets/werewolf/'));
     });
   });
+
+  group('Werewolf narrator extras', () {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const roles = [Role.werewolf, Role.seer, Role.doctor, Role.villager, Role.villager];
+
+    Future<void> pumpPlay(WidgetTester t, WerewolfGame g) async {
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: WerewolfPlay(game: g, options: WOptions(), onPlayAgain: () {}, onNewPlayers: () {}))));
+      await t.pump();
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      await t.tap(find.byKey(Key(key)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('the notebook shows every role and who is alive', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles));
+      for (final k in ['ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_2', 'ww_next', 'ww_pick_4', 'ww_next', 'ww_next', 'ww_next']) {
+        await tapKey(t, k);
+      }
+      expect(find.textContaining('D was killed'), findsOneWidget);
+      await tapKey(t, 'ww_notebook');
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text("Narrator's notebook"), findsOneWidget);
+      for (final (i, r) in roles.indexed) {
+        expect(find.byKey(Key('ww_note_$i')), findsOneWidget);
+        expect(find.descendant(of: find.byKey(Key('ww_note_$i')), matching: find.text(r.title)), findsOneWidget);
+      }
+      expect(find.descendant(of: find.byKey(const Key('ww_note_3')), matching: find.text('Dead')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('ww_note_4')), matching: find.text('Alive')), findsOneWidget);
+    });
+
+    testWidgets('the voted-out card still says it is day 1', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles));
+      for (final k in ['ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_4', 'ww_next', 'ww_next', 'ww_next', 'ww_next', 'ww_skip_talk', 'ww_pick_4']) {
+        await tapKey(t, k);
+      }
+      expect(find.textContaining('E was voted out'), findsOneWidget);
+      expect(find.text('Day 1 · 4 alive'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      expect(find.text('Night 2 · 4 alive'), findsOneWidget);
+    });
+
+    testWidgets('a blank name gets a message', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      await t.pumpWidget(const MaterialApp(home: Scaffold(body: WerewolfSetup(onStart: _ignoreStart))));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.enterText(find.byKey(const Key('ww_name_field')), '   ');
+      await t.tap(find.byKey(const Key('ww_add')));
+      await t.pump();
+      expect(find.byKey(const Key('ww_name_problem')), findsOneWidget);
+      expect(find.text('0 players'), findsOneWidget);
+    });
+  });
 }
+
+void _ignoreStart(List<String> names, RoleSetup setup, WOptions options) {}

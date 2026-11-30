@@ -49,6 +49,10 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
 
   _View _view = _View.nightIntro;
 
+  /// The day being played. The engine counts the next night as soon as a
+  /// vote ends, so the "voted out" card keeps this number.
+  int _day = 1;
+
   /// The night step that just finished, for "… close your eyes."
   NightStep? _closing;
   int _pretendLeft = 0;
@@ -71,6 +75,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
 
   void _go(_View v) {
     _timer?.cancel();
+    if (v == _View.wake) _day = g.night;
     setState(() => _view = v);
     if (v == _View.nightStep && g.stepRoleDead) _startPretend();
     if (v == _View.talk) _startTalk();
@@ -152,6 +157,59 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     g.vote(seat);
     Sound.play(seat == null ? Sfx.select : Sfx.gameover, volume: 0.7);
     _go(_View.voted);
+  }
+
+  /// Everyone's role and who is alive, for the narrator's eyes only.
+  void _openNotebook() {
+    Sound.play(Sfx.paper, volume: 0.6);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF14183A),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            children: [
+              const Text("Narrator's notebook", textAlign: TextAlign.center, style: TextStyle(color: WColors.moon, fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              const Text('Only the narrator should look!', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 14)),
+              const SizedBox(height: 14),
+              for (final (i, p) in g.players.indexed)
+                Container(
+                  key: Key('ww_note_$i'),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: p.alive ? WColors.card : const Color(0x22000000), borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    children: [
+                      Opacity(opacity: p.alive ? 1 : 0.45, child: RolePicture(role: p.role, height: 56)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.name, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, decoration: p.alive ? null : TextDecoration.lineThrough)),
+                            Text(p.role.title, style: TextStyle(color: teamColor(p.role.team), fontSize: 15, fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: p.alive ? WColors.village.withValues(alpha: 0.25) : WColors.blood.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(10)),
+                        child: Text(p.alive ? 'Alive' : 'Dead', style: TextStyle(color: p.alive ? const Color(0xFFA5D6A7) : const Color(0xFFFF8A80), fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // ---- Words ----
@@ -385,7 +443,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
           children: [
             _say(
               'Talk it over. Who do you think is a werewolf?',
-              hint: 'Day ${g.night}. Everyone can talk now.',
+              hint: 'Day $_day. Everyone can talk now.',
             ),
             const SizedBox(height: 18),
             Text(
@@ -576,14 +634,25 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
         padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
         children: [
           if (_view != _View.over)
-            Text(
-              '${_isDay ? 'Day' : 'Night'} ${g.night} · $alive alive',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                // On the left, clear of the moon or sun in the corner.
+                IconButton(
+                  key: const Key('ww_notebook'),
+                  tooltip: "Narrator's notebook",
+                  color: WColors.moon,
+                  icon: const Icon(Icons.menu_book),
+                  onPressed: _openNotebook,
+                ),
+                Expanded(
+                  child: Text(
+                    _isDay ? 'Day $_day · $alive alive' : 'Night ${g.night} · $alive alive',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(width: 48),
+              ],
             ),
           const SizedBox(height: 18),
           _body(),
