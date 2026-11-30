@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// The roles, with their original names.
 enum Role { werewolf, seer, doctor, hunter, villager, tanner }
 
@@ -64,5 +66,193 @@ class RoleSetup {
     if (wolves > maxWolves(players)) return 'Too many werewolves: at most ${maxWolves(players)} for $players players.';
     if (wolves + specials.length > players) return 'Too many roles for $players players. Switch some off.';
     return null;
+  }
+}
+
+class WPlayer {
+  WPlayer(this.name, this.role);
+
+  final String name;
+  final Role role;
+  bool alive = true;
+}
+
+/// Where the game is. The role reveal happens before, on the screen only.
+enum WPhase { night, morning, hunter, day, over }
+
+enum NightStep { wolves, doctor, seer }
+
+enum Winner { village, wolves, tanner }
+
+/// The rules of Werewolf, with no screen code. It moves one narrator step
+/// at a time: a night pick, the morning news, the Hunter's shot, the vote.
+class WerewolfGame {
+  /// Deals the roles from [setup] to [names] at random.
+  WerewolfGame({required List<String> names, required RoleSetup setup, Random? rng})
+    : this.dealt(names, setup.roles(names.length)..shuffle(rng ?? Random()));
+
+  /// Gives [roles] to [names] in order (for tests).
+  WerewolfGame.dealt(List<String> names, List<Role> roles)
+    : players = [for (var i = 0; i < names.length; i++) WPlayer(names[i], roles[i])] {
+    steps = [
+      NightStep.wolves,
+      if (roles.contains(Role.doctor)) NightStep.doctor,
+      if (roles.contains(Role.seer)) NightStep.seer,
+    ];
+    _startNight();
+  }
+
+  final List<WPlayer> players;
+  late final List<NightStep> steps;
+  int night = 0;
+  WPhase phase = WPhase.night;
+  NightStep? step;
+  int? _wolfPick;
+  int? _doctorPick;
+
+  /// The Seer's answer this night: true when they checked a werewolf.
+  bool? seerSawWolf;
+
+  /// Who died this morning, or in the last vote or shot.
+  List<int> lastDeaths = [];
+
+  /// The seat of a dead Hunter who must shoot now.
+  int? hunter;
+  WPhase _afterHunter = WPhase.day;
+  Winner? winner;
+
+  List<int> get wolfSeats => [for (var i = 0; i < players.length; i++) if (players[i].role == Role.werewolf) i];
+
+  bool _alive(int i) => i >= 0 && i < players.length && players[i].alive;
+
+  Role? get _stepRole => switch (step) {
+    NightStep.wolves => Role.werewolf,
+    NightStep.doctor => Role.doctor,
+    NightStep.seer => Role.seer,
+    null => null,
+  };
+
+  /// True when this night step's role is dead: the narrator still calls it.
+  bool get stepRoleDead {
+    final r = _stepRole;
+    return r != null && !players.any((p) => p.role == r && p.alive);
+  }
+
+  /// The players who may be picked right now.
+  List<int> get choices {
+    final living = [for (var i = 0; i < players.length; i++) if (players[i].alive) i];
+    if (phase == WPhase.hunter) return living.where((i) => i != hunter).toList();
+    if (phase == WPhase.day) return living;
+    if (phase != WPhase.night) return const [];
+    return switch (step) {
+      NightStep.wolves => living.where((i) => players[i].role != Role.werewolf).toList(),
+      NightStep.seer => living.where((i) => players[i].role != Role.seer).toList(),
+      _ => living,
+    };
+  }
+
+  void _startNight() {
+    night++;
+    phase = WPhase.night;
+    step = steps.first;
+    _wolfPick = null;
+    _doctorPick = null;
+    seerSawWolf = null;
+  }
+
+  /// The pick for this night step. [seat] is null only when the step's role
+  /// is dead; other picks outside [choices] are ignored.
+  void chooseNight(int? seat) {
+    if (phase != WPhase.night) return;
+    if (seat == null ? !stepRoleDead : !choices.contains(seat)) return;
+    switch (step!) {
+      case NightStep.wolves:
+        _wolfPick = seat;
+      case NightStep.doctor:
+        _doctorPick = seat;
+      case NightStep.seer:
+        if (seat != null) seerSawWolf = players[seat].role == Role.werewolf;
+    }
+    final next = steps.indexOf(step!) + 1;
+    if (next < steps.length) {
+      step = steps[next];
+    } else {
+      _dawn();
+    }
+  }
+
+  void _dawn() {
+    step = null;
+    final pick = _wolfPick;
+    lastDeaths = pick != null && pick != _doctorPick ? [pick] : [];
+    for (final i in lastDeaths) {
+      players[i].alive = false;
+    }
+    phase = WPhase.morning;
+  }
+
+  /// After the morning news: the Hunter shoots if they died, then the day.
+  void finishMorning() {
+    if (phase != WPhase.morning) return;
+    _afterDeaths(then: WPhase.day);
+  }
+
+  /// A dead Hunter's last shot.
+  void hunterShoot(int seat) {
+    if (phase != WPhase.hunter || !choices.contains(seat)) return;
+    players[seat].alive = false;
+    lastDeaths = [seat];
+    hunter = null;
+    if (_checkWin()) return;
+    _goTo(_afterHunter);
+  }
+
+  /// The day vote: [seat] is voted out, or nobody when null.
+  void vote(int? seat) {
+    if (phase != WPhase.day) return;
+    if (seat == null) {
+      lastDeaths = [];
+      _startNight();
+      return;
+    }
+    if (!_alive(seat)) return;
+    players[seat].alive = false;
+    lastDeaths = [seat];
+    if (players[seat].role == Role.tanner) {
+      winner = Winner.tanner;
+      phase = WPhase.over;
+      return;
+    }
+    _afterDeaths(then: WPhase.night);
+  }
+
+  /// A Hunter among [lastDeaths] shoots first; then check for a win, then
+  /// go on to [then].
+  void _afterDeaths({required WPhase then}) {
+    final shooter = lastDeaths.where((i) => players[i].role == Role.hunter).firstOrNull;
+    if (shooter != null && players.any((p) => p.alive)) {
+      hunter = shooter;
+      _afterHunter = then;
+      phase = WPhase.hunter;
+      return;
+    }
+    if (_checkWin()) return;
+    _goTo(then);
+  }
+
+  void _goTo(WPhase p) => p == WPhase.night ? _startNight() : phase = p;
+
+  bool _checkWin() {
+    final wolves = players.where((p) => p.alive && p.role == Role.werewolf).length;
+    final others = players.where((p) => p.alive && p.role != Role.werewolf).length;
+    if (wolves == 0) {
+      winner = Winner.village;
+    } else if (wolves >= others) {
+      winner = Winner.wolves;
+    } else {
+      return false;
+    }
+    phase = WPhase.over;
+    return true;
   }
 }

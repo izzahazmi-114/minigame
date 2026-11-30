@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
 
@@ -42,6 +44,160 @@ void main() {
       for (final r in Role.values) {
         expect(r.power, isNotEmpty);
       }
+    });
+  });
+
+  group('Werewolf game', () {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const six = [Role.werewolf, Role.seer, Role.doctor, Role.hunter, Role.villager, Role.tanner];
+    WerewolfGame game() => WerewolfGame.dealt(names, six);
+
+    /// Plays night 1 with nobody dying (the Doctor saves the wolves' pick)
+    /// and moves to the day.
+    WerewolfGame atDay() {
+      final g = game();
+      g.chooseNight(4);
+      g.chooseNight(4);
+      g.chooseNight(4);
+      g.finishMorning();
+      return g;
+    }
+
+    test('dealing shuffles every role to someone', () {
+      final g = WerewolfGame(names: names, setup: RoleSetup()..tanner = true, rng: Random(3));
+      expect(g.players.map((p) => p.name), names);
+      expect(g.players.map((p) => p.role).toList()..sort((a, b) => a.index - b.index), [Role.werewolf, Role.seer, Role.doctor, Role.villager, Role.villager, Role.tanner]);
+      expect(g.phase, WPhase.night);
+      expect(g.night, 1);
+    });
+
+    test('night order and choices', () {
+      final g = game();
+      expect(g.steps, [NightStep.wolves, NightStep.doctor, NightStep.seer]);
+      expect(g.step, NightStep.wolves);
+      expect(g.choices, [1, 2, 3, 4, 5]);
+      g.chooseNight(1);
+      expect(g.step, NightStep.doctor);
+      expect(g.choices, [0, 1, 2, 3, 4, 5]);
+      g.chooseNight(1);
+      expect(g.step, NightStep.seer);
+      expect(g.choices, [0, 2, 3, 4, 5]);
+      g.chooseNight(0);
+      expect(g.seerSawWolf, isTrue);
+      expect(g.phase, WPhase.morning);
+      expect(g.lastDeaths, isEmpty);
+    });
+
+    test('the wolf kill happens when not protected', () {
+      final g = game();
+      g.chooseNight(4);
+      g.chooseNight(1);
+      g.chooseNight(4);
+      expect(g.seerSawWolf, isFalse);
+      expect(g.lastDeaths, [4]);
+      expect(g.players[4].alive, isFalse);
+    });
+
+    test('a game without a Doctor skips that step', () {
+      final g = WerewolfGame.dealt(['A', 'B', 'C', 'D', 'E'], const [Role.werewolf, Role.seer, Role.villager, Role.villager, Role.villager]);
+      expect(g.steps, [NightStep.wolves, NightStep.seer]);
+    });
+
+    test('a dead role is still called and passes with no pick', () {
+      final g = game();
+      g.chooseNight(1);
+      g.chooseNight(3);
+      g.chooseNight(0);
+      expect(g.lastDeaths, [1]);
+      g.finishMorning();
+      g.vote(null);
+      expect(g.night, 2);
+      g.chooseNight(4);
+      g.chooseNight(4);
+      expect(g.step, NightStep.seer);
+      expect(g.stepRoleDead, isTrue);
+      g.chooseNight(null);
+      expect(g.phase, WPhase.morning);
+    });
+
+    test('picks outside the choices are ignored', () {
+      final g = game();
+      g.chooseNight(0);
+      expect(g.step, NightStep.wolves);
+      g.chooseNight(null);
+      expect(g.step, NightStep.wolves, reason: 'only a dead role may skip');
+      g.chooseNight(4);
+      g.chooseNight(1);
+      g.chooseNight(2);
+      g.finishMorning();
+      g.vote(4);
+      expect(g.phase, WPhase.day, reason: 'E is already dead');
+    });
+
+    test('the Doctor can protect the same player two nights running', () {
+      final g = atDay();
+      g.vote(null);
+      g.chooseNight(4);
+      g.chooseNight(4);
+      g.chooseNight(1);
+      expect(g.lastDeaths, isEmpty);
+    });
+
+    test('hunter shoots before the win is decided', () {
+      final g = WerewolfGame.dealt(['A', 'B', 'C'], const [Role.werewolf, Role.hunter, Role.villager]);
+      expect(g.steps, [NightStep.wolves]);
+      g.chooseNight(1);
+      expect(g.lastDeaths, [1]);
+      expect(g.winner, isNull);
+      g.finishMorning();
+      expect(g.phase, WPhase.hunter);
+      expect(g.hunter, 1);
+      expect(g.choices, [0, 2]);
+      g.hunterShoot(0);
+      expect(g.winner, Winner.village);
+      expect(g.phase, WPhase.over);
+    });
+
+    test('a Hunter voted out shoots, then night falls', () {
+      final g = atDay();
+      g.vote(3);
+      expect(g.phase, WPhase.hunter);
+      g.hunterShoot(4);
+      expect(g.players[4].alive, isFalse);
+      expect(g.phase, WPhase.night);
+      expect(g.night, 2);
+    });
+
+    test('voting out the Tanner makes the Tanner win', () {
+      final g = atDay();
+      g.vote(5);
+      expect(g.winner, Winner.tanner);
+      expect(g.phase, WPhase.over);
+    });
+
+    test('a tied vote sends everyone to night', () {
+      final g = atDay();
+      g.vote(null);
+      expect(g.phase, WPhase.night);
+      expect(g.night, 2);
+      expect(g.step, NightStep.wolves);
+      expect(g.players.every((p) => p.alive), isTrue);
+    });
+
+    test('killing the last wolf wins for the village', () {
+      final g = atDay();
+      g.vote(0);
+      expect(g.winner, Winner.village);
+      expect(g.lastDeaths, [0]);
+    });
+
+    test('wolves win when they equal everyone else', () {
+      final g = WerewolfGame.dealt(['A', 'B', 'C'], const [Role.werewolf, Role.villager, Role.villager]);
+      g.chooseNight(1);
+      g.finishMorning();
+      expect(g.winner, Winner.wolves);
+      expect(g.phase, WPhase.over);
+      expect(g.wolfSeats, [0]);
     });
   });
 }
