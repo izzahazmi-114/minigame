@@ -52,8 +52,8 @@ else is a Villager. Start is blocked if the roles don't fit the players.
 **Night** (in this order; night 1 included):
 1. Werewolves wake and agree on one player to kill (not a Werewolf). The
    narrator taps that player.
-2. Doctor wakes and picks one player to protect (may pick themselves; may
-   not pick the same player two nights running).
+2. Doctor wakes and picks one player to protect (may pick themselves, and
+   may pick the same player as last night — user's choice).
 3. Seer wakes and picks one player; the phone shows the narrator 👍 Werewolf
    or 👎 not a Werewolf, and the narrator shows it silently with a thumb.
 
