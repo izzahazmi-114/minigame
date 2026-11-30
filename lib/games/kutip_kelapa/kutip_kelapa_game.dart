@@ -55,7 +55,35 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static const Rect startButton = Rect.fromLTWH(-110, 130, 220, 64);
 
   // Table layout.
-  static Rect seatRow(int i) => Rect.fromLTWH(-200, -10 + i * 42.0, 400, 38);
+  /// The middle of the round table, where the draw pile sits.
+  static const Offset tableCenter = Offset(0, -110);
+
+  /// Whoever's turn it is sits here, at the bottom, with big cards.
+  static const Rect handPanel = Rect.fromLTWH(-200, 92, 400, 165);
+  static const Size seatSize = Size(100, 88);
+
+  /// Where [seat] sits when [focus] is at the bottom of an [n]-seat table.
+  /// The others go round the table clockwise from the left.
+  static Rect panelFor(int seat, int focus, int n) {
+    if (seat == focus) return handPanel;
+    final others = n - 1;
+    final j = (seat - focus - 1) % n;
+    final angle = others == 1 ? pi * 1.5 : pi * 0.95 + j / (others - 1) * pi * 1.1;
+    final center = tableCenter + Offset(cos(angle) * 152, sin(angle) * 205);
+    return Rect.fromCenter(center: center, width: seatSize.width, height: seatSize.height);
+  }
+
+  /// The seat shown at the bottom: whose turn it is, or while dealing, the
+  /// first to play (so the table doesn't spin on every card dealt).
+  int get focusSeat {
+    final m = match;
+    if (m == null) return 0;
+    if (m.phase == KPhase.chooseTarget) return m.chooser!;
+    if (m.phase == KPhase.dealing && m.forcedSeat == null) return (m.dealer + 1) % m.players;
+    return m.actor;
+  }
+
+  Rect panelOf(int seat) => panelFor(seat, focusSeat, match!.players);
   static const Rect petikButton = Rect.fromLTWH(-195, 265, 185, 68);
   static const Rect turunButton = Rect.fromLTWH(10, 265, 185, 68);
   static const Rect readyButton = Rect.fromLTWH(-100, 150, 200, 64);
@@ -228,7 +256,8 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final m = match!;
     final card = m.pendingAction;
     m.chooseTarget(seat);
-    final at = Vector2(0, seatRow(seat).center.dy);
+    final c = panelOf(seat).center;
+    final at = Vector2(c.dx, c.dy);
     switch (card?.kind) {
       case CardKind.hujan:
         sfx(Sfx.rain, volume: 0.7);
@@ -367,7 +396,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         final m = match!;
         if (m.phase == KPhase.chooseTarget) {
           for (var i = 0; i < m.players; i++) {
-            if (seatRow(i).contains(p)) pickTarget(i);
+            if (panelOf(i).contains(p)) pickTarget(i);
           }
           return;
         }
@@ -455,100 +484,48 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   }
 
   /// Where the draw pile sits.
-  static const Offset pileAt = Offset(160, -252);
+  static const Offset pileAt = KutipKelapaGame.tableCenter;
 
   void _drawTable(Canvas canvas, KutipKelapaGame g) {
     final m = g.match!;
-    final actor = m.phase == KPhase.chooseTarget ? m.chooser! : m.actor;
+    final focus = g.focusSeat;
+    final turn = m.phase == KPhase.chooseTarget ? m.chooser! : m.actor;
 
-    // Scores along the top.
-    final w = 400 / m.players;
+    // The round table: a wooden rim and green felt.
+    const c = KutipKelapaGame.tableCenter;
+    final felt = Rect.fromCenter(center: c, width: 250, height: 330);
+    canvas.drawOval(felt.inflate(10).shift(const Offset(0, 6)), Paint()..color = const Color(0x66000000));
+    canvas.drawOval(felt.inflate(10), Paint()..color = const Color(0xFF6D4C2F));
+    canvas.drawOval(felt, Paint()..shader = Gradient.radial(c, 170, const [Color(0xFF4F8A3A), Color(0xFF2F5E25)]));
+    drawCenteredText(canvas, 'Round ${m.round}', c.translate(0, -78), color: const Color(0xCCFFFFFF), size: 15);
+    drawCenteredText(canvas, 'First to ${KutipKelapa.target}', c.translate(0, 72), color: const Color(0x99FFFFFF), size: 12, weight: FontWeight.w600);
+
+    // The draw pile in the middle.
+    for (var k = 3; k >= 0; k--) {
+      _cardBack(canvas, Rect.fromCenter(center: pileAt.translate(k * 2.0, k * -2.0), width: 58, height: 82));
+    }
+    drawCenteredText(canvas, '${m.deck.length} left', pileAt.translate(0, 54), color: const Color(0xBBFFFFFF), size: 12);
+
+    // Everyone round the table.
     for (var i = 0; i < m.players; i++) {
-      final r = Rect.fromLTWH(-200 + i * w + 3, -365, w - 6, 50);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), Paint()..color = i == actor ? KutipKelapaGame.seatColors[i] : const Color(0xFF263319));
-      drawCenteredText(canvas, 'P${i + 1}${g.isFriend[i] ? '' : '🤖'}', r.center.translate(0, -11), size: 12, weight: FontWeight.w700);
-      drawCenteredText(canvas, '${m.seats[i].total}', r.center.translate(0, 10), size: 18);
+      if (i == focus) {
+        _drawHand(canvas, g, m, i, isTurn: i == turn);
+      } else {
+        _drawSeat(canvas, g, m, i, isTurn: i == turn);
+      }
     }
-    final lead = m.seats.map((s) => s.total).reduce(max);
-    canvas.drawRect(Rect.fromLTWH(-200, -310, 400 * min(1.0, lead / KutipKelapa.target), 4), Paint()..color = const Color(0xFFFFD447));
 
-    // The draw pile: a few face-down cards stacked.
-    for (var k = 2; k >= 0; k--) {
-      _cardBack(canvas, Rect.fromCenter(center: pileAt.translate(k * 2.0, k * -2.0), width: 46, height: 64));
-    }
-    drawCenteredText(canvas, '${m.deck.length}', pileAt.translate(0, 44), color: const Color(0xAAFFFFFF), size: 12);
-
-    // The actor's hand.
-    final seat = m.seats[actor];
-    final c = KutipKelapaGame.seatColors[actor];
-    _leftText(canvas, "${g.nameOf(actor)}'s hand", const Offset(-195, -275), 20, color: c);
+    // A drawn action card shows big over the pile for a moment.
     final last = g.lastDraw;
-    final flying = last != null && last.seat == actor && g.drawAge < KutipKelapaGame.flyTime;
-
-    final n = seat.numbers.length;
-    const cw = 52.0, ch = 74.0;
-    final gap = n <= 7 ? 56.0 : 392 / n;
-    for (var i = 0; i < n; i++) {
-      final center = Offset((i - (n - 1) / 2) * gap, -190);
-      final isNew = flying && last.card.kind == CardKind.number && i == n - 1;
-      final bust = seat.state == SeatState.busted && i == n - 1;
-      _flyingCard(canvas, g, Rect.fromCenter(center: center, width: cw, height: ch), KCard.n(seat.numbers[i]), isNew, bust: bust);
-    }
-    if (n == 0) drawCenteredText(canvas, 'No coconuts yet', const Offset(0, -190), color: const Color(0x66FFFFFF), size: 15, weight: FontWeight.w600);
-
-    // Bonus cards and the Tangga, smaller, on the row below.
-    final extras = [...seat.bonuses, if (seat.hasTangga) const KCard.tangga()];
-    for (var i = 0; i < extras.length; i++) {
-      final center = Offset((i - (extras.length - 1) / 2) * 50.0, -108);
-      final isNew = flying && i == extras.length - 1 && last.card == extras[i];
-      _flyingCard(canvas, g, Rect.fromCenter(center: center, width: 42, height: 58), extras[i], isNew);
-    }
-
-    // A drawn action card shows big for a moment.
     if (last != null && last.card.isAction && last.card.kind != CardKind.tangga && g.drawAge < 1.2) {
       final t = min(1.0, g.drawAge / 0.25);
-      final r = Rect.fromCenter(center: const Offset(0, -150), width: 110 * t, height: 156 * t);
-      if (t > 0.05) _card(canvas, r, last.card);
-    }
-    drawCenteredText(canvas, '${seat.roundScore} this round · ${seat.numbers.toSet().length}/7 different', const Offset(0, -55), color: const Color(0xDDFFFFFF), size: 14, weight: FontWeight.w600);
-
-    // Everyone at the table, with mini cards.
-    for (var i = 0; i < m.players; i++) {
-      final r = KutipKelapaGame.seatRow(i);
-      final s = m.seats[i];
-      final choosable = m.phase == KPhase.chooseTarget && m.targetChoices.contains(i);
-      final glow = choosable ? (0x55 + (sin(_time * 6) * 0x30).round()) : 0;
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(10)), Paint()..color = choosable ? KutipKelapaGame.seatColors[i].withAlpha(glow) : const Color(0x44000000));
-      if (i == actor) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(r, const Radius.circular(10)),
-          Paint()
-            ..color = KutipKelapaGame.seatColors[i]
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2,
-        );
-      }
-      canvas.drawCircle(Offset(r.left + 16, r.center.dy), 8, Paint()..color = KutipKelapaGame.seatColors[i]);
-      _leftText(canvas, 'P${i + 1}', Offset(r.left + 30, r.center.dy), 14);
-      final minis = [for (final v in s.numbers) KCard.n(v), ...s.bonuses, if (s.hasTangga) const KCard.tangga()];
-      final step = minis.length <= 10 ? 22.0 : 220 / minis.length;
-      for (var k = 0; k < minis.length; k++) {
-        final mr = Rect.fromCenter(center: Offset(r.left + 72 + k * step, r.center.dy), width: 20, height: 28);
-        _card(canvas, mr, minis[k], mini: true, bust: s.state == SeatState.busted && k == s.numbers.length - 1);
-      }
-      final tag = switch (s.state) {
-        SeatState.active => '${s.roundScore}',
-        SeatState.stayed => 'Turun ${s.roundScore}',
-        SeatState.frozen => '🌧️ ${s.roundScore}',
-        SeatState.busted => 'Jatuh',
-      };
-      drawCenteredText(canvas, tag, Offset(r.right - 40, r.center.dy), color: s.state == SeatState.busted ? const Color(0xFFFF8A80) : const Color(0xFFFFFFFF), size: 13);
+      if (t > 0.05) _card(canvas, Rect.fromCenter(center: pileAt, width: 110 * t, height: 156 * t), last.card);
     }
 
     // Buttons, or what's happening.
-    final friendMove = g.isFriend[actor];
+    final friendMove = g.isFriend[turn];
     if (m.phase == KPhase.chooseTarget) {
-      drawCenteredText(canvas, friendMove ? '${_cardName(m.pendingAction!)}: tap a player' : '${g.nameOf(actor)} is choosing…', const Offset(0, 300), color: const Color(0xFFFFE082), size: 18);
+      drawCenteredText(canvas, friendMove ? '${_cardName(m.pendingAction!)}: tap a player' : '${g.nameOf(turn)} is choosing…', const Offset(0, 300), color: const Color(0xFFFFE082), size: 18);
     } else if (m.phase == KPhase.dealing && m.forcedSeat == null) {
       drawCenteredText(canvas, 'Dealing…', const Offset(0, 300), color: const Color(0xCCFFFFFF), size: 18);
     } else if (friendMove) {
@@ -556,14 +533,106 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       _button(canvas, KutipKelapaGame.turunButton, '⬇ Turun', fill: const Color(0xFF8D6E3F), enabled: m.canStay, size: 22);
     } else {
       final dots = '.' * (1 + (_time * 2).floor() % 3);
-      drawCenteredText(canvas, '${g.nameOf(actor)} is thinking$dots', const Offset(0, 300), color: const Color(0xCCFFFFFF), size: 18);
+      drawCenteredText(canvas, '${g.nameOf(turn)} is thinking$dots', const Offset(0, 300), color: const Color(0xCCFFFFFF), size: 18);
+    }
+  }
+
+  String _seatTag(KSeat s) => switch (s.state) {
+    SeatState.active => '${s.roundScore}',
+    SeatState.stayed => 'Turun ${s.roundScore}',
+    SeatState.frozen => '🌧️ ${s.roundScore}',
+    SeatState.busted => 'Jatuh!',
+  };
+
+  /// The panel outline: glows when it can be picked as a target.
+  void _panel(Canvas canvas, KutipKelapaGame g, KutipKelapa m, int i, Rect r, {required bool isTurn}) {
+    final color = KutipKelapaGame.seatColors[i];
+    final choosable = m.phase == KPhase.chooseTarget && m.targetChoices.contains(i);
+    final rr = RRect.fromRectAndRadius(r, const Radius.circular(14));
+    canvas.drawRRect(rr.shift(const Offset(0, 3)), Paint()..color = const Color(0x55000000));
+    canvas.drawRRect(rr, Paint()..color = m.seats[i].state == SeatState.busted ? const Color(0xFF3A2020) : const Color(0xFF223018));
+    if (choosable) {
+      final a = 0x60 + (sin(_time * 6) * 0x40).round();
+      canvas.drawRRect(rr, Paint()..color = color.withAlpha(a));
+    }
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..color = isTurn || choosable ? color : color.withAlpha(0x88)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isTurn || choosable ? 3 : 1.5,
+    );
+  }
+
+  /// A seat round the table: name, total, mini cards and how they're doing.
+  void _drawSeat(Canvas canvas, KutipKelapaGame g, KutipKelapa m, int i, {required bool isTurn}) {
+    final r = g.panelOf(i);
+    final s = m.seats[i];
+    _panel(canvas, g, m, i, r, isTurn: isTurn);
+    canvas.drawCircle(Offset(r.left + 12, r.top + 14), 6, Paint()..color = KutipKelapaGame.seatColors[i]);
+    _leftText(canvas, 'P${i + 1}${g.isFriend[i] ? '' : '🤖'}', Offset(r.left + 22, r.top + 14), 13);
+    drawCenteredText(canvas, '${s.total}', Offset(r.right - 18, r.top + 14), color: const Color(0xFFFFE082), size: 14);
+
+    final cards = [for (final v in s.numbers) KCard.n(v), ...s.bonuses, if (s.hasTangga) const KCard.tangga()];
+    final step = cards.length <= 5 ? 18.0 : 88 / cards.length;
+    final startX = r.center.dx - (cards.length - 1) * step / 2;
+    final last = g.lastDraw;
+    for (var k = 0; k < cards.length; k++) {
+      final rect = Rect.fromCenter(center: Offset(startX + k * step, r.top + 46), width: 17, height: 24);
+      final isNew = last != null && last.seat == i && g.drawAge < KutipKelapaGame.flyTime && k == _newIndex(s, last.card);
+      if (isNew) {
+        _flyingCard(canvas, g, rect, cards[k], true, mini: true);
+      } else {
+        _card(canvas, rect, cards[k], mini: true, bust: s.state == SeatState.busted && k == s.numbers.length - 1);
+      }
+    }
+    drawCenteredText(canvas, _seatTag(s), Offset(r.center.dx, r.bottom - 13), color: s.state == SeatState.busted ? const Color(0xFFFF8A80) : const Color(0xDDFFFFFF), size: 12);
+  }
+
+  /// Where the newest card sits in a seat's card list, or -1.
+  int _newIndex(KSeat s, KCard card) {
+    if (card.kind == CardKind.number) return s.numbers.length - 1;
+    if (card.kind == CardKind.tangga) return s.hasTangga ? s.numbers.length + s.bonuses.length : -1;
+    if (card.kind == CardKind.plus || card.kind == CardKind.times2) return s.numbers.length + s.bonuses.length - 1;
+    return -1;
+  }
+
+  /// The bottom seat: whoever's turn it is, with big cards.
+  void _drawHand(Canvas canvas, KutipKelapaGame g, KutipKelapa m, int i, {required bool isTurn}) {
+    const r = KutipKelapaGame.handPanel;
+    final s = m.seats[i];
+    final color = KutipKelapaGame.seatColors[i];
+    _panel(canvas, g, m, i, r, isTurn: isTurn);
+    canvas.drawCircle(Offset(r.left + 18, r.top + 18), 8, Paint()..color = color);
+    _leftText(canvas, '${g.nameOf(i)}${g.isFriend[i] ? '' : ' 🤖'}', Offset(r.left + 32, r.top + 18), 17, color: color);
+    drawCenteredText(canvas, 'Total ${s.total}', Offset(r.right - 52, r.top + 18), color: const Color(0xFFFFE082), size: 14);
+    drawCenteredText(canvas, '${_seatTag(s)} · ${s.numbers.toSet().length}/7', Offset(r.center.dx, r.top + 18), color: s.state == SeatState.busted ? const Color(0xFFFF8A80) : const Color(0xDDFFFFFF), size: 13);
+
+    final last = g.lastDraw;
+    final flying = last != null && last.seat == i && g.drawAge < KutipKelapaGame.flyTime;
+    final n = s.numbers.length;
+    const cw = 50.0, ch = 70.0;
+    final gap = n <= 7 ? 54.0 : 380 / n;
+    for (var k = 0; k < n; k++) {
+      final center = Offset((k - (n - 1) / 2) * gap, r.top + 78);
+      final isNew = flying && last.card.kind == CardKind.number && k == n - 1;
+      final bust = s.state == SeatState.busted && k == n - 1;
+      _flyingCard(canvas, g, Rect.fromCenter(center: center, width: cw, height: ch), KCard.n(s.numbers[k]), isNew, bust: bust);
+    }
+    if (n == 0) drawCenteredText(canvas, 'No coconuts yet', Offset(0, r.top + 78), color: const Color(0x66FFFFFF), size: 14, weight: FontWeight.w600);
+
+    final extras = [...s.bonuses, if (s.hasTangga) const KCard.tangga()];
+    for (var k = 0; k < extras.length; k++) {
+      final center = Offset((k - (extras.length - 1) / 2) * 42.0, r.top + 140);
+      final isNew = flying && k == extras.length - 1 && last.card == extras[k];
+      _flyingCard(canvas, g, Rect.fromCenter(center: center, width: 36, height: 44), extras[k], isNew);
     }
   }
 
   /// Draws [card] in [r]; if [isNew], it flies in from the pile and flips.
-  void _flyingCard(Canvas canvas, KutipKelapaGame g, Rect r, KCard card, bool isNew, {bool bust = false}) {
+  void _flyingCard(Canvas canvas, KutipKelapaGame g, Rect r, KCard card, bool isNew, {bool bust = false, bool mini = false}) {
     if (!isNew) {
-      _card(canvas, r, card, bust: bust);
+      _card(canvas, r, card, bust: bust, mini: mini);
       return;
     }
     final t = Curves.easeOutCubic.transform((g.drawAge / KutipKelapaGame.flyTime).clamp(0.0, 1.0));
@@ -574,7 +643,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     if (t < 0.5) {
       _cardBack(canvas, rr);
     } else {
-      _card(canvas, rr, card, bust: bust);
+      _card(canvas, rr, card, bust: bust, mini: mini);
     }
   }
 

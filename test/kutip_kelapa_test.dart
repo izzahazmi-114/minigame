@@ -632,4 +632,38 @@ void main() {
       game.update(0.15);
     }
   });
+
+  testWithGame<KutipKelapaGame>('round table: seats fit, never overlap, and whose turn sits at the bottom', () => KutipKelapaGame(rng: Random(10)), (game) async {
+    final screen = Rect.fromCenter(center: Offset.zero, width: 420, height: 760);
+    for (var n = 2; n <= 6; n++) {
+      final g = KutipKelapa(players: n, rng: Random(n));
+      for (var focus = 0; focus < n; focus++) {
+        final rects = [for (var i = 0; i < n; i++) KutipKelapaGame.panelFor(i, focus, n)];
+        expect(rects[focus], KutipKelapaGame.handPanel);
+        for (var i = 0; i < n; i++) {
+          expect(screen.contains(rects[i].topLeft) && screen.contains(rects[i].bottomRight), isTrue, reason: 'n=$n seat $i');
+          for (var j = i + 1; j < n; j++) {
+            expect(rects[i].overlaps(rects[j]), isFalse, reason: 'n=$n focus=$focus seats $i,$j');
+          }
+          expect(rects[i].overlaps(KutipKelapaGame.petikButton), isFalse);
+        }
+        // The next player in turn order sits on the left.
+        if (n > 2) expect(rects[(focus + 1) % n].center.dx, lessThan(0));
+      }
+      expect(g.players, n);
+    }
+  });
+
+  testWithGame<KutipKelapaGame>('the bottom seat follows the turn, but stays put while dealing', () => KutipKelapaGame(rng: Random(11)), (game) async {
+    game.startMatch();
+    final m = game.match!;
+    expect(m.phase, KPhase.dealing);
+    expect(game.focusSeat, (m.dealer + 1) % m.players);
+    for (var i = 0; i < 400 && m.phase != KPhase.turn; i++) {
+      if (m.phase == KPhase.chooseTarget && game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+      if (m.forcedSeat != null && game.isFriend[m.forcedSeat!]) game.petik();
+      game.update(0.3);
+    }
+    expect(game.focusSeat, m.actor);
+  });
 }
