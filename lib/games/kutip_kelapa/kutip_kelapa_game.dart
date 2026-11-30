@@ -16,6 +16,7 @@ import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
 import '../../shared/floating_text.dart';
 import '../../shared/mini_game.dart';
+import 'kelapa_art.dart';
 import 'kelapa_bot.dart';
 import 'kelapa_cards.dart';
 import 'kelapa_logic.dart';
@@ -722,17 +723,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   void render(Canvas canvas) {
     final g = game;
     final view = g.camera.visibleWorldRect;
-    canvas.drawRect(
-      view,
-      Paint()..shader = Gradient.linear(view.topCenter, view.bottomCenter, const [Color(0xFF3E5A2A), Color(0xFF1E2A14)]),
-    );
-    // Palm fronds in the corners.
-    final frond = Paint()..color = const Color(0x332E7D32);
-    for (final c in [Offset(view.left, view.top + 40), Offset(view.right, view.top + 40)]) {
-      for (var k = 0; k < 5; k++) {
-        canvas.drawOval(Rect.fromCenter(center: c + Offset.fromDirection(k * 0.6 + (c.dx < 0 ? 0 : pi / 2), 60), width: 140, height: 30), frond);
-      }
-    }
+    drawNightBackdrop(canvas, view, _time);
 
     switch (g.screen) {
       case KScreen.setup:
@@ -796,14 +787,13 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   }
 
   void _button(Canvas canvas, Rect r, String label, {Color fill = const Color(0xFF8D6E3F), Color text = const Color(0xFFFFFFFF), bool enabled = true, double size = 20}) {
-    final rr = RRect.fromRectAndRadius(r, const Radius.circular(18));
-    canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
-    canvas.drawRRect(rr, Paint()..color = enabled ? fill : const Color(0xFF555555));
-    drawCenteredText(canvas, label, r.center, color: enabled ? text : const Color(0xFF999999), size: size);
+    drawFancyButton(canvas, r, label, fill, text: text, enabled: enabled, size: size);
   }
 
   void _drawSetup(Canvas canvas, KutipKelapaGame g) {
-    drawCenteredText(canvas, '🥥 Kutip Kelapa', const Offset(0, -338), color: const Color(0xFFFFE082), size: 32);
+    drawCoconut(canvas, const Offset(-128, -338), 34);
+    drawCoconut(canvas, const Offset(128, -338), 34, golden: true);
+    artText(canvas, 'Kutip Kelapa', const Offset(0, -338), size: 34, color: const Color(0xFFFFE082), shadow: true);
     drawCenteredText(canvas, 'Pass the phone · first to ${g.targetScore} wins', const Offset(0, -300), color: const Color(0xCCFFFFFF), size: 15, weight: FontWeight.w600);
     _button(canvas, KutipKelapaGame.minusButton, '−', size: 32);
     _button(canvas, KutipKelapaGame.plusButton, '+', size: 32);
@@ -811,17 +801,10 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     drawCenteredText(canvas, 'players', KutipKelapaGame.minusButton.center.translate(118, 26), color: const Color(0xAAFFFFFF), size: 13);
     for (var i = 0; i < g.playerCount; i++) {
       final r = KutipKelapaGame.seatChip(i);
-      final rr = RRect.fromRectAndRadius(r, const Radius.circular(16));
-      canvas.drawRRect(rr, Paint()..color = const Color(0xFF263319));
-      canvas.drawRRect(
-        rr,
-        Paint()
-          ..color = KutipKelapaGame.seatColors[i]
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
+      drawSeatPanel(canvas, r, KutipKelapaGame.seatColors[i], time: _time);
       canvas.drawLine(Offset(r.left + 12, r.top + 36), Offset(r.right - 12, r.top + 36), Paint()..color = const Color(0x33FFFFFF));
-      drawCenteredText(canvas, '${g.nameOf(i)} ✏️', KutipKelapaGame.seatName(i).center, size: 16);
+      drawAvatar(canvas, Offset(r.left + 20, r.top + 18), 11, KutipKelapaGame.seatColors[i], g.nameOf(i), robot: !g.isFriend[i]);
+      drawCenteredText(canvas, '${g.nameOf(i)} ✏️', KutipKelapaGame.seatName(i).center.translate(12, 0), size: 15);
       drawCenteredText(canvas, g.isFriend[i] ? '🙂 Friend' : '🤖 Computer', KutipKelapaGame.seatRole(i).center, color: const Color(0xCCFFFFFF), size: 13, weight: FontWeight.w600);
     }
     drawCenteredText(canvas, 'Tap a name to change it · tap below it to switch', const Offset(0, 74), color: const Color(0x99FFFFFF), size: 12, weight: FontWeight.w600);
@@ -842,13 +825,22 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
 
   void _drawPass(Canvas canvas, KutipKelapaGame g) {
     final c = KutipKelapaGame.seatColors[g.passTo];
-    final pulse = 1 + sin(_time * 4) * 0.04;
-    canvas.drawCircle(const Offset(0, -80), 90 * pulse, Paint()..color = c.withAlpha(0x55));
-    canvas.drawCircle(const Offset(0, -80), 66, Paint()..color = c);
-    drawCenteredText(canvas, '📱', const Offset(0, -80), size: 50);
-    drawCenteredText(canvas, 'Pass to', const Offset(0, 40), color: const Color(0xCCFFFFFF), size: 20, weight: FontWeight.w600);
-    drawCenteredText(canvas, g.nameOf(g.passTo), const Offset(0, 80), color: c, size: 36);
-    _button(canvas, KutipKelapaGame.readyButton, 'Ready', fill: c, size: 24);
+    final pulse = 1 + sin(_time * 4) * 0.05;
+    canvas.drawCircle(const Offset(0, -90), 110 * pulse, Paint()
+      ..color = c.withAlpha(0x55)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24));
+    // A fan of three card backs behind the avatar.
+    for (var k = -1; k <= 1; k++) {
+      canvas.save();
+      canvas.translate(k * 34.0, -60);
+      canvas.rotate(k * 0.25 + sin(_time * 2) * 0.03);
+      drawCardBack(canvas, Rect.fromCenter(center: Offset.zero, width: 78, height: 110));
+      canvas.restore();
+    }
+    drawAvatar(canvas, const Offset(0, -140), 48, c, g.nameOf(g.passTo), robot: !g.isFriend[g.passTo]);
+    artText(canvas, 'Pass the phone to', const Offset(0, 40), size: 18, color: const Color(0xCCFFFFFF), weight: FontWeight.w700);
+    artText(canvas, g.nameOf(g.passTo), const Offset(0, 82), size: 40, color: c, shadow: true);
+    _button(canvas, KutipKelapaGame.readyButton, "I'm ready!", fill: c, size: 22);
   }
 
   /// Where the draw pile sits.
@@ -862,10 +854,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
 
     // The round table: a wooden rim and green felt.
     const c = KutipKelapaGame.tableCenter;
-    final felt = Rect.fromCenter(center: c, width: 250, height: 330);
-    canvas.drawOval(felt.inflate(10).shift(const Offset(0, 6)), Paint()..color = const Color(0x66000000));
-    canvas.drawOval(felt.inflate(10), Paint()..color = const Color(0xFF6D4C2F));
-    canvas.drawOval(felt, Paint()..shader = Gradient.radial(c, 170, const [Color(0xFF4F8A3A), Color(0xFF2F5E25)]));
+    drawRoundTable(canvas, c, const Size(250, 330));
     drawCenteredText(canvas, 'Round ${m.round}', c.translate(0, -78), color: const Color(0xCCFFFFFF), size: 15);
     drawCenteredText(canvas, 'First to ${m.target}', c.translate(0, 72), color: const Color(0x99FFFFFF), size: 12, weight: FontWeight.w600);
 
@@ -952,22 +941,8 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
 
   /// The panel outline: glows when it can be picked as a target.
   void _panel(Canvas canvas, KutipKelapaGame g, KutipKelapa m, int i, Rect r, {required bool isTurn}) {
-    final color = KutipKelapaGame.seatColors[i];
     final choosable = m.phase == KPhase.chooseTarget && m.targetChoices.contains(i);
-    final rr = RRect.fromRectAndRadius(r, const Radius.circular(14));
-    canvas.drawRRect(rr.shift(const Offset(0, 3)), Paint()..color = const Color(0x55000000));
-    canvas.drawRRect(rr, Paint()..color = m.seats[i].state == SeatState.busted ? const Color(0xFF3A2020) : const Color(0xFF223018));
-    if (choosable) {
-      final a = 0x60 + (sin(_time * 6) * 0x40).round();
-      canvas.drawRRect(rr, Paint()..color = color.withAlpha(a));
-    }
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..color = isTurn || choosable ? color : color.withAlpha(0x88)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = isTurn || choosable ? 3 : 1.5,
-    );
+    drawSeatPanel(canvas, r, KutipKelapaGame.seatColors[i], glow: isTurn || choosable, dim: m.seats[i].state == SeatState.busted, time: _time * (choosable ? 1.6 : 1));
   }
 
   /// A seat round the table: name, total, mini cards and how they're doing.
@@ -975,8 +950,8 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     final r = g.panelOf(i);
     final s = m.seats[i];
     _panel(canvas, g, m, i, r, isTurn: isTurn);
-    canvas.drawCircle(Offset(r.left + 12, r.top + 14), 6, Paint()..color = KutipKelapaGame.seatColors[i]);
-    _leftText(canvas, '${g.nameOf(i)}${g.isFriend[i] ? '' : '🤖'}', Offset(r.left + 22, r.top + 14), 12, maxWidth: 52);
+    drawAvatar(canvas, Offset(r.left + 14, r.top + 15), 9, KutipKelapaGame.seatColors[i], g.nameOf(i), robot: !g.isFriend[i]);
+    _leftText(canvas, g.nameOf(i), Offset(r.left + 27, r.top + 15), 12, maxWidth: 46);
     drawCenteredText(canvas, '${s.total}', Offset(r.right - 18, r.top + 14), color: const Color(0xFFFFE082), size: 14);
 
     final cards = [for (final v in s.numbers) KCard.n(v), ...s.bonuses, if (s.hasTangga) const KCard.tangga()];
@@ -1010,8 +985,8 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     final s = m.seats[i];
     final color = KutipKelapaGame.seatColors[i];
     _panel(canvas, g, m, i, r, isTurn: isTurn);
-    canvas.drawCircle(Offset(r.left + 18, r.top + 18), 8, Paint()..color = color);
-    _leftText(canvas, '${g.nameOf(i)}${g.isFriend[i] ? '' : ' 🤖'}', Offset(r.left + 32, r.top + 18), 17, color: color);
+    drawAvatar(canvas, Offset(r.left + 22, r.top + 20), 13, color, g.nameOf(i), robot: !g.isFriend[i]);
+    _leftText(canvas, g.nameOf(i), Offset(r.left + 42, r.top + 20), 17, color: color, maxWidth: 120);
     drawCenteredText(canvas, 'Total ${s.total}', Offset(r.right - 52, r.top + 18), color: const Color(0xFFFFE082), size: 14);
     drawCenteredText(canvas, '${_seatTag(s)} · ${s.numbers.toSet().length}/7', Offset(r.center.dx, r.top + 18), color: s.state == SeatState.busted ? const Color(0xFFFF8A80) : const Color(0xDDFFFFFF), size: 13);
 
@@ -1026,7 +1001,9 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       final bust = s.state == SeatState.busted && k == n - 1;
       final rect = Rect.fromCenter(center: center, width: cw, height: ch);
       g.cardSpots.add((rect, KCard.n(s.numbers[k])));
-      _flyingCard(canvas, g, rect, KCard.n(s.numbers[k]), isNew, bust: bust);
+      final landed = last != null && last.seat == i && last.card.kind == CardKind.number && k == n - 1;
+      final shine = landed ? (g.drawAge - KutipKelapaGame.flyTime) / 0.6 : -1.0;
+      _flyingCard(canvas, g, rect, KCard.n(s.numbers[k]), isNew, bust: bust, shine: shine);
     }
     if (n == 0) drawCenteredText(canvas, 'No coconuts yet', Offset(0, r.top + 78), color: const Color(0x66FFFFFF), size: 14, weight: FontWeight.w600);
 
@@ -1041,9 +1018,9 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   }
 
   /// Draws [card] in [r]; if [isNew], it flies in from the pile and flips.
-  void _flyingCard(Canvas canvas, KutipKelapaGame g, Rect r, KCard card, bool isNew, {bool bust = false, bool mini = false}) {
+  void _flyingCard(Canvas canvas, KutipKelapaGame g, Rect r, KCard card, bool isNew, {bool bust = false, bool mini = false, double shine = -1}) {
     if (!isNew) {
-      _card(canvas, r, card, bust: bust, mini: mini);
+      _card(canvas, r, card, bust: bust, mini: mini, shine: shine);
       return;
     }
     final t = Curves.easeOutCubic.transform((g.drawAge / KutipKelapaGame.flyTime).clamp(0.0, 1.0));
@@ -1058,61 +1035,14 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     }
   }
 
-  static const List<Color> _numberColors = [
-    Color(0xFF7B5E57), Color(0xFF8D6E63), Color(0xFFC0A060), Color(0xFF9E9D24), Color(0xFF558B2F), Color(0xFF00897B), Color(0xFF0277BD),
-    Color(0xFF3949AB), Color(0xFF6A1B9A), Color(0xFFAD1457), Color(0xFFC62828), Color(0xFFEF6C00), Color(0xFF4E342E),
-  ];
-
-  void _cardBack(Canvas canvas, Rect r) {
-    final rr = RRect.fromRectAndRadius(r, Radius.circular(r.shortestSide * 0.16));
-    canvas.drawRRect(rr.shift(const Offset(0, 2)), Paint()..color = const Color(0x55000000));
-    canvas.drawRRect(rr, Paint()..color = const Color(0xFF5D4037));
-    canvas.drawRRect(rr.deflate(3), Paint()
-      ..color = const Color(0xFFD7B57A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5);
-    if (r.width > 14) drawCenteredText(canvas, '🥥', r.center, size: r.width * 0.42);
-  }
+  void _cardBack(Canvas canvas, Rect r) => drawCardBack(canvas, r);
 
   /// A face-up card. [mini] is the small version used in the seat rows.
-  void _card(Canvas canvas, Rect r, KCard card, {bool mini = false, bool bust = false}) {
-    final radius = Radius.circular(r.shortestSide * 0.16);
-    final rr = RRect.fromRectAndRadius(r, radius);
-    final (Color face, Color ink, String icon, String label) = switch (card.kind) {
-      CardKind.number => (const Color(0xFFFFF8E7), _numberColors[card.value.clamp(0, 12)], '🥥', '${card.value}'),
-      CardKind.plus => (const Color(0xFFFFE082), const Color(0xFF6D4C00), '🍈', '+${card.value}'),
-      CardKind.times2 => (const Color(0xFFFFD54F), const Color(0xFF8D5A00), '✨', '×2'),
-      CardKind.hujan => (const Color(0xFF64B5F6), const Color(0xFF0D2A4A), '🌧️', 'Hujan'),
-      CardKind.ribut => (const Color(0xFFB39DDB), const Color(0xFF2A1458), '⛈️', 'Ribut'),
-      CardKind.tangga => (const Color(0xFFA5D6A7), const Color(0xFF1B4D20), '🪜', 'Tangga'),
-    };
-    if (!mini) canvas.drawRRect(rr.shift(const Offset(0, 3)), Paint()..color = const Color(0x66000000));
-    canvas.drawRRect(rr, Paint()..color = bust ? const Color(0xFFFFCDD2) : face);
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..color = bust ? const Color(0xFFD32F2F) : ink.withAlpha(0xAA)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = mini ? 1.2 : 2,
-    );
-    if (r.width < 8) return;
+  void _card(Canvas canvas, Rect r, KCard card, {bool mini = false, bool bust = false, double shine = -1}) {
     if (mini) {
-      final short = card.kind == CardKind.number ? label : (card.isAction ? icon : label);
-      drawCenteredText(canvas, short, r.center, color: ink, size: r.width * (short.length > 2 ? 0.42 : 0.6));
-      return;
-    }
-    final big = card.kind == CardKind.number || card.kind == CardKind.plus || card.kind == CardKind.times2;
-    if (big) {
-      // Corner marks, then the big value with its icon above.
-      if (r.width > 36) {
-        drawCenteredText(canvas, label, r.topLeft.translate(r.width * 0.2, r.height * 0.13), color: ink, size: r.width * 0.2);
-        drawCenteredText(canvas, label, r.bottomRight.translate(-r.width * 0.2, -r.height * 0.13), color: ink, size: r.width * 0.2);
-      }
-      drawCenteredText(canvas, icon, r.center.translate(0, -r.height * 0.17), size: r.width * 0.3);
-      drawCenteredText(canvas, label, r.center.translate(0, r.height * 0.14), color: ink, size: r.width * (label.length > 2 ? 0.34 : 0.46));
+      drawMiniCard(canvas, r, card, bust: bust);
     } else {
-      drawCenteredText(canvas, icon, r.center.translate(0, -r.height * 0.1), size: r.width * 0.42);
-      drawCenteredText(canvas, label, r.center.translate(0, r.height * 0.26), color: ink, size: r.width * 0.2);
+      drawCardFace(canvas, r, card, bust: bust, shine: shine);
     }
   }
 
@@ -1126,22 +1056,35 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   void _drawSummary(Canvas canvas, KutipKelapaGame g) {
     final m = g.match!;
     final over = m.phase == KPhase.gameOver;
-    drawCenteredText(canvas, over ? '🏆 ${m.winners.map(g.nameOf).join(' & ')}' : 'Round ${m.round}', const Offset(0, -300), color: const Color(0xFFFFE082), size: 28);
-    drawCenteredText(canvas, over ? (m.winners.length > 1 ? 'share the win!' : 'wins!') : 'Round scores', const Offset(0, -262), color: const Color(0xCCFFFFFF), size: 16, weight: FontWeight.w600);
-    for (var i = 0; i < m.players; i++) {
-      final r = Rect.fromLTWH(-190, -220 + i * 62.0, 380, 54);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(14)), Paint()..color = const Color(0xFF263319));
-      canvas.drawCircle(Offset(r.left + 26, r.center.dy), 12, Paint()..color = KutipKelapaGame.seatColors[i]);
-      _leftText(canvas, '${g.nameOf(i)}${g.isFriend[i] ? '' : ' 🤖'}', Offset(r.left + 48, r.center.dy), 16);
+    if (over) {
+      drawCoconut(canvas, const Offset(0, -318), 46, golden: true);
+      artText(canvas, m.winners.map(g.nameOf).join(' & '), const Offset(0, -262), size: 30, color: const Color(0xFFFFE082), shadow: true);
+      artText(canvas, m.winners.length > 1 ? 'share the win! 🎉' : 'wins! 🎉', const Offset(0, -228), size: 17, color: const Color(0xCCFFFFFF), weight: FontWeight.w700);
+    } else {
+      artText(canvas, 'Round ${m.round}', const Offset(0, -290), size: 30, color: const Color(0xFFFFE082), shadow: true);
+      artText(canvas, 'Scores so far', const Offset(0, -252), size: 16, color: const Color(0xCCFFFFFF), weight: FontWeight.w700);
+    }
+    // Highest total first.
+    final order = [for (var i = 0; i < m.players; i++) i]..sort((a, b) => m.seats[b].total.compareTo(m.seats[a].total));
+    const medals = ['🥇', '🥈', '🥉'];
+    for (var rank = 0; rank < order.length; rank++) {
+      final i = order[rank];
+      final r = Rect.fromLTWH(-190, -200 + rank * 62.0, 380, 54);
+      final color = KutipKelapaGame.seatColors[i];
+      drawSeatPanel(canvas, r, color, glow: over && m.winners.contains(i), time: _time);
+      artText(canvas, rank < 3 ? medals[rank] : '${rank + 1}', Offset(r.left + 22, r.center.dy), size: rank < 3 ? 22 : 16, color: const Color(0xCCFFFFFF));
+      drawAvatar(canvas, Offset(r.left + 56, r.center.dy), 14, color, g.nameOf(i), robot: !g.isFriend[i]);
+      _leftText(canvas, g.nameOf(i), Offset(r.left + 78, r.center.dy), 16, maxWidth: 140);
       final got = i < g.lastRoundScores.length ? g.lastRoundScores[i] : 0;
-      drawCenteredText(canvas, got > 0 ? '+$got' : '0', Offset(r.right - 120, r.center.dy), color: got > 0 ? const Color(0xFFA5D6A7) : const Color(0xFFFF8A80), size: 16);
-      drawCenteredText(canvas, '${m.seats[i].total}', Offset(r.right - 45, r.center.dy), size: 20);
+      artText(canvas, got > 0 ? '+$got' : '0', Offset(r.right - 112, r.center.dy), size: 16, color: got > 0 ? const Color(0xFFA5D6A7) : const Color(0xFFFF8A80));
+      artText(canvas, '${m.seats[i].total}', Offset(r.right - 42, r.center.dy), size: 22, color: const Color(0xFFFFE082), shadow: true);
     }
     if (over) {
       _button(canvas, KutipKelapaGame.rematchButton, '🔁 Rematch', fill: const Color(0xFFF9A825), text: const Color(0xFF3E2723), size: 20);
       _button(canvas, KutipKelapaGame.finishButton, 'Finish', fill: const Color(0xFF8D6E3F), size: 20);
     } else {
-      drawCenteredText(canvas, 'Tap for the next round', const Offset(0, 250), color: const Color(0xCCFFFFFF), size: 17, weight: FontWeight.w600);
+      final a = 0.6 + 0.4 * sin(_time * 3);
+      artText(canvas, 'Tap for the next round', const Offset(0, 250), size: 17, color: Color.fromRGBO(255, 255, 255, a), weight: FontWeight.w700);
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/kutip_kelapa/kelapa_art.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_bot.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_cards.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_logic.dart';
@@ -918,5 +919,32 @@ void main() {
       game.update(0.5);
     }
     expect(game.tip, TipKind.ribut);
+  });
+
+  test('every card and scene piece draws at any size', () {
+    final canvas = Canvas(PictureRecorder());
+    final cards = [for (var v = 0; v <= 12; v++) KCard.n(v), KCard.plus(10), const KCard.times2(), const KCard.hujan(), const KCard.ribut(), const KCard.tangga()];
+    for (final w in [12.0, 20.0, 50.0, 110.0]) {
+      final r = Rect.fromLTWH(0, 0, w, w * 1.4);
+      for (final c in cards) {
+        drawCardFace(canvas, r, c);
+        drawCardFace(canvas, r, c, bust: true, shine: 0.5);
+        drawMiniCard(canvas, r, c);
+        drawMiniCard(canvas, r, c, bust: true);
+      }
+      drawCardBack(canvas, r);
+    }
+    const view = Rect.fromLTWH(-210, -380, 420, 760);
+    drawNightBackdrop(canvas, view, 3.2);
+    drawRoundTable(canvas, Offset.zero, const Size(250, 330));
+    drawSeatPanel(canvas, const Rect.fromLTWH(0, 0, 100, 88), const Color(0xFFE53935), glow: true, time: 1);
+    drawSeatPanel(canvas, const Rect.fromLTWH(0, 0, 100, 88), const Color(0xFFE53935), dim: true);
+    drawAvatar(canvas, Offset.zero, 12, const Color(0xFF1E88E5), 'Ali');
+    drawAvatar(canvas, Offset.zero, 12, const Color(0xFF1E88E5), '', robot: true);
+    drawFancyButton(canvas, const Rect.fromLTWH(0, 0, 180, 64), 'Petik', const Color(0xFF43A047));
+    drawFancyButton(canvas, const Rect.fromLTWH(0, 0, 180, 64), 'Turun', const Color(0xFF43A047), enabled: false);
+    expect(cardLabel(KCard.plus(4)), '+4');
+    expect(cardLabel(const KCard.times2()), '×2');
+    expect(cardLabel(const KCard.hujan()), '');
   });
 }
