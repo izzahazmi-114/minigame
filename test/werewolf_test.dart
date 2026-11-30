@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/werewolf/werewolf_play.dart';
 import 'package:minigame/games/werewolf/werewolf_reveal.dart';
+import 'package:minigame/games/werewolf/werewolf_setup.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
 import 'package:minigame/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -344,6 +346,131 @@ void main() {
       await t.tap(find.byKey(const Key('ww_im')));
       await t.pump();
       await hold(t, () => expect(find.text('Your pack: B'), findsOneWidget));
+    });
+  });
+
+  group('Werewolf narrator', () {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const roles = [Role.werewolf, Role.seer, Role.doctor, Role.villager, Role.villager];
+
+    Future<void> pumpPlay(WidgetTester t, WerewolfGame g, {WOptions? options, VoidCallback? onPlayAgain}) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: WerewolfPlay(game: g, options: options ?? WOptions(), onPlayAgain: onPlayAgain ?? () {}, onNewPlayers: () {})),
+      ));
+      await t.pump();
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      await t.ensureVisible(f);
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    /// Night 1 from the intro to the start of the day: wolves pick
+    /// [kill], the Doctor [save], the Seer [check].
+    Future<void> playNight(WidgetTester t, {required int kill, required int save, required int check, bool seerDead = false}) async {
+      await tapKey(t, 'ww_next'); // everyone close your eyes
+      await tapKey(t, 'ww_pick_$kill');
+      await tapKey(t, 'ww_next'); // werewolves close
+      await tapKey(t, 'ww_pick_$save');
+      await tapKey(t, 'ww_next'); // doctor closes
+      if (seerDead) {
+        expect(find.byKey(const Key('ww_pretend')), findsOneWidget);
+        await t.pump(const Duration(seconds: 9));
+        await tapKey(t, 'ww_next');
+      } else {
+        await tapKey(t, 'ww_pick_$check');
+        await tapKey(t, 'ww_next'); // the answer
+      }
+      await tapKey(t, 'ww_next'); // seer closes
+      await tapKey(t, 'ww_next'); // everyone wake up
+    }
+
+    testWidgets('a whole game plays through to the village winning', (t) async {
+      var again = false;
+      await pumpPlay(t, WerewolfGame.dealt(names, roles), onPlayAgain: () => again = true);
+      expect(find.text('"Everyone, close your eyes."'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      expect(find.byKey(const Key('ww_pick_0')), findsNothing, reason: 'wolves cannot pick a wolf');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_0');
+      expect(find.text('👍 Werewolf'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Everyone, wake up!"'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Nobody died last night!"'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      expect(find.byKey(const Key('ww_timer')), findsOneWidget);
+      await tapKey(t, 'ww_skip_talk');
+      await tapKey(t, 'ww_pick_0');
+      expect(find.textContaining('A was voted out'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      expect(find.text('The village wins!'), findsOneWidget);
+      for (final n in names) {
+        expect(find.textContaining(n), findsWidgets);
+      }
+      await tapKey(t, 'ww_play_again');
+      expect(again, isTrue);
+    });
+
+    testWidgets('the morning names who died and their role', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles));
+      await playNight(t, kill: 3, save: 2, check: 4);
+      expect(find.textContaining('D was killed'), findsOneWidget);
+      expect(find.textContaining('Villager'), findsWidgets);
+    });
+
+    testWidgets('a dead Seer is still called with a countdown', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles));
+      await playNight(t, kill: 1, save: 3, check: 0);
+      await tapKey(t, 'ww_next'); // news
+      await tapKey(t, 'ww_skip_talk');
+      await tapKey(t, 'ww_no_one');
+      expect(find.textContaining('Nobody was voted out'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      await playNight(t, kill: 4, save: 4, check: 0, seerDead: true);
+      expect(find.text('"Everyone, wake up!"'), findsNothing);
+    });
+
+    testWidgets('the timer counts down and can be extended', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles), options: WOptions()..talkMinutes = 1);
+      await playNight(t, kill: 3, save: 3, check: 4);
+      await tapKey(t, 'ww_next');
+      expect(find.text('1:00'), findsOneWidget);
+      await t.pump(const Duration(seconds: 10));
+      expect(find.text('0:50'), findsOneWidget);
+      await tapKey(t, 'ww_more_time');
+      expect(find.text('1:50'), findsOneWidget);
+      await t.pump(const Duration(seconds: 111));
+      expect(find.byKey(const Key('ww_no_one')), findsOneWidget, reason: 'time up: vote');
+    });
+
+    testWidgets('a Hunter killed at night shoots in the morning', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, const [Role.werewolf, Role.seer, Role.doctor, Role.hunter, Role.villager]));
+      await playNight(t, kill: 3, save: 2, check: 4);
+      await tapKey(t, 'ww_next');
+      expect(find.textContaining('Hunter, choose who to shoot'), findsOneWidget);
+      await tapKey(t, 'ww_pick_0');
+      expect(find.textContaining('A was shot'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      expect(find.text('The village wins!'), findsOneWidget);
+    });
+
+    testWidgets('leaving mid-game asks first', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles));
+      final ctx = t.element(find.byType(WerewolfPlay));
+      Navigator.of(ctx).maybePop();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Quit this game?'), findsOneWidget);
+      await t.tap(find.text('Keep playing'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Quit this game?'), findsNothing);
+      expect(find.byType(WerewolfPlay), findsOneWidget);
     });
   });
 }

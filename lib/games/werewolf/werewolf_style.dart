@@ -75,9 +75,10 @@ class _SkyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (day) {
-      final sun = Offset(size.width - 70, 90);
-      canvas.drawCircle(sun, 70, Paint()..color = const Color(0x33FFF59D));
-      canvas.drawCircle(sun, 38, Paint()..color = const Color(0xFFFFF59D));
+      // Tucked into the corner, behind the app bar, so it never covers text.
+      final sun = Offset(size.width - 34, 34);
+      canvas.drawCircle(sun, 44, Paint()..color = const Color(0x33FFF59D));
+      canvas.drawCircle(sun, 22, Paint()..color = const Color(0xFFFFF59D));
       return;
     }
     final rng = Random(11);
@@ -85,11 +86,12 @@ class _SkyPainter extends CustomPainter {
       final p = Offset(rng.nextDouble() * size.width, rng.nextDouble() * size.height * 0.6);
       canvas.drawCircle(p, 0.5 + rng.nextDouble() * 1.2, Paint()..color = Colors.white.withValues(alpha: 0.25 + rng.nextDouble() * 0.5));
     }
-    final moon = Offset(size.width - 70, 90);
-    canvas.drawCircle(moon, 60, Paint()..color = const Color(0x22FFF1C1));
-    canvas.drawCircle(moon, 34, Paint()..color = WColors.moon);
-    canvas.drawCircle(moon.translate(-9, -6), 6, Paint()..color = const Color(0x22000000));
-    canvas.drawCircle(moon.translate(10, 9), 4, Paint()..color = const Color(0x22000000));
+    // Tucked into the corner, behind the app bar, so it never covers text.
+    final moon = Offset(size.width - 34, 34);
+    canvas.drawCircle(moon, 40, Paint()..color = const Color(0x22FFF1C1));
+    canvas.drawCircle(moon, 22, Paint()..color = WColors.moon);
+    canvas.drawCircle(moon.translate(-6, -4), 4, Paint()..color = const Color(0x22000000));
+    canvas.drawCircle(moon.translate(7, 6), 3, Paint()..color = const Color(0x22000000));
     // Pine trees along the bottom.
     final tree = Paint()..color = const Color(0xFF070918);
     for (var x = -20.0; x < size.width + 40; x += 46) {
