@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/kutip_kelapa/kelapa_bot.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_cards.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_logic.dart';
 
@@ -360,6 +361,86 @@ void main() {
       expect(g.seats[0].numbers, [4]);
       expect(g.phase, KPhase.turn);
       expect(g.actor, 1);
+    });
+  });
+
+  group('Kutip Kelapa computer players', () {
+    List<KCard> nums(List<int> v) => [for (final x in v) KCard.n(x)];
+
+    test('bust chance counts held numbers left in the pile', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      g.seats[1].numbers.add(12);
+      g.deck = nums([12, 12, 12, 12, 1, 2, 3, 4, 5, 6]);
+      expect(bustChance(g, 1), closeTo(0.4, 1e-9));
+      g.deck = [];
+      expect(bustChance(g, 1), 0);
+    });
+
+    test('careful stays sooner than greedy', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      g.seats[1].numbers.add(12);
+      g.deck = nums([12, 12, 12, 1, 2, 3, 4, 5, 6, 7]);
+      expect(KelapaBot(BotStyle.careful).wantsHit(g, 1), isFalse);
+      expect(KelapaBot(BotStyle.greedy).wantsHit(g, 1), isTrue);
+    });
+
+    test('careful banks a good total', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      g.seats[1].numbers.addAll([12, 9]);
+      g.deck = nums([1, 2, 3, 4, 5, 6, 7, 8, 10, 11]);
+      expect(KelapaBot(BotStyle.careful).wantsHit(g, 1), isFalse);
+    });
+
+    test('greedy goes for seven when holding six', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      g.seats[1].numbers.addAll([1, 2, 3, 4, 5, 6]);
+      g.deck = nums([1, 2, 3, 4, 5, 6, 7]);
+      expect(KelapaBot(BotStyle.greedy).wantsHit(g, 1), isTrue);
+    });
+
+    test('Hujan goes to the leader, Ribut to the riskiest', () {
+      final g = dealt567([const KCard.hujan()]);
+      g.seats[0].total = 10;
+      g.seats[1].total = 50;
+      g.seats[2].total = 100;
+      g.hit(); // seat 1 draws Hujan
+      expect(KelapaBot(BotStyle.careful).pickTarget(g, 1), 2);
+
+      final r = dealt567([const KCard.ribut()]);
+      r.hit();
+      r.deck = nums([7, 7, 7, 1]);
+      expect(KelapaBot(BotStyle.careful).pickTarget(r, 1), 0);
+    });
+
+    test('a bot freezes itself with a big round total', () {
+      final g = dealt567([const KCard.hujan()]);
+      g.seats[1].numbers.addAll([12, 11, 10]);
+      g.hit();
+      expect(KelapaBot(BotStyle.careful).pickTarget(g, 1), 1);
+    });
+
+    test('a full bot-only game finishes', () {
+      for (var seed = 0; seed < 5; seed++) {
+        final g = KutipKelapa(players: 4, rng: Random(seed));
+        final bots = [for (var i = 0; i < 4; i++) KelapaBot(BotStyle.values[i % 3], rng: Random(i))];
+        var steps = 0;
+        while (g.phase != KPhase.gameOver && steps++ < 20000) {
+          switch (g.phase) {
+            case KPhase.roundOver:
+              g.nextRound();
+            case KPhase.chooseTarget:
+              g.chooseTarget(bots[g.chooser!].pickTarget(g, g.chooser!));
+            default:
+              if (g.mustHit || bots[g.actor].wantsHit(g, g.actor)) {
+                g.hit();
+              } else {
+                g.stay();
+              }
+          }
+        }
+        expect(g.phase, KPhase.gameOver, reason: 'seed $seed');
+        expect(g.seats.map((s) => s.total).reduce(max), greaterThanOrEqualTo(200));
+      }
     });
   });
 }
