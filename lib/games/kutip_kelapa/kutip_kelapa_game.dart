@@ -40,6 +40,10 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static const double botPause = 0.8;
   static const double friendPause = 0.25;
 
+  /// How long the pass screen and round summary ignore taps, so a quick
+  /// extra tap from the last player can't skip them.
+  static const double inputLock = 0.5;
+
   // Setup layout.
   static const Rect minusButton = Rect.fromLTWH(-150, -235, 64, 64);
   static const Rect plusButton = Rect.fromLTWH(86, -235, 64, 64);
@@ -50,6 +54,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static Rect seatRow(int i) => Rect.fromLTWH(-200, -10 + i * 42.0, 400, 38);
   static const Rect petikButton = Rect.fromLTWH(-195, 265, 185, 68);
   static const Rect turunButton = Rect.fromLTWH(10, 265, 185, 68);
+  static const Rect readyButton = Rect.fromLTWH(-100, 150, 200, 64);
 
   final Random _rng;
   final ValueNotifier<String> status = ValueNotifier('');
@@ -64,6 +69,9 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   int? _lastFriend;
   int passTo = 0;
   double _wait = 0;
+
+  /// Time since the pass screen or summary appeared.
+  double _screenAge = 0;
 
   /// Each seat's score for the round just finished, for the summary.
   List<int> lastRoundScores = [];
@@ -142,8 +150,9 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final canHit = m.phase == KPhase.turn || m.forcedSeat != null;
     if (!canHit || !_friendCanAct(m.actor)) return;
     _lastFriend = m.actor;
-    _doHit();
-    _wait = friendPause;
+    final d = _doHit();
+    // Give a fall or a win time to show before the phone moves on.
+    _wait = d.outcome == DrawOutcome.bust || d.outcome == DrawOutcome.seven ? botPause : friendPause;
   }
 
   void turun() {
@@ -164,7 +173,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   }
 
   void passReady() {
-    if (screen != KScreen.pass) return;
+    if (screen != KScreen.pass || _screenAge < inputLock) return;
     _lastFriend = passTo;
     screen = KScreen.play;
     sfx(Sfx.tap, volume: 0.5);
@@ -173,7 +182,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   void continueRound() {
     final m = match;
-    if (screen != KScreen.summary || m == null) return;
+    if (screen != KScreen.summary || m == null || _screenAge < inputLock) return;
     if (m.phase == KPhase.gameOver) {
       endGame();
       return;
@@ -187,11 +196,12 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   // ---- Steps ----
 
-  void _doHit() {
+  KDraw _doHit() {
     final m = match!;
     final d = m.hit();
     _feedback(d);
     _updateStatus();
+    return d;
   }
 
   void _doStay() {
@@ -255,6 +265,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final m = match!;
     lastRoundScores = [for (final s in m.seats) s.roundScore];
     screen = KScreen.summary;
+    _screenAge = 0;
     if (m.phase == KPhase.gameOver) {
       final best = [for (var i = 0; i < m.players; i++) if (isFriend[i]) m.seats[i].total].reduce(max);
       addScore(best - score.value);
@@ -268,6 +279,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   @override
   void update(double dt) {
     super.update(dt);
+    _screenAge += dt;
     final m = match;
     if (m == null || screen != KScreen.play || isGameOver.value) return;
     if (_wait > 0) {
@@ -288,6 +300,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
       if (friendCount >= 2 && _lastFriend != who) {
         passTo = who;
         screen = KScreen.pass;
+        _screenAge = 0;
         sfx(Sfx.whoosh, volume: 0.5);
         _updateStatus();
       }
@@ -335,7 +348,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         }
         if (startButton.contains(p)) startMatch();
       case KScreen.pass:
-        passReady();
+        if (readyButton.contains(p)) passReady();
       case KScreen.summary:
         continueRound();
       case KScreen.play:
@@ -426,7 +439,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     drawCenteredText(canvas, '📱', const Offset(0, -80), size: 50);
     drawCenteredText(canvas, 'Pass to', const Offset(0, 40), color: const Color(0xCCFFFFFF), size: 20, weight: FontWeight.w600);
     drawCenteredText(canvas, g.nameOf(g.passTo), const Offset(0, 80), color: c, size: 36);
-    _button(canvas, const Rect.fromLTWH(-100, 150, 200, 64), 'Ready', fill: c, size: 24);
+    _button(canvas, KutipKelapaGame.readyButton, 'Ready', fill: c, size: 24);
   }
 
   void _drawTable(Canvas canvas, KutipKelapaGame g) {

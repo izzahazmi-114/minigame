@@ -479,9 +479,11 @@ void main() {
         case KScreen.pass:
           sawPass = true;
           game.passReady();
+          game.update(0.2);
         case KScreen.summary:
           sawSummary = true;
           game.continueRound();
+          game.update(0.2);
         default:
           final m = game.match!;
           if (m.phase == KPhase.chooseTarget) {
@@ -522,5 +524,72 @@ void main() {
     game.turun();
     expect(m.seats[who].numbers.length, before);
     expect(m.seats[who].inRound, isTrue);
+  });
+
+  /// Runs [game] until a friend's own turn with a choice, tapping through
+  /// pass screens and summaries.
+  void toFriendTurn(KutipKelapaGame game) {
+    for (var i = 0; i < 5000; i++) {
+      final m = game.match!;
+      if (game.screen == KScreen.play && m.canStay && game.isFriend[m.actor]) {
+        game.update(1.0); // let any pause end
+        game.update(0.01); // then the pass check runs
+        if (game.screen == KScreen.play) return;
+        continue;
+      }
+      if (game.screen == KScreen.pass) game.passReady();
+      if (game.screen == KScreen.summary) game.continueRound();
+      if (m.phase == KPhase.chooseTarget && game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+      if (m.forcedSeat != null && game.isFriend[m.forcedSeat!]) game.petik();
+      game.update(0.3);
+    }
+  }
+
+  testWithGame<KutipKelapaGame>('a quick extra tap does not skip the pass screen', () => KutipKelapaGame(rng: Random(5)), (game) async {
+    game.changePlayers(-1);
+    game.toggleSeat(1);
+    game.startMatch();
+    for (var i = 0; i < 500 && game.screen != KScreen.pass; i++) {
+      game.update(0.1);
+    }
+    expect(game.screen, KScreen.pass);
+    game.passReady();
+    expect(game.screen, KScreen.pass);
+    game.update(0.6);
+    game.passReady();
+    expect(game.screen, KScreen.play);
+  });
+
+  testWithGame<KutipKelapaGame>('a fall shows before the phone is passed on', () => KutipKelapaGame(rng: Random(6)), (game) async {
+    game.changePlayers(-1);
+    game.toggleSeat(1);
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    m.seats[who].hasTangga = false;
+    m.deck.add(KCard.n(m.seats[who].numbers.first));
+    game.petik();
+    expect(m.seats[who].state, SeatState.busted);
+    game.update(0.3);
+    game.update(0.3);
+    expect(game.screen, KScreen.play);
+  });
+
+  testWithGame<KutipKelapaGame>('a quick extra tap does not skip the round summary', () => KutipKelapaGame(rng: Random(7)), (game) async {
+    game.startMatch();
+    final m = game.match!;
+    for (var i = 0; i < 5000 && game.screen != KScreen.summary; i++) {
+      if (m.canStay && game.isFriend[m.actor]) game.turun();
+      if (m.phase == KPhase.chooseTarget && game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+      if (m.forcedSeat != null && game.isFriend[m.forcedSeat!]) game.petik();
+      game.update(0.1);
+    }
+    expect(game.screen, KScreen.summary);
+    game.continueRound();
+    expect(game.screen, KScreen.summary);
+    game.update(0.6);
+    game.continueRound();
+    expect(game.screen, KScreen.play);
   });
 }
