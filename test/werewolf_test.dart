@@ -1,6 +1,10 @@
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
 
 void main() {
@@ -198,6 +202,96 @@ void main() {
       expect(g.winner, Winner.wolves);
       expect(g.phase, WPhase.over);
       expect(g.wolfSeats, [0]);
+    });
+  });
+
+  group('Werewolf setup', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    /// The setup page's own scroll area (not the name box's).
+    final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+
+    Future<void> addName(WidgetTester t, String name) async {
+      // Back to the top, where the name box is.
+      if (find.byKey(const Key('ww_name_field')).hitTestable().evaluate().isEmpty) {
+        await t.fling(pageList, const Offset(0, 3000), 3000);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.enterText(find.byKey(const Key('ww_name_field')), name);
+      await t.tap(find.byKey(const Key('ww_add')));
+      await t.pump();
+    }
+
+    Future<void> pumpScreen(WidgetTester t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen()));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> tapStart(WidgetTester t) async {
+      await t.scrollUntilVisible(find.byKey(const Key('ww_start')), 300, scrollable: pageList);
+      await t.tap(find.byKey(const Key('ww_start')));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('setup needs 5 to 12 unique names', (t) async {
+      await pumpScreen(t);
+      for (final n in ['Ali', 'Bob', 'Cai', 'Dee']) {
+        await addName(t, n);
+      }
+      await tapStart(t);
+      expect(find.byKey(const Key('ww_problem')), findsOneWidget);
+      expect(find.text('Pass the phone to Ali'), findsNothing);
+
+      await addName(t, '  ');
+      expect(find.text('4 players'), findsOneWidget, reason: 'blank names are not added');
+      await addName(t, ' ali ');
+      expect(find.text('4 players'), findsOneWidget, reason: 'no duplicate names');
+      expect(find.byKey(const Key('ww_name_problem')), findsOneWidget);
+
+      await addName(t, 'Eve');
+      expect(find.text('5 players'), findsOneWidget);
+      await tapStart(t);
+      expect(find.text('Pass the phone to Ali'), findsOneWidget);
+    });
+
+    testWidgets('names can be removed, and are remembered', (t) async {
+      await pumpScreen(t);
+      for (final n in ['Ali', 'Bob', 'Cai', 'Dee', 'Eve', 'Fay']) {
+        await addName(t, n);
+      }
+      await t.tap(find.byKey(const Key('ww_remove_5')));
+      await t.pump();
+      expect(find.text('Fay'), findsNothing);
+      await tapStart(t);
+      await t.pumpWidget(Container());
+      await pumpScreen(t);
+      expect(find.text('Ali'), findsOneWidget);
+      expect(find.text('Eve'), findsOneWidget);
+      expect(find.text('Fay'), findsNothing);
+    });
+
+    testWidgets('the werewolf count follows the group size until changed', (t) async {
+      await pumpScreen(t);
+      for (final n in ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7']) {
+        await addName(t, n);
+      }
+      expect(find.text('2 werewolves'), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const Key('ww_wolves_minus')), 200, scrollable: pageList);
+      await t.tap(find.byKey(const Key('ww_wolves_minus')));
+      await t.pump();
+      expect(find.text('1 werewolf'), findsOneWidget);
+      await addName(t, 'H8');
+      await addName(t, 'I9');
+      await addName(t, 'J10');
+      expect(find.text('1 werewolf'), findsOneWidget, reason: 'the narrator chose');
+    });
+
+    testWidgets('the Friends tab lists Werewolf', (t) async {
+      await t.pumpWidget(const MiniGamesApp());
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Friends'));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Werewolf'), findsOneWidget);
     });
   });
 }

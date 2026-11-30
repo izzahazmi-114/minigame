@@ -83,6 +83,7 @@ import '../games/teh_tarik/teh_tarik_game.dart';
 import '../games/tile_rush/tile_rush_game.dart';
 import '../games/turf_grab/turf_grab_game.dart';
 import '../games/ultimate_ttt/ultimate_ttt_game.dart';
+import '../games/werewolf/werewolf_screen.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
@@ -1763,6 +1764,21 @@ final List<_Entry> _brainPuzzles = [
 /// Every game, for counting best scores.
 /// Games for a group passing one phone round, shown on the Friends tab.
 final List<_Entry> _passPhoneGames = [
+  _Entry(
+    title: 'Werewolf',
+    subtitle: 'One phone, one narrator, 5 to 12 players. Find the werewolves before they find you!',
+    icon: Icons.nightlight_round,
+    colors: const [Color(0xFF3949AB), Color(0xFF0D1030)],
+    scoreKey: 'werewolf',
+    howToPlay: 'One friend is the narrator and reads from the phone',
+    tips: const [
+      'Pass the phone round once so everyone sees their role in secret.',
+      'At night the narrator calls each role; point silently.',
+      'By day, argue and vote someone out.',
+      'The Tanner wins only if the village votes them out!',
+    ],
+    build: (e) => const WerewolfScreen(),
+  ),
   _Entry(
     title: 'Kutip Kelapa',
     subtitle: 'Pick coconuts or climb down. Pick the same number twice and you fall! Play with friends on one phone.',
