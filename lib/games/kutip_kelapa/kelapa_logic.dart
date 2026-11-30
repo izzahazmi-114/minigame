@@ -43,13 +43,28 @@ class KutipKelapa {
   /// Seats that have had their deal card (or any card) this round.
   final Set<int> _dealt = {};
 
+  /// The seat being forced to take cards by a Ribut, and how many are left.
+  int? forcedSeat;
+  int forcedLeft = 0;
+
+  /// Action cards drawn during Ribut flips, with who drew them, waiting to
+  /// be used once the flips are done.
+  final List<(int, KCard)> _setAside = [];
+
+  /// While [phase] is [KPhase.chooseTarget]: who picks, which card, and the
+  /// seats they may pick.
+  int? chooser;
+  KCard? pendingAction;
+  List<int> targetChoices = [];
+  KPhase _resumePhase = KPhase.turn;
+
   int get players => seats.length;
 
   /// Whoever must act now.
-  int get actor => _current;
+  int get actor => forcedSeat ?? _current;
 
-  /// True when the actor must take a card (dealing).
-  bool get mustHit => phase == KPhase.dealing;
+  /// True when the actor must take a card (dealing or Ribut flips).
+  bool get mustHit => phase == KPhase.dealing || forcedSeat != null;
 
   bool get canStay => phase == KPhase.turn && !mustHit;
 
@@ -73,6 +88,13 @@ class KutipKelapa {
       s.clearRound();
     }
     _dealt.clear();
+    forcedSeat = null;
+    forcedLeft = 0;
+    discard.addAll(_setAside.map((e) => e.$2));
+    _setAside.clear();
+    chooser = null;
+    pendingAction = null;
+    targetChoices = [];
     phase = KPhase.dealing;
     _current = (dealer + 1) % players;
   }
@@ -104,12 +126,17 @@ class KutipKelapa {
       throw StateError('Nobody can take a card now');
     }
     final seat = actor;
+    final forced = forcedSeat != null;
     final card = _draw();
     _dealt.add(seat);
-    final outcome = _take(seat, card);
-    if (phase == KPhase.roundOver || phase == KPhase.gameOver) return KDraw(seat, card, outcome);
+    final outcome = _take(seat, card, forced: forced);
+    final draw = KDraw(seat, card, outcome);
+    if (_roundDone) return draw;
+    if (forced) forcedLeft--;
+    // Waiting for a target, or a Ribut just started on someone.
+    if (phase == KPhase.chooseTarget || (!forced && forcedSeat != null)) return draw;
     _continue();
-    return KDraw(seat, card, outcome);
+    return draw;
   }
 
   /// The actor climbs down and banks this round's points.
@@ -119,11 +146,68 @@ class KutipKelapa {
     _continue();
   }
 
-  DrawOutcome _take(int seat, KCard card) {
+  bool get _roundDone => phase == KPhase.roundOver || phase == KPhase.gameOver;
+
+  /// Picks the target for [pendingAction]. Ignored if [seat] isn't a choice.
+  void chooseTarget(int seat) {
+    if (phase != KPhase.chooseTarget || !targetChoices.contains(seat)) return;
+    final card = pendingAction!;
+    final from = chooser!;
+    chooser = null;
+    pendingAction = null;
+    targetChoices = [];
+    phase = _resumePhase;
+    _resolve(from, card, seat);
+    if (_roundDone || (forcedSeat != null && card.kind == CardKind.ribut)) return;
+    _continue();
+  }
+
+  /// Uses an action card drawn by [drawer]: picks the target at once when
+  /// there is only one choice, otherwise asks for one.
+  void _startAction(int drawer, KCard card) {
+    final choices = [
+      for (var i = 0; i < players; i++)
+        if (seats[i].inRound && (card.kind != CardKind.tangga || (i != drawer && !seats[i].hasTangga))) i,
+    ];
+    if (choices.isEmpty) {
+      discard.add(card);
+    } else if (choices.length == 1) {
+      _resolve(drawer, card, choices.single);
+    } else {
+      _resumePhase = phase;
+      phase = KPhase.chooseTarget;
+      chooser = drawer;
+      pendingAction = card;
+      targetChoices = choices;
+    }
+  }
+
+  void _resolve(int drawer, KCard card, int target) {
+    switch (card.kind) {
+      case CardKind.hujan:
+        seats[target].state = SeatState.frozen;
+        discard.add(card);
+      case CardKind.ribut:
+        discard.add(card);
+        forcedSeat = target;
+        forcedLeft = 3;
+      case CardKind.tangga:
+        seats[target].hasTangga = true;
+      default:
+        break;
+    }
+  }
+
+  DrawOutcome _take(int seat, KCard card, {bool forced = false}) {
     final s = seats[seat];
     switch (card.kind) {
       case CardKind.number:
         if (s.numbers.contains(card.value)) {
+          if (s.hasTangga) {
+            s.hasTangga = false;
+            discard.addAll([card, const KCard.tangga()]);
+            return DrawOutcome.saved;
+          }
           s.numbers.add(card.value);
           s.state = SeatState.busted;
           return DrawOutcome.bust;
@@ -138,16 +222,47 @@ class KutipKelapa {
       case CardKind.times2:
         s.bonuses.add(card);
         return DrawOutcome.added;
+      case CardKind.tangga:
+        if (!s.hasTangga) {
+          s.hasTangga = true;
+          return DrawOutcome.tanggaKept;
+        }
+        if (forced) {
+          _setAside.add((seat, card));
+          return DrawOutcome.action;
+        }
+        final before = discard.length;
+        _startAction(seat, card);
+        return discard.length > before ? DrawOutcome.discarded : DrawOutcome.action;
       case CardKind.hujan:
       case CardKind.ribut:
-      case CardKind.tangga:
-        discard.add(card);
-        return DrawOutcome.discarded;
+        if (forced) {
+          _setAside.add((seat, card));
+        } else {
+          _startAction(seat, card);
+        }
+        return DrawOutcome.action;
     }
   }
 
-  /// Moves play on after a finished step.
+  /// Moves play on after a finished step: ends Ribut flips, uses set-aside
+  /// actions, ends the round or passes the turn.
   void _continue() {
+    final f = forcedSeat;
+    if (f != null) {
+      if (seats[f].inRound && forcedLeft > 0) return;
+      forcedSeat = null;
+      forcedLeft = 0;
+    }
+    while (_setAside.isNotEmpty) {
+      final (owner, card) = _setAside.removeAt(0);
+      if (!seats[owner].inRound) {
+        discard.add(card);
+        continue;
+      }
+      _startAction(owner, card);
+      if (phase == KPhase.chooseTarget || forcedSeat != null) return;
+    }
     if (!seats.any((s) => s.inRound)) {
       _endRound();
       return;

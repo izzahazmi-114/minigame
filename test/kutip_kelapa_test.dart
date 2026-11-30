@@ -197,4 +197,169 @@ void main() {
       expect(g.phase, KPhase.dealing);
     });
   });
+
+  group('Kutip Kelapa special cards', () {
+    test('bonus cards add to the score', () {
+      final g = dealt567([KCard.plus(4), const KCard.times2()]);
+      expect(g.hit().outcome, DrawOutcome.added);
+      expect(g.seats[1].roundScore, 9);
+      g.stay();
+      g.stay();
+      expect(g.actor, 1);
+      g.hit();
+      expect(g.seats[1].roundScore, 5 * 2 + 4);
+    });
+
+    test('Hujan freezes the chosen player', () {
+      final g = dealt567([const KCard.hujan()]);
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.phase, KPhase.chooseTarget);
+      expect(g.chooser, 1);
+      expect(g.pendingAction, const KCard.hujan());
+      expect(g.targetChoices, [0, 1, 2]);
+      g.chooseTarget(2);
+      expect(g.seats[2].state, SeatState.frozen);
+      expect(g.phase, KPhase.turn);
+      expect(g.actor, 0);
+    });
+
+    test('choosing a player who cannot be picked does nothing', () {
+      final g = dealt567([const KCard.hujan()]);
+      g.hit();
+      g.chooseTarget(7);
+      expect(g.phase, KPhase.chooseTarget);
+    });
+
+    test('Ribut makes the target flip three', () {
+      final g = dealt567([const KCard.ribut(), KCard.n(1), KCard.n(2), KCard.n(3)]);
+      g.hit();
+      g.chooseTarget(0);
+      expect(g.forcedSeat, 0);
+      expect(g.forcedLeft, 3);
+      expect(g.actor, 0);
+      expect(g.mustHit, isTrue);
+      expect(g.canStay, isFalse);
+      g.hit();
+      g.hit();
+      g.hit();
+      expect(g.seats[0].numbers, [7, 1, 2, 3]);
+      expect(g.forcedSeat, isNull);
+      expect(g.forcedLeft, 0);
+      expect(g.actor, 2);
+      expect(g.canStay, isTrue);
+    });
+
+    test('Ribut stops early on a bust', () {
+      final g = dealt567([const KCard.ribut(), KCard.n(1), KCard.n(7)]);
+      g.hit();
+      g.chooseTarget(0);
+      g.hit();
+      expect(g.hit().outcome, DrawOutcome.bust);
+      expect(g.forcedSeat, isNull);
+      expect(g.actor, 2);
+    });
+
+    test('actions drawn during Ribut resolve after the flips', () {
+      final g = dealt567([const KCard.ribut(), KCard.n(2), const KCard.hujan(), KCard.n(9)]);
+      g.hit();
+      g.chooseTarget(0);
+      g.hit();
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.phase, KPhase.turn);
+      expect(g.actor, 0);
+      g.hit();
+      expect(g.phase, KPhase.chooseTarget);
+      expect(g.chooser, 0);
+      g.chooseTarget(1);
+      expect(g.seats[1].state, SeatState.frozen);
+      expect(g.actor, 2);
+    });
+
+    test('bust during Ribut drops set-aside actions', () {
+      final g = dealt567([const KCard.ribut(), const KCard.hujan(), KCard.n(7)]);
+      g.hit();
+      g.chooseTarget(0);
+      g.hit();
+      g.hit();
+      expect(g.seats[0].state, SeatState.busted);
+      expect(g.phase, KPhase.turn);
+      expect(g.discard, contains(const KCard.hujan()));
+      expect(g.actor, 2);
+    });
+
+    test('a Tangga drawn during Ribut saves the rest of the flips', () {
+      final g = dealt567([const KCard.ribut(), const KCard.tangga(), KCard.n(7), KCard.n(8)]);
+      g.hit();
+      g.chooseTarget(0);
+      expect(g.hit().outcome, DrawOutcome.tanggaKept);
+      expect(g.hit().outcome, DrawOutcome.saved);
+      g.hit();
+      expect(g.seats[0].inRound, isTrue);
+      expect(g.seats[0].numbers, [7, 8]);
+      expect(g.forcedSeat, isNull);
+    });
+
+    test('Tangga saves one bust', () {
+      final g = dealt567([const KCard.tangga(), KCard.n(5)]);
+      expect(g.hit().outcome, DrawOutcome.tanggaKept);
+      expect(g.seats[1].hasTangga, isTrue);
+      g.stay();
+      g.stay();
+      expect(g.hit().outcome, DrawOutcome.saved);
+      expect(g.seats[1].inRound, isTrue);
+      expect(g.seats[1].hasTangga, isFalse);
+      expect(g.seats[1].numbers, [5]);
+      expect(g.discard, containsAll([KCard.n(5), const KCard.tangga()]));
+    });
+
+    test('a second Tangga goes to another player', () {
+      final g = dealt567([const KCard.tangga(), KCard.n(1), KCard.n(2), const KCard.tangga()]);
+      g.hit();
+      g.hit();
+      g.hit();
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.phase, KPhase.chooseTarget);
+      expect(g.targetChoices, [0, 2]);
+      g.chooseTarget(2);
+      expect(g.seats[2].hasTangga, isTrue);
+      expect(g.actor, 2);
+    });
+
+    test('a second Tangga nobody can take is discarded', () {
+      final g = dealt567([const KCard.tangga(), const KCard.tangga()]);
+      g.hit();
+      g.stay();
+      g.stay();
+      expect(g.hit().outcome, DrawOutcome.discarded);
+      expect(g.discard, contains(const KCard.tangga()));
+      expect(g.actor, 1);
+    });
+
+    test('only one player in: actions target them', () {
+      final g = dealt567([const KCard.hujan()]);
+      g.stay();
+      g.stay();
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.seats[0].state, SeatState.frozen);
+      expect(g.phase, KPhase.roundOver);
+    });
+
+    test('actions dealt during the deal resolve before dealing continues', () {
+      final g = KutipKelapa(players: 3, rng: Random(1));
+      stack(g, [const KCard.ribut(), KCard.n(1), KCard.n(2), KCard.n(3), KCard.n(4)]);
+      g.hit();
+      expect(g.phase, KPhase.chooseTarget);
+      g.chooseTarget(2);
+      expect(g.phase, KPhase.dealing);
+      g.hit();
+      g.hit();
+      g.hit();
+      expect(g.seats[2].numbers, [1, 2, 3]);
+      expect(g.actor, 0);
+      g.hit();
+      expect(g.seats[0].numbers, [4]);
+      expect(g.phase, KPhase.turn);
+      expect(g.actor, 1);
+    });
+  });
 }
