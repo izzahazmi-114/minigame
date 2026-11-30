@@ -177,7 +177,9 @@ class MonsoonRun {
     while (roofs.last.right < position.x + 1200) {
       final last = roofs.last;
       final gap = 60 + _rng.nextDouble() * min(40 + meters / 5, 130);
-      final width = 140 + _rng.nextDouble() * 180;
+      // Roofs get a little wider as the run speeds up, so landings stay fair.
+      final minWidth = 140 + (speed - startSpeed) / (maxSpeed - startSpeed) * 60;
+      final width = minWidth + _rng.nextDouble() * (320 - minWidth);
       final lo = max(last.top - maxRise, waterY - 420);
       final hi = min(last.top + maxDrop, waterY - 60);
       final top = hi < lo ? lo : lo + _rng.nextDouble() * (hi - lo);

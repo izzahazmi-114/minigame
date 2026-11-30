@@ -7,6 +7,7 @@ import '../games/gasing/gasing_game.dart';
 import '../games/kampung_defence/kampung_defence_game.dart';
 import '../games/kampung_defence/td_logic.dart';
 import '../games/sea_battle/sea_battle_game.dart';
+import '../games/monsoon_run/monsoon_run_game.dart';
 import '../games/make24/make24_game.dart';
 import '../games/code_breaker/code_breaker_game.dart';
 import '../games/echo_lights/echo_lights_game.dart';
@@ -674,6 +675,24 @@ final List<_Entry> _malaysianGames = [
     build: (e) {
       final game = KampungDefenceGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Wave', '${game.td.wave}/${TdGame.totalWaves}'), ('Kills', '${game.td.kills}')]));
+    },
+  ),
+  _Entry(
+    title: 'Monsoon Run',
+    subtitle: 'The flood is rising! Jump across the rooftops and stay out of the water.',
+    icon: Icons.water,
+    colors: const [Color(0xFF3A6EA5), Color(0xFF1B2A3A)],
+    scoreKey: 'monsoon_run',
+    howToPlay: 'Tap to jump. Hold for a higher jump.',
+    tips: const [
+      'Low roofs go under as the water rises. Aim for the high ones.',
+      'Grab kuih for bonus points.',
+      'An umbrella floats you out of the water once.',
+      'The run gets faster the further you go.',
+    ],
+    build: (e) {
+      final game = MonsoonRunGame();
+      return e.screen(game, results: () => _ResultStats([('Distance', '${game.run.meters} m'), ('Kuih', '${game.run.kuihEaten}')]));
     },
   ),
 ];

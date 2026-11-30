@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/monsoon_run/monsoon_run_game.dart';
 import 'package:minigame/games/monsoon_run/monsoon_logic.dart';
 
 void main() {
@@ -105,5 +107,22 @@ void main() {
       expect(m.kuihEaten, 0);
       expect(m.meters, 0);
     });
+  });
+
+  testWithGame<MonsoonRunGame>('running scores, the flood ends the run, restart resets', () => MonsoonRunGame(rng: Random(5)), (game) async {
+    for (var i = 0; i < 60; i++) {
+      game.update(1 / 60);
+    }
+    expect(game.score.value, greaterThan(0));
+    for (var i = 0; i < 60 * 120 && !game.isGameOver.value; i++) {
+      game.update(1 / 60);
+    }
+    expect(game.isGameOver.value, isTrue);
+    game.onPress();
+    expect(game.run.onGround, isFalse);
+    game.restart();
+    expect(game.run.dead, isFalse);
+    expect(game.run.waterY, MonsoonRun.waterStart);
+    expect(game.score.value, 0);
   });
 }
