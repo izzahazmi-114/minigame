@@ -39,6 +39,8 @@ import '../games/draw_bridge/draw_bridge_game.dart';
 import '../games/draw_it_out/draw_it_out_game.dart';
 import '../games/matchstick/match_logic.dart';
 import '../games/matchstick/matchstick_game.dart';
+import '../games/lompat_getah/getah_logic.dart';
+import '../games/lompat_getah/lompat_getah_game.dart';
 import '../games/maze_runner/maze_runner_game.dart';
 import '../games/dungeon_dash/dungeon_dash_game.dart';
 import '../games/fishing_pond/fishing_pond_game.dart';
@@ -694,6 +696,32 @@ final List<_Entry> _malaysianGames = [
     build: (e) {
       final game = BatikPainterGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Cloths', '${game.batik.clothsDone}'), ('Perfect', '${game.batik.perfects}')]));
+    },
+  ),
+  _Entry(
+    title: 'Lompat Getah',
+    subtitle: 'Jump the rubber band as it goes up from ankle to hands up. Play solo or take turns with a friend.',
+    icon: Icons.sports_gymnastics,
+    colors: const [Color(0xFFE0A030), Color(0xFF3B2A1A)],
+    scoreKey: 'lompat_getah',
+    howToPlay: 'Hold to charge, let go at the mark to jump',
+    tips: const [
+      'Your power swings up and down. Let go when it is above the line.',
+      'Jump from the mark on the ground. Too early or too late and you hit the band.',
+      'You get 2 tries at each height.',
+      '2 Players: take turns. Miss both tries and you are out.',
+    ],
+    build: (e) {
+      final game = LompatGetahGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats(
+          game.getah.mode == GetahMode.solo
+              ? [('Cleared', '${game.getah.levelsCleared}'), ('First try', '${game.getah.firstTryClears}')]
+              : [('Winner', game.getah.winner == null ? '-' : game.nameOf(game.getah.winner!)), ('Height', levelName(game.getah.level))],
+        ),
+      );
     },
   ),
   _Entry(

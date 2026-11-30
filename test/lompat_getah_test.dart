@@ -1,4 +1,6 @@
+import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/lompat_getah/lompat_getah_game.dart';
 import 'package:minigame/games/lompat_getah/getah_logic.dart';
 
 /// Lets go at [atX] with [power] already charged.
@@ -136,5 +138,58 @@ void main() {
       expect(g.winner, isNull);
       expect(g.levelsCleared, 0);
     });
+  });
+
+  testWithGame<LompatGetahGame>('menu, a cleared jump scores, misses end the game', LompatGetahGame.new, (game) async {
+    expect(game.inMenu, isTrue);
+    game.onPress();
+    expect(game.getah.charging, isFalse);
+    game.startMode(GetahMode.solo);
+    expect(game.inMenu, isFalse);
+    game.getah
+      ..runnerX = 0
+      ..charging = true
+      ..power = 0.6;
+    game.onRelease();
+    expect(game.score.value, 15);
+    for (var i = 0; i < 90; i++) {
+      game.update(1 / 60);
+    }
+    for (var miss = 0; miss < 2; miss++) {
+      for (var i = 0; i < 60 * 5 && game.getah.tries[0] == miss && !game.getah.over; i++) {
+        game.update(1 / 60);
+      }
+      for (var i = 0; i < 90; i++) {
+        game.update(1 / 60);
+      }
+    }
+    expect(game.isGameOver.value, isTrue);
+    game.onPress();
+    expect(game.getah.charging, isFalse);
+    game.restart();
+    expect(game.inMenu, isTrue);
+    expect(game.getah.level, 0);
+    expect(game.score.value, 0);
+  });
+
+  testWithGame<LompatGetahGame>('two players: the winner is named', LompatGetahGame.new, (game) async {
+    game.startMode(GetahMode.duo);
+    expect(game.nameOf(0), 'Red');
+    expect(game.nameOf(1), 'Blue');
+    game.getah
+      ..runnerX = 0
+      ..charging = true
+      ..power = 0.6;
+    game.onRelease();
+    for (var turn = 0; turn < 2; turn++) {
+      for (var i = 0; i < 60 * 5 && !game.getah.over && game.getah.tries[1] == turn; i++) {
+        game.update(1 / 60);
+      }
+      for (var i = 0; i < 90; i++) {
+        game.update(1 / 60);
+      }
+    }
+    expect(game.getah.winner, 0);
+    expect(game.isGameOver.value, isTrue);
   });
 }
