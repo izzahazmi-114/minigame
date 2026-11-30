@@ -947,4 +947,273 @@ void main() {
     expect(cardLabel(const KCard.times2()), '×2');
     expect(cardLabel(const KCard.hujan()), '');
   });
+
+  group('Kampung Rules cards', () {
+    /// A 3-player Kampung game dealt 5, 6, 7 (seats 1, 2, 0), then [more].
+    KutipKelapa kampung567([List<KCard> more = const []]) {
+      final g = KutipKelapa(players: 3, kampung: true, rng: Random(1));
+      stack(g, [KCard.n(5), KCard.n(6), KCard.n(7), ...more]);
+      g.hit();
+      g.hit();
+      g.hit();
+      return g;
+    }
+
+    test('the Kampung deck adds two of each new card', () {
+      final d = buildDeck(kampung: true);
+      expect(d.length, 104);
+      for (final k in [CardKind.monyet, CardKind.intai, CardKind.laju, CardKind.bakul, CardKind.tehTarik]) {
+        expect(d.where((c) => c.kind == k).length, 2, reason: k.name);
+        expect(buildDeck().where((c) => c.kind == k), isEmpty);
+      }
+      expect(KutipKelapa(players: 3, kampung: true, rng: Random(1)).deck.length, 104);
+      expect(KutipKelapa(players: 3, rng: Random(1)).deck.length, 94);
+    });
+
+    test('Monyet steals the highest number you do not have', () {
+      final g = kampung567([KCard.n(9), KCard.n(3), const KCard.monyet()]);
+      g.hit(); // seat 1 takes 9 → [5, 9]
+      g.hit(); // seat 2 takes 3 → [6, 3]
+      expect(g.hit().outcome, DrawOutcome.action); // seat 0 draws Monyet
+      expect(g.phase, KPhase.chooseTarget);
+      expect(g.targetChoices, [1, 2]);
+      g.chooseTarget(1);
+      expect(g.seats[1].numbers, [5]);
+      expect(g.seats[0].numbers, [7, 9]);
+      expect(g.lastStolen, 9);
+      expect(g.actor, 1);
+    });
+
+    test('Monyet cannot take a number the thief already has', () {
+      final g = kampung567([KCard.n(7), const KCard.monyet()]);
+      g.hit(); // seat 1 → [5, 7]
+      g.stay(); // seat 2 stays
+      g.hit(); // seat 0 (holds 7) draws Monyet: seat 1 can give 5 only
+      expect(g.seats[0].numbers, [7, 5]);
+      expect(g.seats[1].numbers, [7]);
+    });
+
+    test('Monyet with nobody to rob is discarded', () {
+      final g = kampung567([const KCard.monyet()]);
+      g.stay();
+      g.stay();
+      expect(g.hit().outcome, DrawOutcome.discarded);
+      expect(g.discard, contains(const KCard.monyet()));
+    });
+
+    test('Bakul blocks the next attack aimed at you', () {
+      final g = kampung567([const KCard.bakul(), const KCard.hujan()]);
+      expect(g.hit().outcome, DrawOutcome.kept);
+      expect(g.seats[1].hasBakul, isTrue);
+      g.hit(); // seat 2 draws Hujan
+      g.chooseTarget(1);
+      expect(g.lastBlocked, isTrue);
+      expect(g.seats[1].inRound, isTrue);
+      expect(g.seats[1].hasBakul, isFalse);
+      expect(g.discard, containsAll([const KCard.hujan(), const KCard.bakul()]));
+    });
+
+    test('a second Bakul is discarded', () {
+      final g = kampung567([const KCard.bakul(), const KCard.bakul()]);
+      g.hit();
+      g.stay();
+      g.stay();
+      expect(g.hit().outcome, DrawOutcome.discarded);
+      expect(g.seats[1].hasBakul, isTrue);
+    });
+
+    test('Intai shows the next 3 cards and puts them back in your order', () {
+      final g = kampung567([const KCard.intai(), KCard.n(1), KCard.n(2), KCard.n(3)]);
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.phase, KPhase.peek);
+      expect(g.chooser, 1);
+      expect(g.peekCards, [KCard.n(1), KCard.n(2), KCard.n(3)]);
+      g.arrangePeek([2, 0, 1]);
+      expect(g.phase, KPhase.turn);
+      expect(g.actor, 2);
+      expect(g.hit().card, KCard.n(3));
+      expect(g.hit().card, KCard.n(1));
+    });
+
+    test('Intai with a bad order is ignored', () {
+      final g = kampung567([const KCard.intai(), KCard.n(1), KCard.n(2), KCard.n(3)]);
+      g.hit();
+      g.arrangePeek([0, 0, 1]);
+      expect(g.phase, KPhase.peek);
+    });
+
+    test('Panjat Laju takes two more cards and pays +5 if you survive', () {
+      final g = kampung567([const KCard.laju(), KCard.n(1), KCard.n(2)]);
+      g.hit();
+      expect(g.forcedSeat, 1);
+      expect(g.forcedLeft, 2);
+      g.hit();
+      g.hit();
+      expect(g.forcedSeat, isNull);
+      expect(g.seats[1].extraPoints, 5);
+      expect(g.seats[1].roundScore, 5 + 1 + 2 + 5);
+      expect(g.actor, 2);
+    });
+
+    test('Panjat Laju pays nothing if you fall', () {
+      final g = kampung567([const KCard.laju(), KCard.n(5)]);
+      g.hit();
+      expect(g.hit().outcome, DrawOutcome.bust);
+      expect(g.seats[1].extraPoints, 0);
+      expect(g.forcedSeat, isNull);
+    });
+
+    test('Teh Tarik throws away a number you choose, or you can skip', () {
+      final g = kampung567([KCard.n(9), const KCard.tehTarik()]);
+      g.hit(); // seat 1 → [5, 9]
+      g.stay();
+      g.stay();
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.phase, KPhase.chooseCard);
+      expect(g.chooser, 1);
+      expect(g.cardChoices, [5, 9]);
+      g.throwAway(4);
+      expect(g.phase, KPhase.chooseCard, reason: 'not one of the choices');
+      g.throwAway(9);
+      expect(g.seats[1].numbers, [5]);
+      expect(g.discard, containsAll([KCard.n(9), const KCard.tehTarik()]));
+      expect(g.phase, KPhase.turn);
+    });
+
+    test('Teh Tarik can be skipped', () {
+      final g = kampung567([const KCard.tehTarik()]);
+      g.hit();
+      g.throwAway(null);
+      expect(g.seats[1].numbers, [5]);
+      expect(g.phase, KPhase.turn);
+      expect(g.actor, 2);
+    });
+
+    test('new actions drawn during Ribut wait until the flips end', () {
+      final g = kampung567([const KCard.ribut(), const KCard.tehTarik(), KCard.n(1), KCard.n(2)]);
+      g.hit();
+      g.chooseTarget(0);
+      expect(g.hit().outcome, DrawOutcome.action);
+      expect(g.phase, KPhase.turn);
+      g.hit();
+      g.hit();
+      expect(g.phase, KPhase.chooseCard);
+      expect(g.chooser, 0);
+    });
+
+    test('a full Kampung game with bots finishes', () {
+      for (var seed = 0; seed < 5; seed++) {
+        final g = KutipKelapa(players: 5, kampung: true, rng: Random(seed));
+        final bots = [for (var i = 0; i < 5; i++) KelapaBot(BotStyle.values[i % 3], rng: Random(i))];
+        var steps = 0;
+        while (g.phase != KPhase.gameOver && steps++ < 30000) {
+          switch (g.phase) {
+            case KPhase.roundOver:
+              g.nextRound();
+            case KPhase.chooseTarget:
+              g.chooseTarget(bots[g.chooser!].pickTarget(g, g.chooser!));
+            case KPhase.peek:
+              g.arrangePeek(bots[g.chooser!].arrangePeek(g, g.chooser!));
+            case KPhase.chooseCard:
+              g.throwAway(bots[g.chooser!].pickThrow(g, g.chooser!));
+            default:
+              if (g.mustHit || bots[g.actor].wantsHit(g, g.actor)) {
+                g.hit();
+              } else {
+                g.stay();
+              }
+          }
+          final onTable = g.seats.fold(0, (a, s) => a + s.numbers.length + s.bonuses.length + (s.hasTangga ? 1 : 0) + (s.hasBakul ? 1 : 0));
+          if ((g.phase == KPhase.turn || g.phase == KPhase.dealing) && g.forcedSeat == null) {
+            expect(g.deck.length + g.discard.length + onTable, 104, reason: 'seed $seed: no cards lost or made');
+          }
+        }
+        expect(g.phase, KPhase.gameOver, reason: 'seed $seed');
+      }
+    });
+  });
+
+  testWithGame<KutipKelapaGame>('setup can switch on Kampung Rules', () => KutipKelapaGame(tips: false, rng: Random(30)), (game) async {
+    expect(game.kampungRules, isFalse);
+    game.setRules(kampung: true);
+    expect(game.kampungRules, isTrue);
+    game.startMatch();
+    expect(game.match!.kampung, isTrue);
+    expect(game.match!.deck.length, 104);
+  });
+
+  testWithGame<KutipKelapaGame>('a friend arranges the Intai cards by tapping them in order', () => KutipKelapaGame(tips: false, rng: Random(31)), (game) async {
+    game.setRules(kampung: true);
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    m.deck.addAll([KCard.n(3), KCard.n(2), KCard.n(1), const KCard.intai()]);
+    game.petik();
+    expect(m.phase, KPhase.peek);
+    expect(game.focusSeat, who);
+    expect(game.lastMove, '${game.nameOf(who)} drew Intai');
+    game.update(0.6);
+    game.peekTap(2);
+    game.peekTap(2); // tapping the same card twice counts once
+    game.peekTap(0);
+    expect(game.peekOrder, [2, 0]);
+    game.peekTap(1);
+    expect(m.phase, isNot(KPhase.peek));
+    expect(m.deck.last, KCard.n(3));
+    expect(game.lastMove, '${game.nameOf(who)} peeked and set the next cards 👀');
+  });
+
+  testWithGame<KutipKelapaGame>('a friend picks a coconut to throw away with Teh Tarik', () => KutipKelapaGame(tips: false, rng: Random(32)), (game) async {
+    game.setRules(kampung: true);
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    m.seats[who].numbers
+      ..clear()
+      ..addAll([4, 9]);
+    m.deck.add(const KCard.tehTarik());
+    game.petik();
+    expect(m.phase, KPhase.chooseCard);
+    game.update(0.6);
+    game.throwCard(9);
+    expect(m.seats[who].numbers, [4]);
+    expect(game.lastMove, '${game.nameOf(who)} threw away 9 🍵');
+  });
+
+  testWithGame<KutipKelapaGame>('two friends can finish a Kampung Rules game', () => KutipKelapaGame(tips: false, rng: Random(33)), (game) async {
+    game.changePlayers(1);
+    game.toggleSeat(1);
+    game.setRules(kampung: true);
+    game.setTarget(100);
+    game.startMatch();
+    var sawPeek = false, sawThrow = false;
+    for (var i = 0; i < 200000 && !game.isGameOver.value; i++) {
+      switch (game.screen) {
+        case KScreen.pass:
+          game.passReady();
+        case KScreen.summary:
+          game.continueRound();
+        default:
+          final m = game.match!;
+          if (m.phase == KPhase.peek && game.isFriend[m.chooser!]) {
+            sawPeek = true;
+            game.keepPeekOrder();
+          } else if (m.phase == KPhase.chooseCard && game.isFriend[m.chooser!]) {
+            sawThrow = true;
+            game.throwCard(null);
+          } else if (m.phase == KPhase.chooseTarget) {
+            if (game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+          } else if (m.canStay && game.isFriend[m.actor] && m.seats[m.actor].numbers.length >= 3) {
+            game.turun();
+          } else {
+            game.petik();
+          }
+      }
+      game.update(0.2);
+    }
+    expect(game.isGameOver.value, isTrue);
+    expect(sawPeek || sawThrow, isTrue, reason: 'a friend met a Kampung card');
+  });
 }

@@ -245,6 +245,157 @@ void drawLadder(Canvas canvas, Offset c, double size) {
   }
 }
 
+/// A cheeky monkey face.
+void drawMonkey(Canvas canvas, Offset c, double size) {
+  final r = size / 2;
+  final fur = Paint()..shader = Gradient.radial(c.translate(-r * 0.3, -r * 0.3), r * 1.5, const [Color(0xFFA1887F), Color(0xFF6D4C41), Color(0xFF3E2723)], const [0, 0.5, 1]);
+  final skin = Paint()..color = const Color(0xFFF3D2B0);
+  for (final dx in [-1.0, 1.0]) {
+    canvas.drawCircle(c.translate(dx * r * 0.82, -r * 0.1), r * 0.3, fur);
+    canvas.drawCircle(c.translate(dx * r * 0.82, -r * 0.1), r * 0.16, skin);
+  }
+  canvas.drawCircle(c, r * 0.78, fur);
+  canvas.drawOval(Rect.fromCenter(center: c.translate(0, r * 0.18), width: r * 1.1, height: r * 0.85), skin);
+  canvas.drawOval(Rect.fromCenter(center: c.translate(-r * 0.24, -r * 0.18), width: r * 0.42, height: r * 0.38), skin);
+  canvas.drawOval(Rect.fromCenter(center: c.translate(r * 0.24, -r * 0.18), width: r * 0.42, height: r * 0.38), skin);
+  final dark = Paint()..color = const Color(0xFF26160A);
+  canvas.drawCircle(c.translate(-r * 0.22, -r * 0.16), max(0.8, r * 0.09), dark);
+  canvas.drawCircle(c.translate(r * 0.22, -r * 0.16), max(0.8, r * 0.09), dark);
+  canvas.drawCircle(c.translate(-r * 0.08, r * 0.12), max(0.5, r * 0.04), dark);
+  canvas.drawCircle(c.translate(r * 0.08, r * 0.12), max(0.5, r * 0.04), dark);
+  canvas.drawArc(Rect.fromCenter(center: c.translate(0, r * 0.26), width: r * 0.5, height: r * 0.3), 0.2, pi - 0.4, false, Paint()
+    ..color = const Color(0xFF26160A)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = max(0.8, r * 0.07)
+    ..strokeCap = StrokeCap.round);
+}
+
+/// A peeking eye.
+void drawEye(Canvas canvas, Offset c, double size) {
+  final w = size, h = size * 0.56;
+  final almond = Path()
+    ..moveTo(c.dx - w / 2, c.dy)
+    ..quadraticBezierTo(c.dx, c.dy - h, c.dx + w / 2, c.dy)
+    ..quadraticBezierTo(c.dx, c.dy + h, c.dx - w / 2, c.dy)
+    ..close();
+  canvas.drawPath(almond, Paint()..color = const Color(0xFFFFFFFF));
+  canvas.save();
+  canvas.clipPath(almond);
+  canvas.drawCircle(c, h * 0.62, Paint()..shader = Gradient.radial(c, h * 0.62, const [Color(0xFF4DD0E1), Color(0xFF00695C)]));
+  canvas.drawCircle(c, h * 0.28, Paint()..color = const Color(0xFF0B1A1A));
+  canvas.drawCircle(c.translate(-h * 0.18, -h * 0.18), h * 0.12, Paint()..color = const Color(0xDDFFFFFF));
+  canvas.restore();
+  canvas.drawPath(almond, Paint()
+    ..color = const Color(0xFF1B2B2B)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = max(0.8, size * 0.05));
+  final lash = Paint()
+    ..color = const Color(0xFF1B2B2B)
+    ..strokeWidth = max(0.7, size * 0.04)
+    ..strokeCap = StrokeCap.round;
+  for (var k = -2; k <= 2; k++) {
+    final x = c.dx + k * w * 0.16;
+    final y = c.dy - h * 0.5 * (1 - (k * k) / 9) - h * 0.02;
+    canvas.drawLine(Offset(x, y), Offset(x + k * w * 0.03, y - h * 0.3), lash);
+  }
+}
+
+/// A palm trunk with a big arrow climbing it.
+void drawClimb(Canvas canvas, Offset c, double size) {
+  final trunk = Paint()
+    ..color = const Color(0xFF8D6E63)
+    ..strokeWidth = max(1.5, size * 0.2)
+    ..strokeCap = StrokeCap.round;
+  canvas.drawLine(c.translate(-size * 0.22, size * 0.5), c.translate(-size * 0.12, -size * 0.45), trunk);
+  final ring = Paint()
+    ..color = const Color(0xFF5D4037)
+    ..strokeWidth = max(0.7, size * 0.04);
+  for (var k = 0; k < 4; k++) {
+    final y = size * 0.35 - k * size * 0.24;
+    final x = -size * 0.2 + k * size * 0.025;
+    canvas.drawLine(c.translate(x - size * 0.1, y), c.translate(x + size * 0.1, y - size * 0.02), ring);
+  }
+  final arrow = Path()
+    ..moveTo(c.dx + size * 0.2, c.dy - size * 0.5)
+    ..lineTo(c.dx + size * 0.46, c.dy - size * 0.14)
+    ..lineTo(c.dx + size * 0.3, c.dy - size * 0.14)
+    ..lineTo(c.dx + size * 0.3, c.dy + size * 0.45)
+    ..lineTo(c.dx + size * 0.1, c.dy + size * 0.45)
+    ..lineTo(c.dx + size * 0.1, c.dy - size * 0.14)
+    ..lineTo(c.dx - size * 0.06, c.dy - size * 0.14)
+    ..close();
+  canvas.drawPath(arrow, Paint()..color = const Color(0xFFFFF59D));
+  canvas.drawPath(arrow, Paint()
+    ..color = const Color(0xFF827717)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = max(0.7, size * 0.04));
+}
+
+/// A woven rattan basket.
+void drawBasket(Canvas canvas, Offset c, double size) {
+  final w = size, h = size * 0.62;
+  final top = c.dy - h * 0.15;
+  canvas.drawArc(Rect.fromCenter(center: Offset(c.dx, top), width: w * 0.7, height: h * 1.3), pi, pi, false, Paint()
+    ..color = const Color(0xFF8D5A2B)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = max(1.0, size * 0.08));
+  final body = Path()
+    ..moveTo(c.dx - w / 2, top)
+    ..lineTo(c.dx + w / 2, top)
+    ..lineTo(c.dx + w * 0.36, top + h)
+    ..lineTo(c.dx - w * 0.36, top + h)
+    ..close();
+  canvas.drawPath(body, Paint()..shader = Gradient.linear(Offset(c.dx, top), Offset(c.dx, top + h), const [Color(0xFFE0B07A), Color(0xFF9C6B3A)]));
+  canvas.save();
+  canvas.clipPath(body);
+  final weave = Paint()
+    ..color = const Color(0x667A4A1E)
+    ..strokeWidth = max(0.6, size * 0.035);
+  for (var k = 1; k < 4; k++) {
+    canvas.drawLine(Offset(c.dx - w / 2, top + k * h / 4), Offset(c.dx + w / 2, top + k * h / 4), weave);
+  }
+  for (var k = -4; k <= 4; k++) {
+    canvas.drawLine(Offset(c.dx + k * w * 0.11, top), Offset(c.dx + k * w * 0.085, top + h), weave);
+  }
+  canvas.restore();
+  canvas.drawRect(Rect.fromLTWH(c.dx - w / 2, top - size * 0.03, w, size * 0.08), Paint()..color = const Color(0xFF7A4A1E));
+}
+
+/// Teh tarik being pulled from one cup to another.
+void drawTehTarik(Canvas canvas, Offset c, double size) {
+  void cup(Offset at, double s) {
+    final p = Path()
+      ..moveTo(at.dx - s * 0.5, at.dy - s * 0.5)
+      ..lineTo(at.dx + s * 0.5, at.dy - s * 0.5)
+      ..lineTo(at.dx + s * 0.38, at.dy + s * 0.5)
+      ..lineTo(at.dx - s * 0.38, at.dy + s * 0.5)
+      ..close();
+    canvas.drawPath(p, Paint()..color = const Color(0xFFF5F5F5));
+    canvas.save();
+    canvas.clipPath(p);
+    canvas.drawRect(Rect.fromLTWH(at.dx - s, at.dy - s * 0.2, s * 2, s), Paint()..color = const Color(0xFFC68A4E));
+    canvas.drawRect(Rect.fromLTWH(at.dx - s, at.dy - s * 0.3, s * 2, s * 0.14), Paint()..color = const Color(0xFFF3E0C8));
+    canvas.restore();
+    canvas.drawPath(p, Paint()
+      ..color = const Color(0xFF9E9E9E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(0.6, s * 0.06));
+  }
+
+  cup(c.translate(-size * 0.22, -size * 0.32), size * 0.38);
+  cup(c.translate(size * 0.18, size * 0.3), size * 0.44);
+  canvas.drawPath(
+    Path()
+      ..moveTo(c.dx - size * 0.05, c.dy - size * 0.42)
+      ..quadraticBezierTo(c.dx + size * 0.2, c.dy - size * 0.3, c.dx + size * 0.16, c.dy + size * 0.1),
+    Paint()
+      ..color = const Color(0xFFC68A4E)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(1.0, size * 0.07)
+      ..strokeCap = StrokeCap.round,
+  );
+}
+
 // ---- Cards ----
 
 (List<Color>, Color) _specialLook(CardKind kind) => switch (kind) {
@@ -253,6 +404,11 @@ void drawLadder(Canvas canvas, Offset c, double size) {
   CardKind.hujan => (const [Color(0xFF90CAF9), Color(0xFF1E88E5), Color(0xFF0D47A1)], const Color(0xFFFFFFFF)),
   CardKind.ribut => (const [Color(0xFFB39DDB), Color(0xFF5E35B1), Color(0xFF1A0B4A)], const Color(0xFFFFFFFF)),
   CardKind.tangga => (const [Color(0xFFA5D6A7), Color(0xFF43A047), Color(0xFF1B5E20)], const Color(0xFFFFFFFF)),
+  CardKind.monyet => (const [Color(0xFFFFCC80), Color(0xFFEF6C00), Color(0xFF7A3300)], const Color(0xFFFFFFFF)),
+  CardKind.intai => (const [Color(0xFF80DEEA), Color(0xFF00838F), Color(0xFF003F45)], const Color(0xFFFFFFFF)),
+  CardKind.laju => (const [Color(0xFFF0F4C3), Color(0xFFAFB42B), Color(0xFF5A5C00)], const Color(0xFFFFFFFF)),
+  CardKind.bakul => (const [Color(0xFFFFE0B2), Color(0xFFB98552), Color(0xFF5D3A1A)], const Color(0xFFFFFFFF)),
+  CardKind.tehTarik => (const [Color(0xFFFFAB91), Color(0xFFD84315), Color(0xFF6D1B0A)], const Color(0xFFFFFFFF)),
   CardKind.number => (const [Color(0xFFFFFBF0), Color(0xFFF7EAD0), Color(0xFFEBD6AE)], const Color(0xFF000000)),
 };
 
@@ -261,6 +417,11 @@ String _specialName(CardKind kind) => switch (kind) {
   CardKind.ribut => 'RIBUT',
   CardKind.tangga => 'TANGGA',
   CardKind.times2 => 'EMAS',
+  CardKind.monyet => 'MONYET',
+  CardKind.intai => 'INTAI',
+  CardKind.laju => 'LAJU +5',
+  CardKind.bakul => 'BAKUL',
+  CardKind.tehTarik => 'TEH TARIK',
   _ => 'BONUS',
 };
 
@@ -278,6 +439,16 @@ void _drawIcon(Canvas canvas, KCard card, Offset c, double size) {
       drawStorm(canvas, c, size * 1.2);
     case CardKind.tangga:
       drawLadder(canvas, c, size);
+    case CardKind.monyet:
+      drawMonkey(canvas, c, size);
+    case CardKind.intai:
+      drawEye(canvas, c, size * 1.1);
+    case CardKind.laju:
+      drawClimb(canvas, c, size);
+    case CardKind.bakul:
+      drawBasket(canvas, c, size * 1.05);
+    case CardKind.tehTarik:
+      drawTehTarik(canvas, c, size);
   }
 }
 
@@ -335,7 +506,8 @@ void drawCardFace(Canvas canvas, Rect r, KCard card, {bool bust = false, double 
     // A ribbon with the card's name.
     final band = Rect.fromCenter(center: r.center.translate(0, r.height * 0.3), width: w * 0.9, height: r.height * 0.16);
     canvas.drawRRect(RRect.fromRectAndRadius(band, Radius.circular(band.height * 0.3)), Paint()..color = const Color(0x55000000));
-    artText(canvas, _specialName(card.kind), band.center, size: w * 0.15, color: ink, shadow: true);
+    final name = _specialName(card.kind);
+    artText(canvas, name, band.center, size: w * (name.length > 7 ? 0.12 : 0.15), color: ink, shadow: true);
   }
 
   if (shine >= 0 && shine <= 1) {

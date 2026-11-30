@@ -1,4 +1,4 @@
-enum CardKind { number, plus, times2, hujan, ribut, tangga }
+enum CardKind { number, plus, times2, hujan, ribut, tangga, monyet, intai, laju, bakul, tehTarik }
 
 /// One card. Numbers are coconuts; plus and ×2 are bonus cards; Hujan, Ribut
 /// and Tangga are the action cards.
@@ -10,11 +10,19 @@ class KCard {
   const KCard.hujan() : this(CardKind.hujan);
   const KCard.ribut() : this(CardKind.ribut);
   const KCard.tangga() : this(CardKind.tangga);
+  const KCard.monyet() : this(CardKind.monyet);
+  const KCard.intai() : this(CardKind.intai);
+  const KCard.laju() : this(CardKind.laju);
+  const KCard.bakul() : this(CardKind.bakul);
+  const KCard.tehTarik() : this(CardKind.tehTarik);
+
+  /// The Kampung Rules cards.
+  static const List<KCard> kampungCards = [KCard.monyet(), KCard.intai(), KCard.laju(), KCard.bakul(), KCard.tehTarik()];
 
   final CardKind kind;
   final int value;
 
-  bool get isAction => kind == CardKind.hujan || kind == CardKind.ribut || kind == CardKind.tangga;
+  bool get isAction => kind != CardKind.number && kind != CardKind.plus && kind != CardKind.times2;
 
   @override
   bool operator ==(Object other) => other is KCard && other.kind == kind && other.value == value;
@@ -31,14 +39,17 @@ class KCard {
   };
 }
 
-/// The 94-card deck, unshuffled.
-List<KCard> buildDeck() => [
+/// The 94-card deck, unshuffled. [kampung] adds two of each Kampung Rules
+/// card (104 cards).
+List<KCard> buildDeck({bool kampung = false}) => [
   const KCard.n(0),
   for (var v = 1; v <= 12; v++)
     for (var i = 0; i < v; i++) KCard.n(v),
   for (final v in [2, 4, 6, 8, 10]) KCard.plus(v),
   const KCard.times2(),
   for (var i = 0; i < 3; i++) ...[const KCard.hujan(), const KCard.ribut(), const KCard.tangga()],
+  if (kampung)
+    for (var i = 0; i < 2; i++) ...KCard.kampungCards,
 ];
 
 enum SeatState { active, stayed, frozen, busted }
@@ -48,6 +59,10 @@ class KSeat {
   final List<int> numbers = [];
   final List<KCard> bonuses = [];
   bool hasTangga = false;
+  bool hasBakul = false;
+
+  /// Points from Panjat Laju climbs survived this round.
+  int extraPoints = 0;
   SeatState state = SeatState.active;
   int total = 0;
 
@@ -64,13 +79,15 @@ class KSeat {
       if (c.kind == CardKind.plus) sum += c.value;
     }
     if (sevenUnique) sum += sevenBonus;
-    return sum;
+    return sum + extraPoints;
   }
 
   void clearRound() {
     numbers.clear();
     bonuses.clear();
     hasTangga = false;
+    hasBakul = false;
+    extraPoints = 0;
     state = SeatState.active;
   }
 }
@@ -84,4 +101,9 @@ String cardHelp(KCard card) => switch (card.kind) {
   CardKind.hujan => 'Hujan: pick a player (even yourself). They bank their points now and stop for this round.',
   CardKind.ribut => 'Ribut: pick a player. They must take the next 3 cards in a row!',
   CardKind.tangga => 'Tangga: keep it. If you pick a number you already have, it saves you once.',
+  CardKind.monyet => 'Monyet: pick a player. The monkey steals their highest number that you do not have yet.',
+  CardKind.intai => 'Intai: peek at the next 3 cards and put them back in any order. The next players draw them!',
+  CardKind.laju => 'Panjat Laju: take 2 more cards right now. Survive both and you get +5.',
+  CardKind.bakul => 'Bakul: keep it. It blocks the next Monyet, Hujan or Ribut someone aims at you.',
+  CardKind.tehTarik => 'Teh Tarik: throw away one of your coconuts to lower your risk, or skip.',
 };

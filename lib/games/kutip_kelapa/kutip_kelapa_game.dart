@@ -65,9 +65,11 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static Rect seatName(int i) => Rect.fromLTWH(seatChip(i).left, seatChip(i).top, 180, 36);
   static Rect seatRole(int i) => Rect.fromLTWH(seatChip(i).left, seatChip(i).top + 36, 180, 34);
   static const List<int> targetChoices = [100, 200, 300];
-  static Rect targetButton(int k) => Rect.fromLTWH(-165 + k * 115.0, 100, 100, 46);
-  static const Rect riskButton = Rect.fromLTWH(-195, 160, 190, 44);
-  static const Rect tipsButton = Rect.fromLTWH(5, 160, 190, 44);
+  static Rect targetButton(int k) => Rect.fromLTWH(-165 + k * 115.0, 92, 100, 44);
+  static const Rect riskButton = Rect.fromLTWH(-195, 148, 190, 42);
+  static const Rect tipsButton = Rect.fromLTWH(5, 148, 190, 42);
+  static const Rect classicButton = Rect.fromLTWH(-195, 202, 190, 42);
+  static const Rect kampungButton = Rect.fromLTWH(5, 202, 190, 42);
   static const String tipsKey = 'kutip_kelapa_tips_on';
   static const String seenKey = 'kutip_kelapa_seen_tips';
 
@@ -78,7 +80,11 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   /// How long a card's help bubble stays up.
   static const double infoTime = 3.0;
   static const Rect pileRect = Rect.fromLTWH(-32, -152, 64, 88);
-  static const Rect startButton = Rect.fromLTWH(-110, 226, 220, 64);
+  static const Rect startButton = Rect.fromLTWH(-110, 262, 220, 62);
+
+  /// Where peeked card [i] of [n] sits on the Intai screen.
+  static Rect peekRect(int i, int n) => Rect.fromCenter(center: Offset((i - (n - 1) / 2) * 116.0, -70), width: 100, height: 140);
+  static const Rect keepOrderButton = Rect.fromLTWH(-110, 120, 220, 56);
   static const int maxNameLength = 10;
   static const String namesKey = 'kutip_kelapa_names';
 
@@ -106,7 +112,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   int get focusSeat {
     final m = match;
     if (m == null) return 0;
-    if (m.phase == KPhase.chooseTarget) return m.chooser!;
+    if (m.phase == KPhase.chooseTarget || m.phase == KPhase.peek || m.phase == KPhase.chooseCard) return m.chooser!;
     if (m.phase == KPhase.dealing && m.forcedSeat == null) return (m.dealer + 1) % m.players;
     return m.actor;
   }
@@ -126,6 +132,12 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   /// Points to win, chosen on the setup screen.
   int targetScore = KutipKelapa.defaultTarget;
+
+  /// Kampung Rules adds Monyet, Intai, Panjat Laju, Bakul and Teh Tarik.
+  bool kampungRules = false;
+
+  /// Intai: the peeked cards a friend has tapped so far, in draw order.
+  final List<int> peekOrder = [];
 
   /// Whether friends see their chance of falling over the Petik button.
   bool showRisk = true;
@@ -303,6 +315,12 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     });
   }
 
+  void setRules({required bool kampung}) {
+    if (screen != KScreen.setup) return;
+    kampungRules = kampung;
+    sfx(Sfx.select, volume: 0.5);
+  }
+
   void setTarget(int t) {
     if (screen != KScreen.setup || !targetChoices.contains(t)) return;
     targetScore = t;
@@ -367,7 +385,8 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     lastDraw = null;
     infoCard = null;
     infoPile = false;
-    match = KutipKelapa(players: playerCount, target: targetScore, rng: _rng);
+    match = KutipKelapa(players: playerCount, target: targetScore, kampung: kampungRules, rng: _rng);
+    peekOrder.clear();
     var style = 0;
     bots = [
       for (var i = 0; i < playerCount; i++)
@@ -420,6 +439,55 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     _wait = friendPause;
   }
 
+  /// Intai: a friend taps peeked card [i]; once all are tapped, they go
+  /// back in that order.
+  void peekTap(int i) {
+    final m = match;
+    if (m == null || m.phase != KPhase.peek || !_friendCanAct(m.chooser!)) return;
+    if (i < 0 || i >= m.peekCards.length || peekOrder.contains(i)) return;
+    peekOrder.add(i);
+    sfx(Sfx.flip, volume: 0.5);
+    if (peekOrder.length == m.peekCards.length) _finishPeek(List.of(peekOrder));
+  }
+
+  /// Intai: puts the cards back as they are.
+  void keepPeekOrder() {
+    final m = match;
+    if (m == null || m.phase != KPhase.peek || !_friendCanAct(m.chooser!)) return;
+    _finishPeek([for (var i = 0; i < m.peekCards.length; i++) i]);
+  }
+
+  void _finishPeek(List<int> order) {
+    final m = match!;
+    final who = m.chooser!;
+    _lastFriend = isFriend[who] ? who : _lastFriend;
+    m.arrangePeek(order);
+    peekOrder.clear();
+    lastMove = '${nameOf(who)} peeked and set the next cards 👀';
+    sfx(Sfx.shuffle, volume: 0.5);
+    _wait = isFriend[who] ? friendPause : botPause;
+    _updateStatus();
+  }
+
+  /// Teh Tarik: a friend throws away coconut [value], or keeps all (null).
+  void throwCard(int? value) {
+    final m = match;
+    if (m == null || m.phase != KPhase.chooseCard || !_friendCanAct(m.chooser!)) return;
+    if (value != null && !m.cardChoices.contains(value)) return;
+    _lastFriend = m.chooser;
+    _doThrow(value);
+    _wait = friendPause;
+  }
+
+  void _doThrow(int? value) {
+    final m = match!;
+    final who = m.chooser!;
+    m.throwAway(value);
+    lastMove = value == null ? '${nameOf(who)} kept all their coconuts 🍵' : '${nameOf(who)} threw away $value 🍵';
+    sfx(Sfx.pour, volume: 0.6);
+    _updateStatus();
+  }
+
   void passReady() {
     if (screen != KScreen.pass || _screenAge < inputLock) return;
     _lastFriend = passTo;
@@ -465,15 +533,25 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     String actionName(KCard c) => switch (c.kind) {
       CardKind.hujan => 'Hujan',
       CardKind.ribut => 'Ribut',
+      CardKind.monyet => 'Monyet',
+      CardKind.intai => 'Intai',
+      CardKind.laju => 'Panjat Laju',
+      CardKind.tehTarik => 'Teh Tarik',
+      CardKind.bakul => 'a Bakul',
       _ => 'a Tangga',
     };
+    final m = match!;
+    if (d.card.kind == CardKind.monyet && m.lastStolen != null) return "$n's monkey stole a ${m.lastStolen} 🐒";
+    if (m.lastBlocked) return 'A Bakul blocked $n\'s ${actionName(d.card)} 🧺';
+    if (d.card.kind == CardKind.laju && d.outcome == DrawOutcome.action) return '$n must climb 2 more! 🌴';
     return switch (d.outcome) {
       DrawOutcome.bust => '$n fell on $v! 😱',
       DrawOutcome.seven => '$n: Panjat Juara! 🎉',
       DrawOutcome.saved => "$n's Tangga saved a $v",
       DrawOutcome.tanggaKept => '$n got a Tangga 🪜',
+      DrawOutcome.kept => '$n got a Bakul 🧺',
       DrawOutcome.action => '$n drew ${actionName(d.card)}',
-      DrawOutcome.discarded => "$n's extra Tangga was discarded",
+      DrawOutcome.discarded => '$n\'s ${actionName(d.card).replaceFirst('a ', '')} had nothing to do',
       DrawOutcome.added => switch (d.card.kind) {
         CardKind.plus => '$n got +$v',
         CardKind.times2 => '$n got Kelapa Emas ×2',
@@ -497,7 +575,10 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final card = m.pendingAction;
     final from = m.chooser!;
     m.chooseTarget(seat);
-    lastMove = switch (card?.kind) {
+    lastMove = m.lastBlocked
+        ? "${nameOf(seat)}'s Bakul blocked it 🧺"
+        : switch (card?.kind) {
+      CardKind.monyet => "${nameOf(from)}'s monkey stole ${m.lastStolen} from ${nameOf(seat)} 🐒",
       CardKind.hujan => '${nameOf(from)} froze ${nameOf(seat)} 🌧️',
       CardKind.ribut => '${nameOf(from)} made ${nameOf(seat)} pick 3 ⛈️',
       CardKind.tangga => '${nameOf(from)} gave ${nameOf(seat)} a Tangga 🪜',
@@ -505,7 +586,16 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     };
     final c = panelOf(seat).center;
     final at = Vector2(c.dx, c.dy);
+    if (m.lastBlocked) {
+      sfx(Sfx.lock, volume: 0.7);
+      world.add(FloatingText('Bakul blocks! 🧺', at: at, color: const Color(0xFFFFE0B2), fontSize: 22));
+      _updateStatus();
+      return;
+    }
     switch (card?.kind) {
+      case CardKind.monyet:
+        sfx(Sfx.laugh, volume: 0.7);
+        world.add(FloatingText('🐒 Stole a ${m.lastStolen}!', at: at, color: const Color(0xFFFFCC80)));
       case CardKind.hujan:
         sfx(Sfx.rain, volume: 0.7);
         world.add(FloatingText('Hujan! ${nameOf(seat)} stops', at: at, color: const Color(0xFF90CAF9)));
@@ -546,8 +636,13 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         sfx(Sfx.powerup);
         world.add(FloatingText('Tangga saves you!', at: at, color: const Color(0xFFA5D6A7), fontSize: 26));
       case DrawOutcome.tanggaKept:
+      case DrawOutcome.kept:
         sfx(Sfx.ding, volume: 0.6);
       case DrawOutcome.action:
+        if (d.card.kind == CardKind.monyet) sfx(Sfx.laugh, volume: 0.5);
+        if (d.card.kind == CardKind.intai) sfx(Sfx.whisper, volume: 0.6);
+        if (d.card.kind == CardKind.laju) sfx(Sfx.whoosh, volume: 0.6);
+        if (d.card.kind == CardKind.tehTarik) sfx(Sfx.pour, volume: 0.6);
         if (d.card.kind == CardKind.hujan) sfx(Sfx.rain, volume: 0.5);
         if (d.card.kind == CardKind.ribut) sfx(Sfx.wind, volume: 0.5);
         if (d.card.kind == CardKind.tangga) sfx(Sfx.ding, volume: 0.5);
@@ -594,7 +689,8 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
       _toSummary();
       return;
     }
-    final who = m.phase == KPhase.chooseTarget ? m.chooser! : m.actor;
+    final choosing = m.phase == KPhase.chooseTarget || m.phase == KPhase.peek || m.phase == KPhase.chooseCard;
+    final who = choosing ? m.chooser! : m.actor;
     if (isFriend[who]) {
       if (m.phase == KPhase.dealing && m.forcedSeat == null) {
         _doHit();
@@ -613,6 +709,10 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     final bot = bots[who]!;
     if (m.phase == KPhase.chooseTarget) {
       _doPick(bot.pickTarget(m, who));
+    } else if (m.phase == KPhase.peek) {
+      _finishPeek(bot.arrangePeek(m, who));
+    } else if (m.phase == KPhase.chooseCard) {
+      _doThrow(bot.pickThrow(m, who));
     } else if (m.mustHit || bot.wantsHit(m, who)) {
       _doHit();
     } else {
@@ -633,6 +733,8 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   String _playStatus(KutipKelapa m) {
     if (m.phase == KPhase.chooseTarget) return '${nameOf(m.chooser!)}: pick a player';
+    if (m.phase == KPhase.peek) return '${nameOf(m.chooser!)} is peeking 👀';
+    if (m.phase == KPhase.chooseCard) return '${nameOf(m.chooser!)}: throw a coconut away?';
     if (m.forcedSeat != null) return '${nameOf(m.forcedSeat!)} must pick ${m.forcedLeft} more';
     if (m.phase == KPhase.dealing) return 'Round ${m.round} · dealing';
     return "Round ${m.round} · ${nameOf(m.actor)}'s turn";
@@ -660,6 +762,8 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         }
         if (riskButton.contains(p)) toggleRisk();
         if (tipsButton.contains(p)) toggleTips();
+        if (classicButton.contains(p)) setRules(kampung: false);
+        if (kampungButton.contains(p)) setRules(kampung: true);
         if (startButton.contains(p)) startMatch();
       case KScreen.pass:
         if (readyButton.contains(p)) passReady();
@@ -679,6 +783,26 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         if (m.phase == KPhase.chooseTarget) {
           for (var i = 0; i < m.players; i++) {
             if (panelOf(i).contains(p)) pickTarget(i);
+          }
+          return;
+        }
+        if (m.phase == KPhase.peek) {
+          for (var i = 0; i < m.peekCards.length; i++) {
+            if (peekRect(i, m.peekCards.length).contains(p)) peekTap(i);
+          }
+          if (keepOrderButton.contains(p)) keepPeekOrder();
+          return;
+        }
+        if (m.phase == KPhase.chooseCard) {
+          if (turunButton.contains(p)) {
+            throwCard(null);
+            return;
+          }
+          for (final (rect, card) in cardSpots) {
+            if (card.kind == CardKind.number && handPanel.contains(rect.center) && rect.inflate(4).contains(p)) {
+              throwCard(card.value);
+              return;
+            }
           }
           return;
         }
@@ -736,9 +860,35 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
         _drawSummary(canvas, g);
     }
     if (g.screen == KScreen.play) {
+      _drawPeek(canvas, g);
       _drawInfo(canvas, g);
       _drawTip(canvas, g);
     }
+  }
+
+  /// Intai: the peeked cards, big, for the friend to tap in draw order.
+  void _drawPeek(Canvas canvas, KutipKelapaGame g) {
+    final m = g.match!;
+    if (m.phase != KPhase.peek || !g.isFriend[m.chooser!]) return;
+    final view = g.camera.visibleWorldRect;
+    canvas.drawRect(view, Paint()..color = const Color(0xCC000000));
+    drawEye(canvas, const Offset(0, -250), 54);
+    artText(canvas, 'Intai! The next ${m.peekCards.length} cards', const Offset(0, -205), size: 20, color: const Color(0xFFFFE082), shadow: true);
+    artText(canvas, 'Tap them in the order they will be drawn', const Offset(0, -178), size: 14, color: const Color(0xCCFFFFFF), weight: FontWeight.w700);
+    final n = m.peekCards.length;
+    for (var i = 0; i < n; i++) {
+      final r = KutipKelapaGame.peekRect(i, n);
+      final picked = g.peekOrder.indexOf(i);
+      drawCardFace(canvas, picked >= 0 ? r.deflate(6) : r, m.peekCards[i]);
+      if (picked >= 0) {
+        canvas.drawRRect(RRect.fromRectAndRadius(r.deflate(6), const Radius.circular(12)), Paint()..color = const Color(0x66000000));
+        final badge = Offset(r.center.dx, r.top - 4);
+        canvas.drawCircle(badge, 16, Paint()..color = const Color(0xFFF9A825));
+        artText(canvas, '${picked + 1}', badge, size: 18, color: const Color(0xFF3E2723));
+      }
+    }
+    artText(canvas, '1st = next to draw', const Offset(0, 40), size: 13, color: const Color(0x99FFFFFF), weight: FontWeight.w700);
+    _button(canvas, KutipKelapaGame.keepOrderButton, 'Keep this order', fill: const Color(0xFF00838F), size: 18);
   }
 
   /// The help bubble for a tapped card or the pile.
@@ -820,6 +970,8 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     }
     _button(canvas, KutipKelapaGame.riskButton, g.showRisk ? '🎲 Risk: On' : '🎲 Risk: Off', fill: g.showRisk ? const Color(0xFF00897B) : const Color(0xFF3B4A2A), size: 16);
     _button(canvas, KutipKelapaGame.tipsButton, g.tipsOn ? '📖 Tips: On' : '📖 Tips: Off', fill: g.tipsOn ? const Color(0xFF00897B) : const Color(0xFF3B4A2A), size: 16);
+    _button(canvas, KutipKelapaGame.classicButton, '🃏 Classic', fill: g.kampungRules ? const Color(0xFF3B4A2A) : const Color(0xFF6D4C41), size: 16);
+    _button(canvas, KutipKelapaGame.kampungButton, '🐒 Kampung Rules', fill: g.kampungRules ? const Color(0xFFEF6C00) : const Color(0xFF3B4A2A), size: 15);
     _button(canvas, KutipKelapaGame.startButton, 'Start', fill: const Color(0xFFF9A825), text: const Color(0xFF3E2723), size: 24);
   }
 
@@ -850,7 +1002,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     g.cardSpots.clear();
     final m = g.match!;
     final focus = g.focusSeat;
-    final turn = m.phase == KPhase.chooseTarget ? m.chooser! : m.actor;
+    final turn = m.phase == KPhase.chooseTarget || m.phase == KPhase.peek || m.phase == KPhase.chooseCard ? m.chooser! : m.actor;
 
     // The round table: a wooden rim and green felt.
     const c = KutipKelapaGame.tableCenter;
@@ -897,6 +1049,15 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     final friendMove = g.isFriend[turn];
     if (m.phase == KPhase.chooseTarget) {
       drawCenteredText(canvas, friendMove ? '${_cardName(m.pendingAction!)}: tap a player' : '${g.nameOf(turn)} is choosing…', const Offset(0, 300), color: const Color(0xFFFFE082), size: 18);
+    } else if (m.phase == KPhase.peek) {
+      if (!friendMove) drawCenteredText(canvas, '${g.nameOf(turn)} is peeking 👀', const Offset(0, 300), color: const Color(0xFFFFE082), size: 18);
+    } else if (m.phase == KPhase.chooseCard) {
+      if (friendMove) {
+        drawCenteredText(canvas, '🍵 Tap a coconut to throw away', const Offset(-95, 300), color: const Color(0xFFFFCCBC), size: 14);
+        _button(canvas, KutipKelapaGame.turunButton, 'Keep all', fill: const Color(0xFF8D6E3F), size: 20);
+      } else {
+        drawCenteredText(canvas, '${g.nameOf(turn)} is sipping teh tarik…', const Offset(0, 300), color: const Color(0xFFFFE082), size: 18);
+      }
     } else if (m.phase == KPhase.dealing && m.forcedSeat == null) {
       drawCenteredText(canvas, 'Dealing…', const Offset(0, 300), color: const Color(0xCCFFFFFF), size: 18);
     } else if (friendMove) {
@@ -954,7 +1115,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     _leftText(canvas, g.nameOf(i), Offset(r.left + 27, r.top + 15), 12, maxWidth: 46);
     drawCenteredText(canvas, '${s.total}', Offset(r.right - 18, r.top + 14), color: const Color(0xFFFFE082), size: 14);
 
-    final cards = [for (final v in s.numbers) KCard.n(v), ...s.bonuses, if (s.hasTangga) const KCard.tangga()];
+    final cards = [for (final v in s.numbers) KCard.n(v), ...s.bonuses, if (s.hasTangga) const KCard.tangga(), if (s.hasBakul) const KCard.bakul()];
     final step = cards.length <= 5 ? 18.0 : 88 / cards.length;
     final startX = r.center.dx - (cards.length - 1) * step / 2;
     final last = g.lastDraw;
@@ -975,6 +1136,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   int _newIndex(KSeat s, KCard card) {
     if (card.kind == CardKind.number) return s.numbers.length - 1;
     if (card.kind == CardKind.tangga) return s.hasTangga ? s.numbers.length + s.bonuses.length : -1;
+    if (card.kind == CardKind.bakul) return s.hasBakul ? s.numbers.length + s.bonuses.length + (s.hasTangga ? 1 : 0) : -1;
     if (card.kind == CardKind.plus || card.kind == CardKind.times2) return s.numbers.length + s.bonuses.length - 1;
     return -1;
   }
@@ -1001,13 +1163,22 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       final bust = s.state == SeatState.busted && k == n - 1;
       final rect = Rect.fromCenter(center: center, width: cw, height: ch);
       g.cardSpots.add((rect, KCard.n(s.numbers[k])));
+      if (m.phase == KPhase.chooseCard && m.chooser == i && g.isFriend[i]) {
+        final a = 0.5 + 0.5 * sin(_time * 6);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect.inflate(4), const Radius.circular(9)),
+          Paint()
+            ..color = Color.fromRGBO(255, 138, 101, a)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        );
+      }
       final landed = last != null && last.seat == i && last.card.kind == CardKind.number && k == n - 1;
       final shine = landed ? (g.drawAge - KutipKelapaGame.flyTime) / 0.6 : -1.0;
       _flyingCard(canvas, g, rect, KCard.n(s.numbers[k]), isNew, bust: bust, shine: shine);
     }
     if (n == 0) drawCenteredText(canvas, 'No coconuts yet', Offset(0, r.top + 78), color: const Color(0x66FFFFFF), size: 14, weight: FontWeight.w600);
 
-    final extras = [...s.bonuses, if (s.hasTangga) const KCard.tangga()];
+    final extras = [...s.bonuses, if (s.hasTangga) const KCard.tangga(), if (s.hasBakul) const KCard.bakul()];
     for (var k = 0; k < extras.length; k++) {
       final center = Offset((k - (extras.length - 1) / 2) * 42.0, r.top + 140);
       final isNew = flying && k == extras.length - 1 && last.card == extras[k];
@@ -1050,6 +1221,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     CardKind.hujan => '🌧️ Hujan',
     CardKind.ribut => '⛈️ Ribut',
     CardKind.tangga => '🪜 Give the Tangga',
+    CardKind.monyet => '🐒 Monyet',
     _ => '',
   };
 

@@ -2,9 +2,9 @@ import 'dart:math';
 
 import 'kelapa_cards.dart';
 
-enum KPhase { dealing, turn, chooseTarget, roundOver, gameOver }
+enum KPhase { dealing, turn, chooseTarget, peek, chooseCard, roundOver, gameOver }
 
-enum DrawOutcome { added, bust, saved, seven, action, tanggaKept, discarded }
+enum DrawOutcome { added, bust, saved, seven, action, tanggaKept, kept, discarded }
 
 /// What one draw did: who took which card, and what happened.
 class KDraw {
@@ -19,7 +19,7 @@ class KDraw {
 /// time (a draw, a stay or a target choice) so the screen can pause between
 /// steps and pass the phone.
 class KutipKelapa {
-  KutipKelapa({required int players, this.target = defaultTarget, Random? rng})
+  KutipKelapa({required int players, this.target = defaultTarget, this.kampung = false, Random? rng})
     : _rng = rng ?? Random(),
       seats = [for (var i = 0; i < players; i++) KSeat()] {
     reset();
@@ -29,6 +29,10 @@ class KutipKelapa {
 
   /// Points needed to end the game.
   final int target;
+
+  /// Kampung Rules: the deck also has Monyet, Intai, Panjat Laju, Bakul and
+  /// Teh Tarik.
+  final bool kampung;
 
   final Random _rng;
   final List<KSeat> seats;
@@ -60,6 +64,19 @@ class KutipKelapa {
   List<int> targetChoices = [];
   KPhase _resumePhase = KPhase.turn;
 
+  /// Intai: the cards being looked at (next to be drawn first).
+  List<KCard> peekCards = [];
+
+  /// Teh Tarik: the numbers the chooser may throw away.
+  List<int> cardChoices = [];
+
+  /// The seat climbing with Panjat Laju, paid +5 if it survives.
+  int? _climbSeat;
+
+  /// What the last Monyet / attack did, for the screen to show.
+  bool lastBlocked = false;
+  int? lastStolen;
+
   int get players => seats.length;
 
   /// Whoever must act now.
@@ -79,7 +96,7 @@ class KutipKelapa {
     dealer = 0;
     round = 1;
     winners = [];
-    deck = buildDeck()..shuffle(_rng);
+    deck = buildDeck(kampung: kampung)..shuffle(_rng);
     discard = [];
     startRound();
   }
@@ -97,6 +114,9 @@ class KutipKelapa {
     chooser = null;
     pendingAction = null;
     targetChoices = [];
+    peekCards = [];
+    cardChoices = [];
+    _climbSeat = null;
     phase = KPhase.dealing;
     _current = (dealer + 1) % players;
   }
@@ -107,6 +127,7 @@ class KutipKelapa {
       discard.addAll(s.numbers.map(KCard.n));
       discard.addAll(s.bonuses);
       if (s.hasTangga) discard.add(const KCard.tangga());
+      if (s.hasBakul) discard.add(const KCard.bakul());
     }
     dealer = (dealer + 1) % players;
     round++;
@@ -129,14 +150,16 @@ class KutipKelapa {
     }
     final seat = actor;
     final forced = forcedSeat != null;
+    lastBlocked = false;
+    lastStolen = null;
     final card = _draw();
     _dealt.add(seat);
     final outcome = _take(seat, card, forced: forced);
     final draw = KDraw(seat, card, outcome);
     if (_roundDone) return draw;
     if (forced) forcedLeft--;
-    // Waiting for a target, or a Ribut just started on someone.
-    if (phase == KPhase.chooseTarget || (!forced && forcedSeat != null)) return draw;
+    // Waiting for a choice, or forced picks just started on someone.
+    if (_waiting || (!forced && forcedSeat != null)) return draw;
     _continue();
     return draw;
   }
@@ -150,6 +173,41 @@ class KutipKelapa {
 
   bool get _roundDone => phase == KPhase.roundOver || phase == KPhase.gameOver;
 
+  /// True while someone has a choice to make.
+  bool get _waiting => phase == KPhase.chooseTarget || phase == KPhase.peek || phase == KPhase.chooseCard;
+
+  /// Intai: puts the peeked cards back so [order] (indexes into [peekCards])
+  /// is the order they will be drawn. Ignored unless it's a full order.
+  void arrangePeek(List<int> order) {
+    if (phase != KPhase.peek) return;
+    final n = peekCards.length;
+    if (order.length != n || order.toSet().length != n || order.any((i) => i < 0 || i >= n)) return;
+    for (final i in order.reversed) {
+      deck.add(peekCards[i]);
+    }
+    peekCards = [];
+    chooser = null;
+    phase = _resumePhase;
+    _continue();
+  }
+
+  /// Teh Tarik: throws away one [value] from the chooser's coconuts, or
+  /// keeps them all when [value] is null.
+  void throwAway(int? value) {
+    if (phase != KPhase.chooseCard) return;
+    if (value != null && !cardChoices.contains(value)) return;
+    final s = seats[chooser!];
+    if (value != null) {
+      s.numbers.remove(value);
+      discard.add(KCard.n(value));
+    }
+    discard.add(const KCard.tehTarik());
+    cardChoices = [];
+    chooser = null;
+    phase = _resumePhase;
+    _continue();
+  }
+
   /// Picks the target for [pendingAction]. Ignored if [seat] isn't a choice.
   void chooseTarget(int seat) {
     if (phase != KPhase.chooseTarget || !targetChoices.contains(seat)) return;
@@ -160,20 +218,52 @@ class KutipKelapa {
     targetChoices = [];
     phase = _resumePhase;
     _resolve(from, card, seat);
-    if (_roundDone || (forcedSeat != null && card.kind == CardKind.ribut)) return;
+    if (_roundDone || (forcedSeat != null && card.kind == CardKind.ribut && !lastBlocked)) return;
     _continue();
   }
 
   /// Uses an action card drawn by [drawer]: picks the target at once when
-  /// there is only one choice, otherwise asks for one.
-  void _startAction(int drawer, KCard card) {
+  /// there is only one choice, otherwise asks for one. Returns false when
+  /// the card had nothing to do and was discarded.
+  bool _startAction(int drawer, KCard card) {
+    switch (card.kind) {
+      case CardKind.intai:
+        return _startPeek(drawer, card);
+      case CardKind.laju:
+        discard.add(card);
+        forcedSeat = drawer;
+        forcedLeft = 2;
+        _climbSeat = drawer;
+        return true;
+      case CardKind.tehTarik:
+        final nums = seats[drawer].numbers.toSet().toList();
+        if (nums.isEmpty) {
+          discard.add(card);
+          return false;
+        }
+        _resumePhase = phase;
+        phase = KPhase.chooseCard;
+        chooser = drawer;
+        cardChoices = nums;
+        return true;
+      default:
+        break;
+    }
+    final held = seats[drawer].numbers.toSet();
+    bool canPick(int i) => switch (card.kind) {
+      CardKind.tangga => i != drawer && !seats[i].hasTangga,
+      CardKind.monyet => i != drawer && seats[i].numbers.any((v) => !held.contains(v)),
+      _ => true,
+    };
     final choices = [
       for (var i = 0; i < players; i++)
-        if (seats[i].inRound && (card.kind != CardKind.tangga || (i != drawer && !seats[i].hasTangga))) i,
+        if (seats[i].inRound && canPick(i)) i,
     ];
     if (choices.isEmpty) {
       discard.add(card);
-    } else if (choices.length == 1) {
+      return false;
+    }
+    if (choices.length == 1) {
       _resolve(drawer, card, choices.single);
     } else {
       _resumePhase = phase;
@@ -182,9 +272,33 @@ class KutipKelapa {
       pendingAction = card;
       targetChoices = choices;
     }
+    return true;
+  }
+
+  bool _startPeek(int drawer, KCard card) {
+    discard.add(card);
+    final cards = <KCard>[];
+    while (cards.length < 3 && (deck.isNotEmpty || discard.isNotEmpty)) {
+      cards.add(_draw());
+    }
+    if (cards.isEmpty) return false;
+    _resumePhase = phase;
+    phase = KPhase.peek;
+    chooser = drawer;
+    peekCards = cards;
+    return true;
   }
 
   void _resolve(int drawer, KCard card, int target) {
+    lastBlocked = false;
+    lastStolen = null;
+    final attack = card.kind == CardKind.hujan || card.kind == CardKind.ribut || card.kind == CardKind.monyet;
+    if (attack && target != drawer && seats[target].hasBakul) {
+      seats[target].hasBakul = false;
+      discard.addAll([card, const KCard.bakul()]);
+      lastBlocked = true;
+      return;
+    }
     switch (card.kind) {
       case CardKind.hujan:
         seats[target].state = SeatState.frozen;
@@ -195,6 +309,15 @@ class KutipKelapa {
         forcedLeft = 3;
       case CardKind.tangga:
         seats[target].hasTangga = true;
+      case CardKind.monyet:
+        discard.add(card);
+        final thief = seats[drawer];
+        final victim = seats[target];
+        final value = victim.numbers.where((v) => !thief.numbers.contains(v)).reduce(max);
+        victim.numbers.remove(value);
+        thief.numbers.add(value);
+        lastStolen = value;
+        if (thief.sevenUnique) _endRound();
       default:
         break;
     }
@@ -216,6 +339,10 @@ class KutipKelapa {
         }
         s.numbers.add(card.value);
         if (s.sevenUnique) {
+          if (_climbSeat == seat) {
+            s.extraPoints += 5;
+            _climbSeat = null;
+          }
           _endRound();
           return DrawOutcome.seven;
         }
@@ -233,17 +360,25 @@ class KutipKelapa {
           _setAside.add((seat, card));
           return DrawOutcome.action;
         }
-        final before = discard.length;
-        _startAction(seat, card);
-        return discard.length > before ? DrawOutcome.discarded : DrawOutcome.action;
+        return _startAction(seat, card) ? DrawOutcome.action : DrawOutcome.discarded;
+      case CardKind.bakul:
+        if (s.hasBakul) {
+          discard.add(card);
+          return DrawOutcome.discarded;
+        }
+        s.hasBakul = true;
+        return DrawOutcome.kept;
       case CardKind.hujan:
       case CardKind.ribut:
+      case CardKind.monyet:
+      case CardKind.intai:
+      case CardKind.laju:
+      case CardKind.tehTarik:
         if (forced) {
           _setAside.add((seat, card));
-        } else {
-          _startAction(seat, card);
+          return DrawOutcome.action;
         }
-        return DrawOutcome.action;
+        return _startAction(seat, card) ? DrawOutcome.action : DrawOutcome.discarded;
     }
   }
 
@@ -255,6 +390,11 @@ class KutipKelapa {
       if (seats[f].inRound && forcedLeft > 0) return;
       forcedSeat = null;
       forcedLeft = 0;
+      final climber = _climbSeat;
+      if (climber != null) {
+        if (seats[climber].state != SeatState.busted) seats[climber].extraPoints += 5;
+        _climbSeat = null;
+      }
     }
     while (_setAside.isNotEmpty) {
       final (owner, card) = _setAside.removeAt(0);
@@ -263,7 +403,7 @@ class KutipKelapa {
         continue;
       }
       _startAction(owner, card);
-      if (phase == KPhase.chooseTarget || forcedSeat != null) return;
+      if (_roundDone || _waiting || forcedSeat != null) return;
     }
     if (!seats.any((s) => s.inRound)) {
       _endRound();

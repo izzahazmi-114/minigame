@@ -45,23 +45,62 @@ class KelapaBot {
     final choices = g.targetChoices;
     if (choices.isEmpty) return chooser;
     final others = choices.where((i) => i != chooser).toList();
+    // Attacks avoid players holding a Bakul when there's someone else.
+    final open = others.where((i) => !g.seats[i].hasBakul).toList();
+    final targets = open.isNotEmpty ? open : others;
     int? pick;
     switch (g.pendingAction?.kind) {
       case CardKind.hujan:
         if (choices.contains(chooser) && g.seats[chooser].roundScore >= 25) {
           pick = chooser;
-        } else if (others.isNotEmpty) {
-          pick = others.reduce((a, b) => g.seats[b].total > g.seats[a].total ? b : a);
+        } else if (targets.isNotEmpty) {
+          pick = targets.reduce((a, b) => g.seats[b].total > g.seats[a].total ? b : a);
         }
       case CardKind.ribut:
-        if (others.isNotEmpty) {
-          pick = others.reduce((a, b) => bustChance(g, b) > bustChance(g, a) ? b : a);
+        if (targets.isNotEmpty) {
+          pick = targets.reduce((a, b) => bustChance(g, b) > bustChance(g, a) ? b : a);
         }
+      case CardKind.monyet:
+        final mine = g.seats[chooser].numbers.toSet();
+        int loot(int i) => g.seats[i].numbers.where((v) => !mine.contains(v)).fold(0, max);
+        if (targets.isNotEmpty) pick = targets.reduce((a, b) => loot(b) > loot(a) ? b : a);
       case CardKind.tangga:
         pick = choices.reduce((a, b) => g.seats[b].total < g.seats[a].total ? b : a);
       default:
         break;
     }
     return pick ?? choices.first;
+  }
+
+  /// Intai: the order to put the peeked cards back. Sets a trap for the next
+  /// player (their duplicates first), or when alone, saves the good cards
+  /// for itself.
+  List<int> arrangePeek(KutipKelapa g, int seat) {
+    final cards = g.peekCards;
+    final order = [for (var i = 0; i < cards.length; i++) i];
+    int? next;
+    for (var k = 1; k < g.players; k++) {
+      final s = (seat + k) % g.players;
+      if (g.seats[s].inRound) {
+        next = s;
+        break;
+      }
+    }
+    bool hurts(KCard c, int who) => c.kind == CardKind.number && g.seats[who].numbers.contains(c.value);
+    final victim = next;
+    if (victim != null) {
+      order.sort((a, b) => (hurts(cards[b], victim) ? 1 : 0) - (hurts(cards[a], victim) ? 1 : 0));
+    } else {
+      order.sort((a, b) => (hurts(cards[a], seat) ? 1 : 0) - (hurts(cards[b], seat) ? 1 : 0));
+    }
+    return order;
+  }
+
+  /// Teh Tarik: which coconut to throw away, or null to keep them all.
+  /// Throws the one most likely to come up again when the risk is high.
+  int? pickThrow(KutipKelapa g, int seat) {
+    if (g.cardChoices.isEmpty || bustChance(g, seat) < 0.25) return null;
+    int copies(int v) => g.deck.where((c) => c.kind == CardKind.number && c.value == v).length;
+    return g.cardChoices.reduce((a, b) => copies(b) > copies(a) || (copies(b) == copies(a) && b > a) ? b : a);
   }
 }
