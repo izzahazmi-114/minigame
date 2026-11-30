@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../games/baling_selipar/baling_selipar_game.dart';
+import '../games/batik_painter/batik_painter_game.dart';
 import '../games/big_two/big_two_game.dart';
 import '../games/block_puzzle/block_puzzle_game.dart';
 import '../games/gasing/gasing_game.dart';
 import '../games/kampung_defence/kampung_defence_game.dart';
 import '../games/kampung_defence/td_logic.dart';
 import '../games/sea_battle/sea_battle_game.dart';
+import '../games/monsoon_run/monsoon_run_game.dart';
 import '../games/make24/make24_game.dart';
 import '../games/code_breaker/code_breaker_game.dart';
 import '../games/echo_lights/echo_lights_game.dart';
@@ -37,6 +39,8 @@ import '../games/draw_bridge/draw_bridge_game.dart';
 import '../games/draw_it_out/draw_it_out_game.dart';
 import '../games/matchstick/match_logic.dart';
 import '../games/matchstick/matchstick_game.dart';
+import '../games/lompat_getah/getah_logic.dart';
+import '../games/lompat_getah/lompat_getah_game.dart';
 import '../games/maze_runner/maze_runner_game.dart';
 import '../games/dungeon_dash/dungeon_dash_game.dart';
 import '../games/fishing_pond/fishing_pond_game.dart';
@@ -674,6 +678,68 @@ final List<_Entry> _malaysianGames = [
     build: (e) {
       final game = KampungDefenceGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Wave', '${game.td.wave}/${TdGame.totalWaves}'), ('Kills', '${game.td.kills}')]));
+    },
+  ),
+  _Entry(
+    title: 'Batik Painter',
+    subtitle: 'Drop the dye and stop it right at the wax line. Too long and it bleeds!',
+    icon: Icons.brush,
+    colors: const [Color(0xFF8E3B46), Color(0xFF2B1B3D)],
+    scoreKey: 'batik_painter',
+    howToPlay: "Hold on a section to spread the dye. Let go when it's full.",
+    tips: const [
+      'Let go between 85% and full. Close to full scores a Perfect.',
+      'Hold too long and the dye bleeds over the wax. You lose a life.',
+      'Finish the cloth before the timer runs out.',
+      'Later cloths have more sections and faster dye.',
+    ],
+    build: (e) {
+      final game = BatikPainterGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Cloths', '${game.batik.clothsDone}'), ('Perfect', '${game.batik.perfects}')]));
+    },
+  ),
+  _Entry(
+    title: 'Lompat Getah',
+    subtitle: 'Jump the rubber band as it goes up from ankle to hands up. Play solo or take turns with a friend.',
+    icon: Icons.sports_gymnastics,
+    colors: const [Color(0xFFE0A030), Color(0xFF3B2A1A)],
+    scoreKey: 'lompat_getah',
+    howToPlay: 'Hold to charge, let go at the mark to jump',
+    tips: const [
+      'Your power swings up and down. Let go when it is above the line.',
+      'Jump from the mark on the ground. Too early or too late and you hit the band.',
+      'You get 2 tries at each height.',
+      '2 Players: take turns. Miss both tries and you are out.',
+    ],
+    build: (e) {
+      final game = LompatGetahGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats(
+          game.getah.mode == GetahMode.solo
+              ? [('Cleared', '${game.getah.levelsCleared}'), ('First try', '${game.getah.firstTryClears}')]
+              : [('Winner', game.getah.winner == null ? '-' : game.nameOf(game.getah.winner!)), ('Height', levelName(game.getah.level))],
+        ),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Monsoon Run',
+    subtitle: 'The flood is rising! Jump across the rooftops and stay out of the water.',
+    icon: Icons.water,
+    colors: const [Color(0xFF3A6EA5), Color(0xFF1B2A3A)],
+    scoreKey: 'monsoon_run',
+    howToPlay: 'Tap to jump. Hold for a higher jump.',
+    tips: const [
+      'Low roofs go under as the water rises. Aim for the high ones.',
+      'Grab kuih for bonus points.',
+      'An umbrella floats you out of the water once.',
+      'The run gets faster the further you go.',
+    ],
+    build: (e) {
+      final game = MonsoonRunGame();
+      return e.screen(game, results: () => _ResultStats([('Distance', '${game.run.meters} m'), ('Kuih', '${game.run.kuihEaten}')]));
     },
   ),
 ];
