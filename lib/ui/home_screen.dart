@@ -1060,29 +1060,6 @@ final List<_Entry> _classicGames = [
     },
   ),
   _Entry(
-    title: 'Hot Potato',
-    subtitle: 'A party game for 2 to 8. Shout an answer, tap the potato and pass the phone before it explodes!',
-    icon: Icons.local_fire_department,
-    colors: const [Color(0xFFFF7A2F), Color(0xFF2A1B3D)],
-    scoreKey: 'hot_potato',
-    howToPlay: 'Shout an answer, tap the potato until the dots fill, then pass the phone',
-    tips: const [
-      'Sit in a circle. The potato always goes to the next player.',
-      'Shout an answer to the prompt while you tap.',
-      'The potato jumps after every tap, so keep your eyes on it.',
-      'The fuse is hidden. Faster ticking means it’s close!',
-      'Get burned 3 times and you’re out. Last one standing wins.',
-    ],
-    build: (e) {
-      final game = HotPotatoGame();
-      return e.screen(
-        game,
-        hud: StatusPill(game.status),
-        results: () => _ResultStats([('Winner', game.match.winner == null ? '-' : game.nameOf(game.match.winner!)), ('Passes', '${game.match.passes}')]),
-      );
-    },
-  ),
-  _Entry(
     title: 'Big Two',
     subtitle: 'Cap Sa against three computers. Beat the cards on the table and empty your hand first.',
     icon: Icons.style,
@@ -1116,34 +1093,6 @@ final List<_Entry> _classicGames = [
     build: (e) {
       final game = SeaBattleGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Shots', '${game.shots}'), ('Hits', '${game.hitsMade}')]));
-    },
-  ),
-  _Entry(
-    title: 'Kutip Kelapa',
-    subtitle: 'Pick coconuts or climb down. Pick the same number twice and you fall! Play with friends on one phone.',
-    icon: Icons.forest,
-    colors: const [Color(0xFF6D8B3A), Color(0xFF2E3B1F)],
-    scoreKey: 'kutip_kelapa',
-    howToPlay: 'Petik to take a coconut, Turun to bank your points',
-    tips: const [
-      'Two of the same number and you fall: 0 points this round.',
-      'Collect 7 different numbers for a +15 bonus.',
-      'Hujan stops a player, Ribut makes them pick 3, Tangga saves you once.',
-      'Pass the phone when it says so. First to 200 wins!',
-    ],
-    build: (e) {
-      final game = KutipKelapaGame();
-      return e.screen(
-        game,
-        hud: StatusPill(game.status),
-        results: () {
-          final m = game.match;
-          return _ResultStats([
-            ('Winner', m == null || m.winners.isEmpty ? '-' : m.winners.map(game.nameOf).join(' & ')),
-            ('Top score', m == null ? '-' : '${m.seats.map((s) => s.total).reduce((a, b) => a > b ? a : b)}'),
-          ]);
-        },
-      );
     },
   ),
 ];
@@ -1812,10 +1761,73 @@ final List<_Entry> _brainPuzzles = [
 ];
 
 /// Every game, for counting best scores.
-List<_Entry> get _allGames => [..._games, ..._malaysianGames, ..._classicGames, ..._lastCardVariants, ..._brainPuzzles];
+/// Games for a group passing one phone round, shown on the Friends tab.
+final List<_Entry> _passPhoneGames = [
+  _Entry(
+    title: 'Kutip Kelapa',
+    subtitle: 'Pick coconuts or climb down. Pick the same number twice and you fall! Play with friends on one phone.',
+    icon: Icons.forest,
+    colors: const [Color(0xFF6D8B3A), Color(0xFF2E3B1F)],
+    scoreKey: 'kutip_kelapa',
+    howToPlay: 'Petik to take a coconut, Turun to bank your points',
+    tips: const [
+      'Two of the same number and you fall: 0 points this round.',
+      'Collect 7 different numbers for a +15 bonus.',
+      'Hujan stops a player, Ribut makes them pick 3, Tangga saves you once.',
+      'Pass the phone when it says so. First to 200 wins!',
+    ],
+    build: (e) {
+      final game = KutipKelapaGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () {
+          final m = game.match;
+          return _ResultStats([
+            ('Winner', m == null || m.winners.isEmpty ? '-' : m.winners.map(game.nameOf).join(' & ')),
+            ('Top score', m == null ? '-' : '${m.seats.map((s) => s.total).reduce((a, b) => a > b ? a : b)}'),
+          ]);
+        },
+      );
+    },
+  ),
+  _Entry(
+    title: 'Hot Potato',
+    subtitle: 'A party game for 2 to 8. Shout an answer, tap the potato and pass the phone before it explodes!',
+    icon: Icons.local_fire_department,
+    colors: const [Color(0xFFFF7A2F), Color(0xFF2A1B3D)],
+    scoreKey: 'hot_potato',
+    howToPlay: 'Shout an answer, tap the potato until the dots fill, then pass the phone',
+    tips: const [
+      'Sit in a circle. The potato always goes to the next player.',
+      'Shout an answer to the prompt while you tap.',
+      'The potato jumps after every tap, so keep your eyes on it.',
+      'The fuse is hidden. Faster ticking means it’s close!',
+      'Get burned 3 times and you’re out. Last one standing wins.',
+    ],
+    build: (e) {
+      final game = HotPotatoGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([('Winner', game.match.winner == null ? '-' : game.nameOf(game.match.winner!)), ('Passes', '${game.match.passes}')]),
+      );
+    },
+  ),
+];
+
+/// Games two people can play face to face on one phone. They live in the
+/// Games tab too, so they're found by title.
+const List<String> _faceToFaceTitles = ['Air Hockey', 'Reaction Duel', 'Four in a Row', 'Ultimate Tic-Tac-Toe', 'Lompat Getah'];
+
+List<_Entry> get _faceToFaceGames => [
+  for (final t in _faceToFaceTitles) [..._games, ..._malaysianGames, ..._classicGames].firstWhere((e) => e.title == t),
+];
+
+List<_Entry> get _allGames => [..._games, ..._malaysianGames, ..._classicGames, ..._lastCardVariants, ..._brainPuzzles, ..._passPhoneGames];
 
 /// The three sections of the home screen.
-enum HomeTab { games, mystery, cooking }
+enum HomeTab { games, mystery, cooking, friends }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1840,6 +1852,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   bool get _stories => _tab == HomeTab.mystery;
   bool get _cooking => _tab == HomeTab.cooking;
+  bool get _friends => _tab == HomeTab.friends;
 
   @override
   void initState() {
@@ -1869,6 +1882,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       HomeTab.mystery => Sfx.creak,
       HomeTab.cooking => Sfx.pop,
       HomeTab.games => Sfx.select,
+      HomeTab.friends => Sfx.cheer,
     }, volume: 0.6);
     setState(() => _tab = tab);
     try {
@@ -1889,15 +1903,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           HomeTab.mystery => const Color(0xFF8E1B1B),
           HomeTab.cooking => const Color(0xFFE8833A),
           HomeTab.games => const Color(0xFF5B4BD6),
+          HomeTab.friends => const Color(0xFF00897B),
         },
         selectedForegroundColor: Colors.white,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        visualDensity: VisualDensity.compact,
       ),
-      segments: const [
-        ButtonSegment(value: HomeTab.games, label: Text('Games'), icon: Icon(Icons.sports_esports)),
-        ButtonSegment(value: HomeTab.mystery, label: Text('Mystery'), icon: Icon(Icons.search)),
-        ButtonSegment(value: HomeTab.cooking, label: Text('Cooking'), icon: Icon(Icons.restaurant)),
+      segments: [
+        for (final (tab, label, icon) in const [
+          (HomeTab.games, 'Games', Icons.sports_esports),
+          (HomeTab.mystery, 'Mystery', Icons.search),
+          (HomeTab.cooking, 'Cooking', Icons.restaurant),
+          (HomeTab.friends, 'Friends', Icons.groups),
+        ])
+          ButtonSegment(
+            value: tab,
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+            // Only the chosen tab shows its icon, so four fit on a phone.
+            icon: _tab == tab ? Icon(icon, size: 18) : null,
+          ),
       ],
       selected: {_tab},
       onSelectionChanged: (s) => _setTab(s.first),
@@ -1969,6 +1995,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     StoriesHome()
                   else if (_cooking)
                     const RecipeBook()
+                  else if (_friends)
+                    ..._friendSections()
                   else
                     ..._sections(),
                 ],
@@ -2008,15 +2036,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Every group of games: an optional heading, then a two-column grid of
   /// square cards so plenty fit on screen at once.
-  List<Widget> _sections() {
-    const groups = <(String?, String?)>[
+  List<Widget> _sections() => _gameGrids(
+    const [
       (null, null),
       ('Permainan Malaysia', 'Traditional games and kampung favourites'),
       ('Board & Puzzle Classics', 'Favourites played all over the world'),
       ('Last Card Variations', 'Same cards, wilder rules'),
       ('Brain Puzzles', 'Think, draw, solve'),
-    ];
-    final lists = [_games, _malaysianGames, _classicGames, _lastCardVariants, _brainPuzzles];
+    ],
+    [_games, _malaysianGames, _classicGames, _lastCardVariants, _brainPuzzles],
+  );
+
+  List<Widget> _friendSections() => _gameGrids(
+    const [
+      ('Pass the phone', 'For 2 to 8 friends taking turns on one phone'),
+      ('Face to face', 'Two players, one phone between you'),
+    ],
+    [_passPhoneGames, _faceToFaceGames],
+  );
+
+  /// Titled grids of game cards, one per group.
+  List<Widget> _gameGrids(List<(String?, String?)> groups, List<List<_Entry>> lists) {
     var n = 1;
     final out = <Widget>[];
     for (var g = 0; g < groups.length; g++) {
@@ -2050,12 +2090,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             HomeTab.mystery => const [Color(0xFFFFFFFF), Color(0xFFE05A47)],
             HomeTab.cooking => const [Color(0xFFFFFFFF), Color(0xFFFFC97A)],
             HomeTab.games => const [Color(0xFFFFFFFF), Color(0xFFC9B8FF)],
+            HomeTab.friends => const [Color(0xFFFFFFFF), Color(0xFF8FE3CF)],
           }).createShader(r),
           child: Text(
             switch (_tab) {
               HomeTab.mystery => 'Mystery Stories',
               HomeTab.cooking => 'Cooking Stories',
               HomeTab.games => 'Mini Games',
+              HomeTab.friends => 'Play Together',
             },
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900, letterSpacing: -0.5),
@@ -2067,6 +2109,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             HomeTab.mystery => 'Scary cases to solve',
             HomeTab.cooking => 'Cosy recipes from Nenek’s kitchen',
             HomeTab.games => '${_allGames.length} games · pick one',
+            HomeTab.friends => 'Grab your friends, one phone is enough',
           },
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white70, fontSize: 16),
