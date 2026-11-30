@@ -192,4 +192,21 @@ void main() {
     expect(game.getah.winner, 0);
     expect(game.isGameOver.value, isTrue);
   });
+
+  testWithGame<LompatGetahGame>('a finger held through the result pause starts charging', LompatGetahGame.new, (game) async {
+    game.startMode(GetahMode.solo);
+    game.getah
+      ..runnerX = 0
+      ..charging = true
+      ..power = 0.6;
+    game.onRelease();
+    expect(game.lastResult, JumpResult.cleared);
+    game.onPress();
+    expect(game.getah.charging, isFalse);
+    for (var i = 0; i < 60; i++) {
+      game.update(1 / 60);
+    }
+    expect(game.lastResult, isNull);
+    expect(game.getah.charging, isTrue);
+  });
 }

@@ -27,6 +27,10 @@ class BatikPainterGame extends FlameGame with TapCallbacks, MiniGame<World> {
   final BatikPainter batik;
   final ValueNotifier<String> status = ValueNotifier('');
   int _scored = 0;
+  double _overTime = 0;
+
+  /// How long the last mistake shows before the game ends.
+  static const double endPause = 0.9;
 
   @override
   String get scoreKey => 'batik_painter';
@@ -48,6 +52,7 @@ class BatikPainterGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void resetGame() {
     batik.reset();
     _scored = 0;
+    _overTime = 0;
     _updateStatus();
   }
 
@@ -109,6 +114,12 @@ class BatikPainterGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void update(double dt) {
     super.update(dt);
     if (isGameOver.value) return;
+    if (batik.over) {
+      // Let the last bleed or "Time's up!" show before the game-over panel.
+      _overTime += dt;
+      if (_overTime >= endPause) endGame();
+      return;
+    }
     final bleeding = batik.active;
     for (final e in batik.step(min(dt, 1 / 30))) {
       switch (e) {
@@ -132,7 +143,6 @@ class BatikPainterGame extends FlameGame with TapCallbacks, MiniGame<World> {
     }
     _syncScore();
     _updateStatus();
-    if (batik.over) endGame();
   }
 }
 

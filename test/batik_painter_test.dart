@@ -141,6 +141,9 @@ void main() {
         game.update(1 / 60);
       }
     }
+    for (var i = 0; i < 60; i++) {
+      game.update(1 / 60);
+    }
     expect(game.isGameOver.value, isTrue);
     game.pressAt(game.batik.sections.last.center);
     expect(game.batik.active, isNull);
@@ -148,5 +151,19 @@ void main() {
     expect(game.batik.lives, 3);
     expect(game.batik.cloth, 1);
     expect(game.score.value, 0);
+  });
+
+  testWithGame<BatikPainterGame>('the last bleed shows before the game ends', () => BatikPainterGame(rng: Random(8)), (game) async {
+    game.batik.lives = 1;
+    game.pressAt(game.batik.sections.first.center);
+    for (var i = 0; i < 400 && game.batik.active != null; i++) {
+      game.update(1 / 60);
+    }
+    expect(game.batik.over, isTrue);
+    expect(game.isGameOver.value, isFalse);
+    for (var i = 0; i < 60; i++) {
+      game.update(1 / 60);
+    }
+    expect(game.isGameOver.value, isTrue);
   });
 }

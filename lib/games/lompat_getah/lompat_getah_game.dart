@@ -40,6 +40,10 @@ class LompatGetahGame extends FlameGame with TapCallbacks, MiniGame<World> {
   int lastPlayer = 0;
   int lastLevel = 0;
   bool _swallowRelease = false;
+
+  /// True while a finger is on the screen, so a press held through the
+  /// result pause still starts the next charge.
+  bool _fingerDown = false;
   int _scored = 0;
   double _tickTime = 0;
 
@@ -101,7 +105,12 @@ class LompatGetahGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   @override
   void onPress() {
+    _fingerDown = true;
     if (_busy || _swallowRelease) return;
+    _startCharge();
+  }
+
+  void _startCharge() {
     getah.press();
     _tickTime = 0;
     sfx(Sfx.tick, volume: 0.4);
@@ -109,6 +118,7 @@ class LompatGetahGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   @override
   void onRelease() {
+    _fingerDown = false;
     if (_swallowRelease) {
       _swallowRelease = false;
       return;
@@ -192,6 +202,7 @@ class LompatGetahGame extends FlameGame with TapCallbacks, MiniGame<World> {
         }
         if (newLevel) sfx(Sfx.cheer, volume: 0.5);
         _updateStatus();
+        if (_fingerDown && !_swallowRelease && !paused) _startCharge();
       }
       return;
     }
