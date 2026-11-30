@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/sound.dart';
 import 'werewolf_logic.dart';
+import 'werewolf_reveal.dart';
 import 'werewolf_setup.dart';
 import 'werewolf_style.dart';
 
@@ -38,9 +39,7 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
   Widget build(BuildContext context) {
     final body = switch (_stage) {
       _Stage.setup => WerewolfSetup(onStart: _start, setup: _setup, options: _options),
-      _Stage.reveal => Center(
-        child: Text('Pass the phone to ${_game!.players.first.name}', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
-      ),
+      _Stage.reveal => WerewolfReveal(game: _game!, onDone: () => setState(() => _stage = _Stage.play)),
       _Stage.play => const SizedBox(),
     };
     return Scaffold(

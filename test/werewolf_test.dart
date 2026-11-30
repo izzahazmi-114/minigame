@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/werewolf/werewolf_reveal.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
 import 'package:minigame/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -292,6 +293,57 @@ void main() {
       await t.tap(find.text('Friends'));
       await t.pump(const Duration(seconds: 1));
       expect(find.text('Werewolf'), findsOneWidget);
+    });
+  });
+
+  group('Werewolf role reveal', () {
+    Future<void> pumpReveal(WidgetTester t, WerewolfGame g, VoidCallback onDone) async {
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: WerewolfReveal(game: g, onDone: onDone))));
+      await t.pump();
+    }
+
+    Future<void> hold(WidgetTester t, void Function() whileHeld) async {
+      final gesture = await t.startGesture(t.getCenter(find.byKey(const Key('ww_hold'))));
+      await t.pump();
+      whileHeld();
+      await gesture.up();
+      await t.pump();
+    }
+
+    testWidgets('each player sees their role only while holding', (t) async {
+      final g = WerewolfGame.dealt(['A', 'B', 'C', 'D', 'E'], const [Role.werewolf, Role.seer, Role.doctor, Role.villager, Role.villager]);
+      var done = false;
+      await pumpReveal(t, g, () => done = true);
+      expect(find.text('Pass the phone to A'), findsOneWidget);
+      expect(find.text('Werewolf'), findsNothing);
+      await t.tap(find.byKey(const Key('ww_im')));
+      await t.pump();
+      expect(find.text('Werewolf'), findsNothing);
+      expect(find.byKey(const Key('ww_got_it')), findsNothing, reason: 'look first');
+      await hold(t, () => expect(find.text('Werewolf'), findsOneWidget));
+      expect(find.text('Werewolf'), findsNothing, reason: 'hidden again after letting go');
+      await t.tap(find.byKey(const Key('ww_got_it')));
+      await t.pump();
+      expect(find.text('Pass the phone to B'), findsOneWidget);
+      for (final (name, role) in [('B', 'Seer'), ('C', 'Doctor'), ('D', 'Villager'), ('E', 'Villager')]) {
+        expect(find.text('Pass the phone to $name'), findsOneWidget);
+        await t.tap(find.byKey(const Key('ww_im')));
+        await t.pump();
+        await hold(t, () => expect(find.text(role), findsOneWidget));
+        await t.tap(find.byKey(const Key('ww_got_it')));
+        await t.pump();
+      }
+      expect(done, isFalse);
+      await t.tap(find.byKey(const Key('ww_back_to_narrator')));
+      expect(done, isTrue);
+    });
+
+    testWidgets('werewolves see their pack', (t) async {
+      final g = WerewolfGame.dealt(['A', 'B', 'C', 'D', 'E'], const [Role.werewolf, Role.werewolf, Role.villager, Role.villager, Role.villager]);
+      await pumpReveal(t, g, () {});
+      await t.tap(find.byKey(const Key('ww_im')));
+      await t.pump();
+      await hold(t, () => expect(find.text('Your pack: B'), findsOneWidget));
     });
   });
 }
