@@ -54,12 +54,16 @@ class WSky extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: day ? const [Color(0xFFFFC371), Color(0xFFE07A3C), Color(0xFF6D3A1F)] : const [Color(0xFF05061A), WColors.night, WColors.nightLight],
+          colors: day
+              ? const [Color(0xFFFFC371), Color(0xFFE07A3C), Color(0xFF6D3A1F)]
+              : const [Color(0xFF05061A), WColors.night, WColors.nightLight],
         ),
       ),
       child: Stack(
         children: [
-          Positioned.fill(child: CustomPaint(painter: _SkyPainter(day: day))),
+          Positioned.fill(
+            child: CustomPaint(painter: _SkyPainter(day: day)),
+          ),
           child,
         ],
       ),
@@ -83,15 +87,33 @@ class _SkyPainter extends CustomPainter {
     }
     final rng = Random(11);
     for (var i = 0; i < 70; i++) {
-      final p = Offset(rng.nextDouble() * size.width, rng.nextDouble() * size.height * 0.6);
-      canvas.drawCircle(p, 0.5 + rng.nextDouble() * 1.2, Paint()..color = Colors.white.withValues(alpha: 0.25 + rng.nextDouble() * 0.5));
+      final p = Offset(
+        rng.nextDouble() * size.width,
+        rng.nextDouble() * size.height * 0.6,
+      );
+      canvas.drawCircle(
+        p,
+        0.5 + rng.nextDouble() * 1.2,
+        Paint()
+          ..color = Colors.white.withValues(
+            alpha: 0.25 + rng.nextDouble() * 0.5,
+          ),
+      );
     }
     // Tucked into the corner, behind the app bar, so it never covers text.
     final moon = Offset(size.width - 34, 34);
     canvas.drawCircle(moon, 40, Paint()..color = const Color(0x22FFF1C1));
     canvas.drawCircle(moon, 22, Paint()..color = WColors.moon);
-    canvas.drawCircle(moon.translate(-6, -4), 4, Paint()..color = const Color(0x22000000));
-    canvas.drawCircle(moon.translate(7, 6), 3, Paint()..color = const Color(0x22000000));
+    canvas.drawCircle(
+      moon.translate(-6, -4),
+      4,
+      Paint()..color = const Color(0x22000000),
+    );
+    canvas.drawCircle(
+      moon.translate(7, 6),
+      3,
+      Paint()..color = const Color(0x22000000),
+    );
     // Pine trees along the bottom.
     final tree = Paint()..color = const Color(0xFF070918);
     for (var x = -20.0; x < size.width + 40; x += 46) {
@@ -129,22 +151,68 @@ class RoleCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.95), Color.lerp(c, Colors.black, 0.55)!]),
-        border: Border.all(color: WColors.moon.withValues(alpha: 0.8), width: 3),
-        boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 24, offset: Offset(0, 10))],
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            c.withValues(alpha: 0.95),
+            Color.lerp(c, Colors.black, 0.55)!,
+          ],
+        ),
+        border: Border.all(
+          color: WColors.moon.withValues(alpha: 0.8),
+          width: 3,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x88000000),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(roleEmoji(role), style: const TextStyle(fontSize: 78)),
           const SizedBox(height: 8),
-          Text(role.title, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
-          Text(teamName(role.team), style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w700)),
+          Text(
+            role.title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 34,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Text(
+            teamName(role.team),
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 14),
-          Text(role.power, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.35)),
+          Text(
+            role.power,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              height: 1.35,
+            ),
+          ),
           if (extra != null) ...[
             const SizedBox(height: 12),
-            Text(extra!, textAlign: TextAlign.center, style: const TextStyle(color: WColors.moon, fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(
+              extra!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: WColors.moon,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ],
         ],
       ),
@@ -154,7 +222,13 @@ class RoleCard extends StatelessWidget {
 
 /// A big rounded button used across the Werewolf screens.
 class WButton extends StatelessWidget {
-  const WButton({super.key, required this.label, required this.onPressed, this.color = const Color(0xFF5C6BC0), this.icon});
+  const WButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.color = const Color(0xFF5C6BC0),
+    this.icon,
+  });
 
   final String label;
   final VoidCallback? onPressed;
@@ -170,7 +244,9 @@ class WButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: color,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
           textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
         ),
         onPressed: onPressed,

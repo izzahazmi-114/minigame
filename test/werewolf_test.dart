@@ -461,16 +461,95 @@ void main() {
       expect(find.text('The village wins!'), findsOneWidget);
     });
 
-    testWidgets('leaving mid-game asks first', (t) async {
-      await pumpPlay(t, WerewolfGame.dealt(names, roles));
-      final ctx = t.element(find.byType(WerewolfPlay));
-      Navigator.of(ctx).maybePop();
+
+  });
+
+  group('Werewolf leaving and replaying', () {
+    setUp(() => SharedPreferences.setMockInitialValues({
+      'werewolf_names': ['Ali', 'Bob', 'Cai', 'Dee', 'Eve'],
+    }));
+
+    /// Opens Werewolf as its own page, like the home screen does.
+    Future<void> openGame(WidgetTester t) async {
+      await t.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (ctx) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const WerewolfScreen())),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> startGame(WidgetTester t) async {
+      final start = find.byKey(const Key('ww_start'));
+      await t.scrollUntilVisible(start, 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+      await t.tap(start);
       await t.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> pressBack(WidgetTester t) async {
+      await t.binding.handlePopRoute();
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('back during the role reveal asks first', (t) async {
+      await openGame(t);
+      await startGame(t);
+      expect(find.byType(WerewolfReveal), findsOneWidget);
+      await pressBack(t);
       expect(find.text('Quit this game?'), findsOneWidget);
       await t.tap(find.text('Keep playing'));
       await t.pump(const Duration(milliseconds: 300));
+      expect(find.byType(WerewolfReveal), findsOneWidget);
+      await pressBack(t);
+      await pressBack(t); // back again closes the question: same as Keep playing
       expect(find.text('Quit this game?'), findsNothing);
+      expect(find.byType(WerewolfReveal), findsOneWidget);
+    });
+
+    testWidgets('back during the narrator\'s turn asks first, and Quit leaves', (t) async {
+      await openGame(t);
+      await startGame(t);
+      for (var i = 0; i < 5; i++) {
+        await t.tap(find.byKey(const Key('ww_im')));
+        await t.pump();
+        final g = await t.startGesture(t.getCenter(find.byKey(const Key('ww_hold'))));
+        await t.pump();
+        await g.up();
+        await t.pump();
+        await t.tap(find.byKey(const Key('ww_got_it')));
+        await t.pump();
+      }
+      await t.tap(find.byKey(const Key('ww_back_to_narrator')));
+      await t.pump();
       expect(find.byType(WerewolfPlay), findsOneWidget);
+      await pressBack(t);
+      expect(find.text('Quit this game?'), findsOneWidget);
+      await t.tap(find.text('Quit'));
+      await t.pumpAndSettle();
+      expect(find.byType(WerewolfScreen), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('setup itself can be left freely', (t) async {
+      await openGame(t);
+      await pressBack(t);
+      await t.pumpAndSettle();
+      expect(find.byType(WerewolfScreen), findsNothing);
+    });
+
+    testWidgets('new players get the right werewolf count again', (t) async {
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: WerewolfSetup(onStart: (a, b, c) {}, setup: RoleSetup()..wolves = 2))));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('5 players'), findsOneWidget);
+      expect(find.text('1 werewolf'), findsOneWidget);
     });
   });
 }

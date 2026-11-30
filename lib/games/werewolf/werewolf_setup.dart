@@ -56,7 +56,10 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
   final TextEditingController _field = TextEditingController();
   late final RoleSetup _setup = widget.setup ?? RoleSetup();
   late final WOptions _options = widget.options ?? WOptions();
-  late bool _wolvesChosen = widget.setup != null;
+
+  /// True once the narrator changes the werewolf count here. Coming back
+  /// for new players starts from the default again.
+  bool _wolvesChosen = false;
   String? _problem;
 
   /// A problem with the name just typed, shown under the name box.
@@ -275,7 +278,15 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
           if (_nameProblem != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_nameProblem!, key: const Key('ww_name_problem'), style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 15, fontWeight: FontWeight.w800)),
+              child: Text(
+                _nameProblem!,
+                key: const Key('ww_name_problem'),
+                style: const TextStyle(
+                  color: Color(0xFFFF8A80),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           const SizedBox(height: 10),
           Wrap(

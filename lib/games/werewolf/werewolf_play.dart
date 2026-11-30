@@ -8,12 +8,31 @@ import 'werewolf_setup.dart';
 import 'werewolf_style.dart';
 
 /// What the narrator's screen is showing.
-enum _View { nightIntro, nightStep, seerAnswer, closeEyes, wake, news, hunter, shot, talk, vote, voted, over }
+enum _View {
+  nightIntro,
+  nightStep,
+  seerAnswer,
+  closeEyes,
+  wake,
+  news,
+  hunter,
+  shot,
+  talk,
+  vote,
+  voted,
+  over,
+}
 
 /// The narrator's screen: what to say aloud, and who to tap, through every
 /// night and day until a side wins.
 class WerewolfPlay extends StatefulWidget {
-  const WerewolfPlay({super.key, required this.game, required this.options, required this.onPlayAgain, required this.onNewPlayers});
+  const WerewolfPlay({
+    super.key,
+    required this.game,
+    required this.options,
+    required this.onPlayAgain,
+    required this.onNewPlayers,
+  });
 
   final WerewolfGame game;
   final WOptions options;
@@ -108,10 +127,15 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     g.chooseNight(seat);
     _closing = step;
     Sound.play(Sfx.tap, volume: 0.5);
-    _go(step == NightStep.seer && seat != null ? _View.seerAnswer : _View.closeEyes);
+    _go(
+      step == NightStep.seer && seat != null
+          ? _View.seerAnswer
+          : _View.closeEyes,
+    );
   }
 
-  void _afterClose() => g.phase == WPhase.night ? _go(_View.nightStep) : _go(_View.wake);
+  void _afterClose() =>
+      g.phase == WPhase.night ? _go(_View.nightStep) : _go(_View.wake);
 
   void _finishNews() {
     g.finishMorning();
@@ -130,21 +154,6 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     _go(_View.voted);
   }
 
-  Future<void> _askQuit() async {
-    final quit = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Quit this game?'),
-        content: const Text('Everyone will lose their roles and the game will end.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep playing')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Quit')),
-        ],
-      ),
-    );
-    if (quit == true && mounted) Navigator.of(context).pop();
-  }
-
   // ---- Words ----
 
   String _roleName(NightStep s) => switch (s) {
@@ -161,18 +170,45 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
 
   String _name(int seat) => g.players[seat].name;
 
-  String _withRole(int seat) => widget.options.revealOnDeath ? ' They were the ${roleEmoji(g.players[seat].role)} ${g.players[seat].role.title}.' : '';
+  String _withRole(int seat) => widget.options.revealOnDeath
+      ? ' They were the ${roleEmoji(g.players[seat].role)} ${g.players[seat].role.title}.'
+      : '';
 
   // ---- Layout ----
 
   Widget _say(String line, {String? hint}) => Column(
     children: [
-      const Text('SAY', style: TextStyle(color: WColors.moon, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 3)),
+      const Text(
+        'SAY',
+        style: TextStyle(
+          color: WColors.moon,
+          fontSize: 13,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 3,
+        ),
+      ),
       const SizedBox(height: 8),
-      Text('"$line"', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, height: 1.3)),
+      Text(
+        '"$line"',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          height: 1.3,
+        ),
+      ),
       if (hint != null) ...[
         const SizedBox(height: 10),
-        Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 15, fontStyle: FontStyle.italic)),
+        Text(
+          hint,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white60,
+            fontSize: 15,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
       ],
     ],
   );
@@ -198,8 +234,13 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Color(0x66FFFFFF)),
                   backgroundColor: const Color(0x18FFFFFF),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 onPressed: () => onPick(s),
                 child: Text(_name(s)),
@@ -210,124 +251,226 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     ),
   );
 
-  String _clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  String _clock(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
   Widget _body() {
     switch (_view) {
       case _View.nightIntro:
-        return Column(children: [
-          const Text('🌙', style: TextStyle(fontSize: 64)),
-          _say('Everyone, close your eyes.', hint: 'Night ${g.night}. Wait until every eye is shut.'),
-          _next(() => _go(_View.nightStep)),
-        ]);
+        return Column(
+          children: [
+            const Text('🌙', style: TextStyle(fontSize: 64)),
+            _say(
+              'Everyone, close your eyes.',
+              hint: 'Night ${g.night}. Wait until every eye is shut.',
+            ),
+            _next(() => _go(_View.nightStep)),
+          ],
+        );
       case _View.nightStep:
         final step = g.step!;
         if (g.stepRoleDead) {
-          return Column(children: [
-            _say(_stepLine(step), hint: 'The ${_roleName(step)} is dead. Pretend to wait so nobody can tell.'),
-            const SizedBox(height: 20),
-            Text(_pretendLeft > 0 ? '$_pretendLeft' : '✓', key: const Key('ww_pretend'), style: const TextStyle(color: WColors.moon, fontSize: 56, fontWeight: FontWeight.w900)),
-            if (_pretendLeft == 0) _next(() => _nightPick(null)),
-          ]);
+          return Column(
+            children: [
+              _say(
+                _stepLine(step),
+                hint:
+                    'The ${_roleName(step)} is dead. Pretend to wait so nobody can tell.',
+              ),
+              const SizedBox(height: 20),
+              Text(
+                _pretendLeft > 0 ? '$_pretendLeft' : '✓',
+                key: const Key('ww_pretend'),
+                style: const TextStyle(
+                  color: WColors.moon,
+                  fontSize: 56,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (_pretendLeft == 0) _next(() => _nightPick(null)),
+            ],
+          );
         }
-        return Column(children: [
-          _say(_stepLine(step), hint: 'Wait for them to point, then tap that player.'),
-          _picks(g.choices, _nightPick),
-        ]);
+        return Column(
+          children: [
+            _say(
+              _stepLine(step),
+              hint: 'Wait for them to point, then tap that player.',
+            ),
+            _picks(g.choices, _nightPick),
+          ],
+        );
       case _View.seerAnswer:
         final wolf = g.seerSawWolf ?? false;
-        return Column(children: [
-          Text(wolf ? '👍' : '👎', style: const TextStyle(fontSize: 96)),
-          Text(wolf ? '👍 Werewolf' : '👎 Not a werewolf', style: TextStyle(color: wolf ? WColors.blood : WColors.village, fontSize: 28, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
-          const Text('Show the Seer with your thumb. Say nothing.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 16)),
-          _next(() => _go(_View.closeEyes)),
-        ]);
+        return Column(
+          children: [
+            Text(wolf ? '👍' : '👎', style: const TextStyle(fontSize: 96)),
+            Text(
+              wolf ? '👍 Werewolf' : '👎 Not a werewolf',
+              style: TextStyle(
+                color: wolf ? WColors.blood : WColors.village,
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Show the Seer with your thumb. Say nothing.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 16),
+            ),
+            _next(() => _go(_View.closeEyes)),
+          ],
+        );
       case _View.closeEyes:
-        return Column(children: [
-          _say('${_roleName(_closing!)}, close your eyes.'),
-          _next(_afterClose),
-        ]);
+        return Column(
+          children: [
+            _say('${_roleName(_closing!)}, close your eyes.'),
+            _next(_afterClose),
+          ],
+        );
       case _View.wake:
-        return Column(children: [
-          const Text('☀️', style: TextStyle(fontSize: 64)),
-          _say('Everyone, wake up!'),
-          _next(() {
-            Sound.play(g.lastDeaths.isEmpty ? Sfx.success : Sfx.scare, volume: 0.7);
-            _go(_View.news);
-          }),
-        ]);
+        return Column(
+          children: [
+            const Text('☀️', style: TextStyle(fontSize: 64)),
+            _say('Everyone, wake up!'),
+            _next(() {
+              Sound.play(
+                g.lastDeaths.isEmpty ? Sfx.success : Sfx.scare,
+                volume: 0.7,
+              );
+              _go(_View.news);
+            }),
+          ],
+        );
       case _View.news:
         final dead = g.lastDeaths;
-        return Column(children: [
-          Text(dead.isEmpty ? '🛡️' : '💀', style: const TextStyle(fontSize: 64)),
-          _say(dead.isEmpty ? 'Nobody died last night!' : 'Last night, ${dead.map(_name).join(' and ')} was killed.${dead.map(_withRole).join()}'),
-          _next(_finishNews),
-        ]);
+        return Column(
+          children: [
+            Text(
+              dead.isEmpty ? '🛡️' : '💀',
+              style: const TextStyle(fontSize: 64),
+            ),
+            _say(
+              dead.isEmpty
+                  ? 'Nobody died last night!'
+                  : 'Last night, ${dead.map(_name).join(' and ')} was killed.${dead.map(_withRole).join()}',
+            ),
+            _next(_finishNews),
+          ],
+        );
       case _View.hunter:
         final h = g.hunter!;
-        return Column(children: [
-          const Text('🏹', style: TextStyle(fontSize: 64)),
-          _say('${_name(h)} was the Hunter! Hunter, choose who to shoot.', hint: 'Tap who the Hunter points at.'),
-          _picks(g.choices, _shoot),
-        ]);
+        return Column(
+          children: [
+            const Text('🏹', style: TextStyle(fontSize: 64)),
+            _say(
+              '${_name(h)} was the Hunter! Hunter, choose who to shoot.',
+              hint: 'Tap who the Hunter points at.',
+            ),
+            _picks(g.choices, _shoot),
+          ],
+        );
       case _View.shot:
         final s = g.lastDeaths.first;
-        return Column(children: [
-          const Text('💥', style: TextStyle(fontSize: 64)),
-          _say('${_name(s)} was shot.${_withRole(s)}'),
-          _next(_follow),
-        ]);
+        return Column(
+          children: [
+            const Text('💥', style: TextStyle(fontSize: 64)),
+            _say('${_name(s)} was shot.${_withRole(s)}'),
+            _next(_follow),
+          ],
+        );
       case _View.talk:
-        return Column(children: [
-          _say('Talk it over. Who do you think is a werewolf?', hint: 'Day ${g.night}. Everyone can talk now.'),
-          const SizedBox(height: 18),
-          Text(_clock(_talkLeft), key: const Key('ww_timer'), style: const TextStyle(color: Colors.white, fontSize: 72, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const Key('ww_more_time'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
-                onPressed: () => setState(() => _talkLeft += 60),
-                icon: const Icon(Icons.add),
-                label: const Text('1 minute'),
+        return Column(
+          children: [
+            _say(
+              'Talk it over. Who do you think is a werewolf?',
+              hint: 'Day ${g.night}. Everyone can talk now.',
+            ),
+            const SizedBox(height: 18),
+            Text(
+              _clock(_talkLeft),
+              key: const Key('ww_timer'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 72,
+                fontWeight: FontWeight.w900,
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('ww_skip_talk'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: WColors.dayDeep),
-                onPressed: () => _go(_View.vote),
-                icon: const Icon(Icons.how_to_vote),
-                label: const Text('Vote now'),
-              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('ww_more_time'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 52),
+                    ),
+                    onPressed: () => setState(() => _talkLeft += 60),
+                    icon: const Icon(Icons.add),
+                    label: const Text('1 minute'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('ww_skip_talk'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 52),
+                      backgroundColor: WColors.dayDeep,
+                    ),
+                    onPressed: () => _go(_View.vote),
+                    icon: const Icon(Icons.how_to_vote),
+                    label: const Text('Vote now'),
+                  ),
+                ),
+              ],
             ),
-          ]),
-        ]);
+          ],
+        );
       case _View.vote:
-        return Column(children: [
-          _say('Raise your hands: who should be voted out?', hint: 'Tap the player with the most hands. A tie means nobody.'),
-          _picks(g.choices, _vote),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: TextButton(
-              key: const Key('ww_no_one'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white70, textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              onPressed: () => _vote(null),
-              child: const Text('No one (tie or skip)'),
+        return Column(
+          children: [
+            _say(
+              'Raise your hands: who should be voted out?',
+              hint: 'Tap the player with the most hands. A tie means nobody.',
             ),
-          ),
-        ]);
+            _picks(g.choices, _vote),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: TextButton(
+                key: const Key('ww_no_one'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  textStyle: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () => _vote(null),
+                child: const Text('No one (tie or skip)'),
+              ),
+            ),
+          ],
+        );
       case _View.voted:
         final out = g.lastDeaths;
-        return Column(children: [
-          Text(out.isEmpty ? '🤷' : '⚖️', style: const TextStyle(fontSize: 64)),
-          _say(out.isEmpty ? 'Nobody was voted out today.' : '${_name(out.first)} was voted out.${_withRole(out.first)}'),
-          _next(_follow),
-        ]);
+        return Column(
+          children: [
+            Text(
+              out.isEmpty ? '🤷' : '⚖️',
+              style: const TextStyle(fontSize: 64),
+            ),
+            _say(
+              out.isEmpty
+                  ? 'Nobody was voted out today.'
+                  : '${_name(out.first)} was voted out.${_withRole(out.first)}',
+            ),
+            _next(_follow),
+          ],
+        );
       case _View.over:
         return _over();
     }
@@ -339,56 +482,112 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     final (emoji, line, color) = switch (w) {
       Winner.village => ('🎉', 'The village wins!', WColors.village),
       Winner.wolves => ('🐺', 'The werewolves win!', WColors.blood),
-      Winner.tanner => ('😵', '${tanner?.name ?? 'The Tanner'} the Tanner wins!', WColors.tanner),
+      Winner.tanner => (
+        '😵',
+        '${tanner?.name ?? 'The Tanner'} the Tanner wins!',
+        WColors.tanner,
+      ),
     };
-    return Column(children: [
-      Text(emoji, style: const TextStyle(fontSize: 72)),
-      Text(line, textAlign: TextAlign.center, style: TextStyle(color: color, fontSize: 32, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 18),
-      for (final p in g.players)
-        Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: WColors.card, borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
-            Text(roleEmoji(p.role), style: const TextStyle(fontSize: 24)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(p.name, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, decoration: p.alive ? null : TextDecoration.lineThrough))),
-            Text(p.role.title, style: TextStyle(color: teamColor(p.role.team), fontSize: 16, fontWeight: FontWeight.w800)),
-          ]),
+    return Column(
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 72)),
+        Text(
+          line,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: color,
+            fontSize: 32,
+            fontWeight: FontWeight.w900,
+          ),
         ),
-      const SizedBox(height: 18),
-      WButton(key: const Key('ww_play_again'), label: 'Play again', onPressed: widget.onPlayAgain, color: WColors.blood, icon: Icons.replay),
-      const SizedBox(height: 10),
-      WButton(key: const Key('ww_new_players'), label: 'New players', onPressed: widget.onNewPlayers, color: const Color(0xFF455A64), icon: Icons.group),
-    ]);
+        const SizedBox(height: 18),
+        for (final p in g.players)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: WColors.card,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Text(roleEmoji(p.role), style: const TextStyle(fontSize: 24)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    p.name,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      decoration: p.alive ? null : TextDecoration.lineThrough,
+                    ),
+                  ),
+                ),
+                Text(
+                  p.role.title,
+                  style: TextStyle(
+                    color: teamColor(p.role.team),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 18),
+        WButton(
+          key: const Key('ww_play_again'),
+          label: 'Play again',
+          onPressed: widget.onPlayAgain,
+          color: WColors.blood,
+          icon: Icons.replay,
+        ),
+        const SizedBox(height: 10),
+        WButton(
+          key: const Key('ww_new_players'),
+          label: 'New players',
+          onPressed: widget.onNewPlayers,
+          color: const Color(0xFF455A64),
+          icon: Icons.group,
+        ),
+      ],
+    );
   }
 
-  bool get _isDay => const {_View.wake, _View.news, _View.talk, _View.vote, _View.voted, _View.hunter, _View.shot}.contains(_view) || (_view == _View.over);
+  bool get _isDay =>
+      const {
+        _View.wake,
+        _View.news,
+        _View.talk,
+        _View.vote,
+        _View.voted,
+        _View.hunter,
+        _View.shot,
+      }.contains(_view) ||
+      (_view == _View.over);
 
   @override
   Widget build(BuildContext context) {
     final alive = g.players.where((p) => p.alive).length;
-    return PopScope(
-      canPop: _view == _View.over,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _askQuit();
-      },
-      child: WSky(
-        day: _isDay,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
-          children: [
-            if (_view != _View.over)
-              Text(
-                '${_isDay ? 'Day' : 'Night'} ${g.night} · $alive alive',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.w700),
+    return WSky(
+      day: _isDay,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+        children: [
+          if (_view != _View.over)
+            Text(
+              '${_isDay ? 'Day' : 'Night'} ${g.night} · $alive alive',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
               ),
-            const SizedBox(height: 18),
-            _body(),
-          ],
-        ),
+            ),
+          const SizedBox(height: 18),
+          _body(),
+        ],
       ),
     );
   }

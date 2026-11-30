@@ -50,14 +50,23 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
   String? _packLine(int seat) {
     final g = widget.game;
     if (g.players[seat].role != Role.werewolf) return null;
-    final others = [for (final i in g.wolfSeats) if (i != seat) g.players[i].name];
-    return others.isEmpty ? 'You are the only werewolf.' : 'Your pack: ${others.join(', ')}';
+    final others = [
+      for (final i in g.wolfSeats)
+        if (i != seat) g.players[i].name,
+    ];
+    return others.isEmpty
+        ? 'You are the only werewolf.'
+        : 'Your pack: ${others.join(', ')}';
   }
 
   Widget _title(String text, {double size = 28}) => Text(
     text,
     textAlign: TextAlign.center,
-    style: TextStyle(color: Colors.white, fontSize: size, fontWeight: FontWeight.w900),
+    style: TextStyle(
+      color: Colors.white,
+      fontSize: size,
+      fontWeight: FontWeight.w900,
+    ),
   );
 
   Widget _hint(String text) => Text(
@@ -80,7 +89,12 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
           const SizedBox(height: 8),
           _hint('Give the phone back to the narrator.'),
           const SizedBox(height: 28),
-          WButton(key: const Key('ww_back_to_narrator'), label: "I'm the narrator", onPressed: widget.onDone, icon: Icons.record_voice_over),
+          WButton(
+            key: const Key('ww_back_to_narrator'),
+            label: "I'm the narrator",
+            onPressed: widget.onDone,
+            icon: Icons.record_voice_over,
+          ),
         ],
       );
     } else {
@@ -97,7 +111,12 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
             const SizedBox(height: 6),
             _hint('Player ${_index + 1} of ${g.players.length}'),
             const SizedBox(height: 28),
-            WButton(key: const Key('ww_im'), label: "I'm ${p.name}", onPressed: () => setState(() => _confirmed = true), icon: Icons.person),
+            WButton(
+              key: const Key('ww_im'),
+              label: "I'm ${p.name}",
+              onPressed: () => setState(() => _confirmed = true),
+              icon: Icons.person,
+            ),
           ],
         );
       } else {
@@ -113,7 +132,10 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
               onPointerUp: (_) => _hold(false),
               onPointerCancel: (_) => _hold(false),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 380, minWidth: double.infinity),
+                constraints: const BoxConstraints(
+                  minHeight: 380,
+                  minWidth: double.infinity,
+                ),
                 child: Center(
                   child: _holding
                       ? RoleCard(role: p.role, extra: _packLine(_index))
@@ -123,16 +145,37 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(26),
                             color: WColors.card,
-                            border: Border.all(color: WColors.moon.withValues(alpha: 0.5), width: 2),
+                            border: Border.all(
+                              color: WColors.moon.withValues(alpha: 0.5),
+                              width: 2,
+                            ),
                           ),
                           child: const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.fingerprint, color: WColors.moon, size: 80),
+                              Icon(
+                                Icons.fingerprint,
+                                color: WColors.moon,
+                                size: 80,
+                              ),
                               SizedBox(height: 12),
-                              Text('Press and hold\nto see your role', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                              Text(
+                                'Press and hold\nto see your role',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                               SizedBox(height: 6),
-                              Text('Let go to hide it', style: TextStyle(color: Colors.white60, fontSize: 14)),
+                              Text(
+                                'Let go to hide it',
+                                style: TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 14,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -143,7 +186,9 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
             if (_seen && !_holding)
               WButton(
                 key: const Key('ww_got_it'),
-                label: _index + 1 < g.players.length ? 'Got it, pass it on' : 'Got it',
+                label: _index + 1 < g.players.length
+                    ? 'Got it, pass it on'
+                    : 'Got it',
                 onPressed: _next,
                 icon: Icons.check,
               ),
@@ -151,6 +196,9 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
         );
       }
     }
-    return Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Center(child: SingleChildScrollView(child: child)));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Center(child: SingleChildScrollView(child: child)),
+    );
   }
 }
