@@ -7,6 +7,8 @@ import 'package:minigame/games/kutip_kelapa/kelapa_bot.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_cards.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_logic.dart';
 import 'package:minigame/games/kutip_kelapa/kutip_kelapa_game.dart';
+import 'package:minigame/shared/floating_text.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Puts [cards] on top of the draw pile, first card drawn first.
 void stack(KutipKelapa g, List<KCard> cards) => g.deck = cards.reversed.toList();
@@ -533,7 +535,7 @@ void main() {
     for (var i = 0; i < 5000; i++) {
       final m = game.match!;
       if (game.screen == KScreen.play && m.canStay && game.isFriend[m.actor]) {
-        game.update(1.0); // let any pause end
+        game.update(2.0); // let any pause end
         game.update(0.01); // then the pass check runs
         if (game.screen == KScreen.play) return;
         continue;
@@ -665,5 +667,106 @@ void main() {
       game.update(0.3);
     }
     expect(game.focusSeat, m.actor);
+  });
+
+  group('Kutip Kelapa extras', () {
+    test('the target score can be 100, 200 or 300', () {
+      final g = KutipKelapa(players: 3, target: 100, rng: Random(1));
+      expect(g.target, 100);
+      expect(KutipKelapa(players: 3, rng: Random(1)).target, 200);
+      g.seats[0].total = 95;
+      stack(g, [KCard.n(5), KCard.n(1), KCard.n(6)]);
+      g.hit();
+      g.hit();
+      g.hit();
+      g.stay();
+      g.stay();
+      g.stay();
+      expect(g.phase, KPhase.gameOver);
+      expect(g.winners, [0]);
+    });
+  });
+
+  testWithGame<KutipKelapaGame>('setup picks the target score and the risk meter', () => KutipKelapaGame(rng: Random(12)), (game) async {
+    expect(game.targetScore, 200);
+    expect(game.showRisk, isTrue);
+    game.setTarget(100);
+    expect(game.targetScore, 100);
+    game.setTarget(150);
+    expect(game.targetScore, 100);
+    game.toggleRisk();
+    expect(game.showRisk, isFalse);
+    game.toggleRisk();
+    game.setTarget(300);
+    game.startMatch();
+    expect(game.match!.target, 300);
+    game.setTarget(100);
+    expect(game.targetScore, 300, reason: 'no changes once the game has started');
+  });
+
+  testWithGame<KutipKelapaGame>('friends can name their seats and the names are kept', () {
+    SharedPreferences.setMockInitialValues({});
+    return KutipKelapaGame(rng: Random(13));
+  }, (game) async {
+    expect(game.nameOf(0), 'Player 1');
+    await game.setName(0, '  Ali  ');
+    await game.setName(1, 'Siti Nurhaliza Binti');
+    await game.setName(2, '   ');
+    expect(game.nameOf(0), 'Ali');
+    expect(game.nameOf(1), 'Siti Nurha');
+    expect(game.nameOf(1).length, KutipKelapaGame.maxNameLength);
+    expect(game.nameOf(2), 'Player 3');
+    final again = KutipKelapaGame(rng: Random(14));
+    await again.loadNames();
+    expect(again.nameOf(0), 'Ali');
+    expect(again.nameOf(1), 'Siti Nurha');
+  });
+
+  testWithGame<KutipKelapaGame>('the risk meter shows the chance of falling on a friend\'s turn', () => KutipKelapaGame(rng: Random(15)), (game) async {
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    m.seats[who].numbers
+      ..clear()
+      ..add(9);
+    m.deck = [for (final v in [9, 9, 1, 2]) KCard.n(v)];
+    expect(game.risk, closeTo(0.5, 1e-9));
+    game.toggleRisk();
+    expect(game.risk, isNull);
+  });
+
+  testWithGame<KutipKelapaGame>('seven different gets a big celebration; falling on six says so close', () => KutipKelapaGame(rng: Random(16)), (game) async {
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    m.seats[who]
+      ..numbers.clear()
+      ..numbers.addAll([0, 1, 2, 3, 4, 5])
+      ..hasTangga = false;
+    m.deck.add(KCard.n(12));
+    game.petik();
+    game.update(0.01);
+    Iterable<String> texts() => game.world.children.whereType<FloatingText>().map((t) => t.text);
+    expect(texts(), contains(startsWith('Panjat Juara!')));
+    expect(game.world.children.whereType<Confetti>(), isNotEmpty);
+  });
+
+  testWithGame<KutipKelapaGame>('falling with six different says so close, and a coconut drops', () => KutipKelapaGame(rng: Random(17)), (game) async {
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    m.seats[who]
+      ..numbers.clear()
+      ..numbers.addAll([0, 1, 2, 3, 4, 5])
+      ..hasTangga = false;
+    m.deck.add(KCard.n(3));
+    game.petik();
+    game.update(0.01);
+    final texts = game.world.children.whereType<FloatingText>().map((t) => t.text);
+    expect(texts, contains('So close!'));
+    expect(game.world.children.whereType<FallingCoconut>(), isNotEmpty);
   });
 }

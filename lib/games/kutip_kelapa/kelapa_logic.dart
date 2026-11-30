@@ -19,14 +19,16 @@ class KDraw {
 /// time (a draw, a stay or a target choice) so the screen can pause between
 /// steps and pass the phone.
 class KutipKelapa {
-  KutipKelapa({required int players, Random? rng})
+  KutipKelapa({required int players, this.target = defaultTarget, Random? rng})
     : _rng = rng ?? Random(),
       seats = [for (var i = 0; i < players; i++) KSeat()] {
     reset();
   }
 
+  static const int defaultTarget = 200;
+
   /// Points needed to end the game.
-  static const int target = 200;
+  final int target;
 
   final Random _rng;
   final List<KSeat> seats;

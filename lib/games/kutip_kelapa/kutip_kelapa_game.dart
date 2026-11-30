@@ -6,7 +6,9 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show AlertDialog, InputDecoration, Navigator, Text, TextButton, TextEditingController, TextField, showDialog;
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/sound.dart';
 import '../../shared/burst.dart';
@@ -49,10 +51,20 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static const double inputLock = 0.5;
 
   // Setup layout.
-  static const Rect minusButton = Rect.fromLTWH(-150, -235, 64, 64);
-  static const Rect plusButton = Rect.fromLTWH(86, -235, 64, 64);
-  static Rect seatChip(int i) => Rect.fromLTWH(i.isEven ? -190 : 10, -130 + (i ~/ 2) * 76.0, 180, 62);
-  static const Rect startButton = Rect.fromLTWH(-110, 130, 220, 64);
+  static const Rect minusButton = Rect.fromLTWH(-150, -262, 64, 64);
+  static const Rect plusButton = Rect.fromLTWH(86, -262, 64, 64);
+  static Rect seatChip(int i) => Rect.fromLTWH(i.isEven ? -190 : 10, -178 + (i ~/ 2) * 80.0, 180, 70);
+
+  /// The top half of a seat chip (tap to rename) and the bottom half (tap to
+  /// switch Friend / Computer).
+  static Rect seatName(int i) => Rect.fromLTWH(seatChip(i).left, seatChip(i).top, 180, 36);
+  static Rect seatRole(int i) => Rect.fromLTWH(seatChip(i).left, seatChip(i).top + 36, 180, 34);
+  static const List<int> targetChoices = [100, 200, 300];
+  static Rect targetButton(int k) => Rect.fromLTWH(-165 + k * 115.0, 100, 100, 46);
+  static const Rect riskButton = Rect.fromLTWH(-130, 160, 260, 44);
+  static const Rect startButton = Rect.fromLTWH(-110, 226, 220, 64);
+  static const int maxNameLength = 10;
+  static const String namesKey = 'kutip_kelapa_names';
 
   // Table layout.
   /// The middle of the round table, where the draw pile sits.
@@ -95,6 +107,15 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   int playerCount = 3;
   final List<bool> isFriend = [true, false, false, false, false, false];
   KutipKelapa? match;
+
+  /// Points to win, chosen on the setup screen.
+  int targetScore = KutipKelapa.defaultTarget;
+
+  /// Whether friends see their chance of falling over the Petik button.
+  bool showRisk = true;
+
+  /// Typed seat names; empty means "Player N".
+  final List<String> names = List.filled(maxSeats, '');
   List<KelapaBot?> bots = [];
 
   /// The friend who last had the phone, and the one it should go to next.
@@ -125,6 +146,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
       ..visibleGameSize = viewSize;
     world.add(KelapaView());
     await loadBest();
+    await loadNames();
     resetGame();
   }
 
@@ -138,7 +160,80 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     _updateStatus();
   }
 
-  String nameOf(int i) => 'Player ${i + 1}';
+  String nameOf(int i) => names[i].isEmpty ? 'Player ${i + 1}' : names[i];
+
+  /// Sets seat [i]'s name (trimmed, at most [maxNameLength] letters; blank
+  /// goes back to "Player N") and saves the names on the phone.
+  Future<void> setName(int i, String name) async {
+    var n = name.trim();
+    if (n.length > maxNameLength) n = n.substring(0, maxNameLength).trimRight();
+    names[i] = n;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(namesKey, names);
+    } catch (_) {
+      // Names just won't be remembered.
+    }
+  }
+
+  Future<void> loadNames() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(namesKey) ?? const [];
+      for (var i = 0; i < maxSeats && i < saved.length; i++) {
+        names[i] = saved[i];
+      }
+    } catch (_) {
+      // Start with the default names.
+    }
+  }
+
+  /// Opens a box to type seat [i]'s name.
+  void editName(int i) {
+    final context = buildContext;
+    if (context == null || screen != KScreen.setup) return;
+    final controller = TextEditingController(text: names[i]);
+    showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Name for ${nameOf(i)}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: maxNameLength,
+          decoration: const InputDecoration(hintText: 'e.g. Ali'),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(controller.text), child: const Text('OK')),
+        ],
+      ),
+    ).then((v) {
+      if (v != null) setName(i, v);
+    });
+  }
+
+  void setTarget(int t) {
+    if (screen != KScreen.setup || !targetChoices.contains(t)) return;
+    targetScore = t;
+    sfx(Sfx.select, volume: 0.5);
+  }
+
+  void toggleRisk() {
+    showRisk = !showRisk;
+    sfx(Sfx.click, volume: 0.5);
+  }
+
+  /// The chance the friend about to pick falls, or null when hidden or it's
+  /// not a friend's pick.
+  double? get risk {
+    final m = match;
+    if (!showRisk || m == null || screen != KScreen.play || m.phase == KPhase.chooseTarget) return null;
+    if (m.phase != KPhase.turn && m.forcedSeat == null) return null;
+    if (!isFriend[m.actor]) return null;
+    return bustChance(m, m.actor);
+  }
 
   int get friendCount => [for (var i = 0; i < playerCount; i++) if (isFriend[i]) i].length;
 
@@ -160,7 +255,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   void startMatch() {
     if (screen != KScreen.setup) return;
-    match = KutipKelapa(players: playerCount, rng: _rng);
+    match = KutipKelapa(players: playerCount, target: targetScore, rng: _rng);
     var style = 0;
     bots = [
       for (var i = 0; i < playerCount; i++)
@@ -281,11 +376,20 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         sfx(Sfx.crash);
         shake(10);
         buzz(heavy: true);
+        final from = panelOf(d.seat).center;
+        world.add(FallingCoconut(at: Vector2(from.dx, from.dy), value: d.card.value));
         world.add(FloatingText('Jatuh!', at: at, color: const Color(0xFFFF6B6B), fontSize: 34));
+        if (match!.seats[d.seat].numbers.toSet().length >= 6) {
+          world.add(FloatingText('So close!', at: at + Vector2(0, 44), color: const Color(0xFFFFCC80), fontSize: 22, life: 1.4));
+        }
       case DrawOutcome.seven:
         sfx(Sfx.cheer);
-        world.add(FloatingText('Panjat Juara! +15', at: at, color: const Color(0xFFFFD447), fontSize: 30, life: 1.6));
-        world.add(Burst(at: at, color: const Color(0xFFFFD447), count: 30, speed: 220));
+        sfx(Sfx.levelup, volume: 0.6);
+        shake(4);
+        buzz(heavy: true);
+        world.add(Confetti(seed: _rng.nextInt(1 << 30)));
+        world.add(FloatingText('Panjat Juara! +15', at: at, color: const Color(0xFFFFD447), fontSize: 36, life: 2.2, rise: 30));
+        world.add(Burst(at: at, color: const Color(0xFFFFD447), count: 40, speed: 260));
       case DrawOutcome.saved:
         sfx(Sfx.powerup);
         world.add(FloatingText('Tangga saves you!', at: at, color: const Color(0xFFA5D6A7), fontSize: 26));
@@ -385,8 +489,13 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
         if (minusButton.contains(p)) changePlayers(-1);
         if (plusButton.contains(p)) changePlayers(1);
         for (var i = 0; i < playerCount; i++) {
-          if (seatChip(i).contains(p)) toggleSeat(i);
+          if (seatName(i).contains(p)) editName(i);
+          if (seatRole(i).contains(p)) toggleSeat(i);
         }
+        for (var k = 0; k < targetChoices.length; k++) {
+          if (targetButton(k).contains(p)) setTarget(targetChoices[k]);
+        }
+        if (riskButton.contains(p)) toggleRisk();
         if (startButton.contains(p)) startMatch();
       case KScreen.pass:
         if (readyButton.contains(p)) passReady();
@@ -448,12 +557,12 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   }
 
   void _drawSetup(Canvas canvas, KutipKelapaGame g) {
-    drawCenteredText(canvas, '🥥 Kutip Kelapa', const Offset(0, -320), color: const Color(0xFFFFE082), size: 32);
-    drawCenteredText(canvas, 'Pass the phone · first to 200 wins', const Offset(0, -282), color: const Color(0xCCFFFFFF), size: 15, weight: FontWeight.w600);
+    drawCenteredText(canvas, '🥥 Kutip Kelapa', const Offset(0, -338), color: const Color(0xFFFFE082), size: 32);
+    drawCenteredText(canvas, 'Pass the phone · first to ${g.targetScore} wins', const Offset(0, -300), color: const Color(0xCCFFFFFF), size: 15, weight: FontWeight.w600);
     _button(canvas, KutipKelapaGame.minusButton, '−', size: 32);
     _button(canvas, KutipKelapaGame.plusButton, '+', size: 32);
-    drawCenteredText(canvas, '${g.playerCount}', KutipKelapaGame.minusButton.center.translate(118, 0), size: 40);
-    drawCenteredText(canvas, 'players', KutipKelapaGame.minusButton.center.translate(118, 36), color: const Color(0xAAFFFFFF), size: 14);
+    drawCenteredText(canvas, '${g.playerCount}', KutipKelapaGame.minusButton.center.translate(118, -6), size: 40);
+    drawCenteredText(canvas, 'players', KutipKelapaGame.minusButton.center.translate(118, 26), color: const Color(0xAAFFFFFF), size: 13);
     for (var i = 0; i < g.playerCount; i++) {
       final r = KutipKelapaGame.seatChip(i);
       final rr = RRect.fromRectAndRadius(r, const Radius.circular(16));
@@ -465,10 +574,22 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3,
       );
-      drawCenteredText(canvas, g.nameOf(i), r.center.translate(0, -11), size: 16);
-      drawCenteredText(canvas, g.isFriend[i] ? '🙂 Friend' : '🤖 Computer', r.center.translate(0, 13), color: const Color(0xCCFFFFFF), size: 13, weight: FontWeight.w600);
+      canvas.drawLine(Offset(r.left + 12, r.top + 36), Offset(r.right - 12, r.top + 36), Paint()..color = const Color(0x33FFFFFF));
+      drawCenteredText(canvas, '${g.nameOf(i)} ✏️', KutipKelapaGame.seatName(i).center, size: 16);
+      drawCenteredText(canvas, g.isFriend[i] ? '🙂 Friend' : '🤖 Computer', KutipKelapaGame.seatRole(i).center, color: const Color(0xCCFFFFFF), size: 13, weight: FontWeight.w600);
     }
-    drawCenteredText(canvas, 'Tap a seat to switch Friend / Computer', const Offset(0, 105), color: const Color(0x99FFFFFF), size: 13, weight: FontWeight.w600);
+    drawCenteredText(canvas, 'Tap a name to change it · tap below it to switch', const Offset(0, 74), color: const Color(0x99FFFFFF), size: 12, weight: FontWeight.w600);
+    for (var k = 0; k < KutipKelapaGame.targetChoices.length; k++) {
+      final t = KutipKelapaGame.targetChoices[k];
+      final on = g.targetScore == t;
+      final label = switch (t) {
+        100 => '100 quick',
+        200 => '200',
+        _ => '300 long',
+      };
+      _button(canvas, KutipKelapaGame.targetButton(k), label, fill: on ? const Color(0xFFF9A825) : const Color(0xFF3B4A2A), text: on ? const Color(0xFF3E2723) : const Color(0xFFFFFFFF), size: 15);
+    }
+    _button(canvas, KutipKelapaGame.riskButton, g.showRisk ? '🎲 Risk meter: On' : '🎲 Risk meter: Off', fill: g.showRisk ? const Color(0xFF00897B) : const Color(0xFF3B4A2A), size: 16);
     _button(canvas, KutipKelapaGame.startButton, 'Start', fill: const Color(0xFFF9A825), text: const Color(0xFF3E2723), size: 24);
   }
 
@@ -498,7 +619,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     canvas.drawOval(felt.inflate(10), Paint()..color = const Color(0xFF6D4C2F));
     canvas.drawOval(felt, Paint()..shader = Gradient.radial(c, 170, const [Color(0xFF4F8A3A), Color(0xFF2F5E25)]));
     drawCenteredText(canvas, 'Round ${m.round}', c.translate(0, -78), color: const Color(0xCCFFFFFF), size: 15);
-    drawCenteredText(canvas, 'First to ${KutipKelapa.target}', c.translate(0, 72), color: const Color(0x99FFFFFF), size: 12, weight: FontWeight.w600);
+    drawCenteredText(canvas, 'First to ${m.target}', c.translate(0, 72), color: const Color(0x99FFFFFF), size: 12, weight: FontWeight.w600);
 
     // The draw pile in the middle.
     for (var k = 3; k >= 0; k--) {
@@ -529,12 +650,36 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     } else if (m.phase == KPhase.dealing && m.forcedSeat == null) {
       drawCenteredText(canvas, 'Dealing…', const Offset(0, 300), color: const Color(0xCCFFFFFF), size: 18);
     } else if (friendMove) {
-      _button(canvas, KutipKelapaGame.petikButton, '🥥 Petik', fill: const Color(0xFF43A047), size: 22);
+      final risk = g.risk;
+      if (risk == null) {
+        _button(canvas, KutipKelapaGame.petikButton, '🥥 Petik', fill: const Color(0xFF43A047), size: 22);
+      } else {
+        _petikWithRisk(canvas, risk);
+      }
       _button(canvas, KutipKelapaGame.turunButton, '⬇ Turun', fill: const Color(0xFF8D6E3F), enabled: m.canStay, size: 22);
     } else {
       final dots = '.' * (1 + (_time * 2).floor() % 3);
       drawCenteredText(canvas, '${g.nameOf(turn)} is thinking$dots', const Offset(0, 300), color: const Color(0xCCFFFFFF), size: 18);
     }
+  }
+
+  /// The Petik button with the chance of falling shown on it.
+  void _petikWithRisk(Canvas canvas, double risk) {
+    const r = KutipKelapaGame.petikButton;
+    final color = risk < 0.2
+        ? const Color(0xFF43A047)
+        : risk < 0.4
+        ? const Color(0xFFF9A825)
+        : const Color(0xFFE53935);
+    final rr = RRect.fromRectAndRadius(r, const Radius.circular(18));
+    canvas.drawRRect(rr.shift(const Offset(0, 4)), Paint()..color = const Color(0x55000000));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFF43A047));
+    drawCenteredText(canvas, '🥥 Petik', r.center.translate(0, -12), size: 20);
+    final bar = Rect.fromLTWH(r.left + 16, r.bottom - 20, r.width - 32, 8);
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(4)), Paint()..color = const Color(0x44000000));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * risk.clamp(0.02, 1.0), bar.height), const Radius.circular(4)), Paint()..color = color);
+    final pct = (risk * 100).round();
+    drawCenteredText(canvas, pct == 0 ? 'Safe!' : 'Risk $pct%', r.center.translate(0, 10), color: const Color(0xFFFFFFFF), size: 12);
   }
 
   String _seatTag(KSeat s) => switch (s.state) {
@@ -570,7 +715,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     final s = m.seats[i];
     _panel(canvas, g, m, i, r, isTurn: isTurn);
     canvas.drawCircle(Offset(r.left + 12, r.top + 14), 6, Paint()..color = KutipKelapaGame.seatColors[i]);
-    _leftText(canvas, 'P${i + 1}${g.isFriend[i] ? '' : '🤖'}', Offset(r.left + 22, r.top + 14), 13);
+    _leftText(canvas, '${g.nameOf(i)}${g.isFriend[i] ? '' : '🤖'}', Offset(r.left + 22, r.top + 14), 12, maxWidth: 52);
     drawCenteredText(canvas, '${s.total}', Offset(r.right - 18, r.top + 14), color: const Color(0xFFFFE082), size: 14);
 
     final cards = [for (final v in s.numbers) KCard.n(v), ...s.bonuses, if (s.hasTangga) const KCard.tangga()];
@@ -729,13 +874,100 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     drawCenteredText(canvas, over ? 'Tap to finish' : 'Tap for the next round', const Offset(0, 250), color: const Color(0xCCFFFFFF), size: 17, weight: FontWeight.w600);
   }
 
-  void _leftText(Canvas canvas, String text, Offset left, double size, {Color color = const Color(0xFFFFFFFF)}) {
+  void _leftText(Canvas canvas, String text, Offset left, double size, {Color color = const Color(0xFFFFFFFF), double maxWidth = 230}) {
     final tp = TextPainter(
       text: TextSpan(text: text, style: TextStyle(color: color, fontSize: size, fontWeight: FontWeight.w800)),
       textDirection: TextDirection.ltr,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: 230);
+    )..layout(maxWidth: maxWidth);
     tp.paint(canvas, left - Offset(0, tp.height / 2));
+  }
+}
+
+
+/// Coconut-coloured confetti raining down for a Panjat Juara.
+class Confetti extends Component with HasGameReference<KutipKelapaGame> {
+  Confetti({int? seed}) : _rng = Random(seed);
+
+  static const double life = 2.4;
+  static const List<Color> colors = [Color(0xFFFFD447), Color(0xFF8BC34A), Color(0xFFFF7043), Color(0xFF6D4C2F), Color(0xFFFFF8E7), Color(0xFF42A5F5)];
+
+  final Random _rng;
+  final List<Offset> _pos = [];
+  final List<Offset> _vel = [];
+  final List<double> _spin = [];
+  final List<Color> _color = [];
+  double _t = 0;
+
+  @override
+  void onMount() {
+    super.onMount();
+    for (var i = 0; i < 70; i++) {
+      _pos.add(Offset(-210 + _rng.nextDouble() * 420, -420 - _rng.nextDouble() * 200));
+      _vel.add(Offset(-40 + _rng.nextDouble() * 80, 260 + _rng.nextDouble() * 220));
+      _spin.add(_rng.nextDouble() * pi * 2);
+      _color.add(colors[i % colors.length]);
+    }
+  }
+
+  @override
+  void update(double dt) {
+    _t += dt;
+    for (var i = 0; i < _pos.length; i++) {
+      _pos[i] += _vel[i] * dt;
+      _spin[i] += dt * 6;
+    }
+    if (_t >= life) removeFromParent();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final fade = _t < life - 0.5 ? 1.0 : (life - _t) / 0.5;
+    for (var i = 0; i < _pos.length; i++) {
+      canvas.save();
+      canvas.translate(_pos[i].dx, _pos[i].dy);
+      canvas.rotate(_spin[i]);
+      final w = 6 + 4 * sin(_spin[i]).abs();
+      canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: w, height: 12), Paint()..color = _color[i].withAlpha((255 * fade).round().clamp(0, 255)));
+      canvas.restore();
+    }
+  }
+}
+
+/// A coconut falling off the tree when someone falls, with a thud.
+class FallingCoconut extends Component with HasGameReference<KutipKelapaGame> {
+  FallingCoconut({required Vector2 at, required this.value}) : _pos = at.toOffset();
+
+  final int value;
+  Offset _pos;
+  double _vy = -220;
+  double _t = 0;
+  bool _thudded = false;
+
+  @override
+  void update(double dt) {
+    _t += dt;
+    _vy += 1400 * dt;
+    _pos = _pos.translate(30 * dt, _vy * dt);
+    if (!_thudded && _t > 0.55) {
+      _thudded = true;
+      game.sfx(Sfx.thud, volume: 0.8);
+    }
+    if (_t > 1.4) removeFromParent();
+  }
+
+  @override
+  void render(Canvas canvas) {
+    canvas.save();
+    canvas.translate(_pos.dx, _pos.dy);
+    canvas.rotate(_t * 7);
+    canvas.drawCircle(Offset.zero, 22, Paint()..color = const Color(0xFF6D4C2F));
+    canvas.drawCircle(const Offset(-7, -7), 7, Paint()..color = const Color(0x33FFFFFF));
+    for (final d in const [Offset(-5, -10), Offset(5, -10), Offset(0, -3)]) {
+      canvas.drawCircle(d, 2, Paint()..color = const Color(0xFF3E2716));
+    }
+    drawCenteredText(canvas, '$value', const Offset(0, 6), color: const Color(0xFFFFF3E0), size: 14);
+    canvas.restore();
   }
 }
