@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../games/baling_selipar/baling_selipar_game.dart';
+import '../games/batik_painter/batik_painter_game.dart';
 import '../games/big_two/big_two_game.dart';
 import '../games/block_puzzle/block_puzzle_game.dart';
 import '../games/gasing/gasing_game.dart';
@@ -675,6 +676,24 @@ final List<_Entry> _malaysianGames = [
     build: (e) {
       final game = KampungDefenceGame();
       return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Wave', '${game.td.wave}/${TdGame.totalWaves}'), ('Kills', '${game.td.kills}')]));
+    },
+  ),
+  _Entry(
+    title: 'Batik Painter',
+    subtitle: 'Drop the dye and stop it right at the wax line. Too long and it bleeds!',
+    icon: Icons.brush,
+    colors: const [Color(0xFF8E3B46), Color(0xFF2B1B3D)],
+    scoreKey: 'batik_painter',
+    howToPlay: "Hold on a section to spread the dye. Let go when it's full.",
+    tips: const [
+      'Let go between 85% and full. Close to full scores a Perfect.',
+      'Hold too long and the dye bleeds over the wax. You lose a life.',
+      'Finish the cloth before the timer runs out.',
+      'Later cloths have more sections and faster dye.',
+    ],
+    build: (e) {
+      final game = BatikPainterGame();
+      return e.screen(game, hud: StatusPill(game.status), results: () => _ResultStats([('Cloths', '${game.batik.clothsDone}'), ('Perfect', '${game.batik.perfects}')]));
     },
   ),
   _Entry(

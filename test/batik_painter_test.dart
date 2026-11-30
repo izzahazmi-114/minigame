@@ -1,7 +1,8 @@
 import 'dart:math';
-import 'dart:ui';
 
+import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/batik_painter/batik_painter_game.dart';
 import 'package:minigame/games/batik_painter/batik_logic.dart';
 
 /// Dyes [s] to [fill] and lets go.
@@ -122,5 +123,30 @@ void main() {
       expect(b.perfects, 0);
       expect(b.sections.every((s) => !s.done), isTrue);
     });
+  });
+
+  testWithGame<BatikPainterGame>('dyeing scores, bleeding ends the game, restart resets', () => BatikPainterGame(rng: Random(3)), (game) async {
+    final s = game.batik.sections.first;
+    game.pressAt(s.center);
+    while (s.fill < 0.96) {
+      game.update(1 / 60);
+    }
+    game.onRelease();
+    expect(s.result, SectionResult.perfect);
+    expect(game.score.value, 100);
+    for (var life = 0; life < 3; life++) {
+      final next = game.batik.sections.firstWhere((x) => !x.done);
+      game.pressAt(next.center);
+      for (var i = 0; i < 400 && game.batik.active != null; i++) {
+        game.update(1 / 60);
+      }
+    }
+    expect(game.isGameOver.value, isTrue);
+    game.pressAt(game.batik.sections.last.center);
+    expect(game.batik.active, isNull);
+    game.restart();
+    expect(game.batik.lives, 3);
+    expect(game.batik.cloth, 1);
+    expect(game.score.value, 0);
   });
 }
