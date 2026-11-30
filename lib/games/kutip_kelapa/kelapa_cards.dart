@@ -74,3 +74,14 @@ class KSeat {
     state = SeatState.active;
   }
 }
+
+/// What [card] does, in a sentence or two, for the tap-a-card help.
+String cardHelp(KCard card) => switch (card.kind) {
+  CardKind.number when card.value == 0 => 'Coconut 0. Worth nothing, but it counts toward 7 different numbers.',
+  CardKind.number => 'Coconut ${card.value}. There are ${card.value} of these. Pick a second ${card.value} and you fall!',
+  CardKind.plus => 'Bonus +${card.value}: adds ${card.value} to your round score. It does not count toward 7 different.',
+  CardKind.times2 => 'Kelapa Emas ×2: Doubles your coconut total this round, before the + bonuses.',
+  CardKind.hujan => 'Hujan: pick a player (even yourself). They bank their points now and stop for this round.',
+  CardKind.ribut => 'Ribut: pick a player. They must take the next 3 cards in a row!',
+  CardKind.tangga => 'Tangga: keep it. If you pick a number you already have, it saves you once.',
+};

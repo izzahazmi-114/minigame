@@ -7,9 +7,10 @@ import 'package:flame/game.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show AlertDialog, InputDecoration, Navigator, Text, TextButton, TextEditingController, TextField, showDialog;
-import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
+import 'package:flutter/painting.dart' show TextAlign, TextPainter, TextSpan, TextStyle;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/high_scores.dart';
 import '../../services/sound.dart';
 import '../../shared/burst.dart';
 import '../../shared/canvas_text.dart';
@@ -18,13 +19,16 @@ import '../../shared/mini_game.dart';
 import 'kelapa_bot.dart';
 import 'kelapa_cards.dart';
 import 'kelapa_logic.dart';
+import 'kelapa_tips.dart';
 
 enum KScreen { setup, pass, play, summary }
 
 /// Kutip Kelapa: pick coconuts or climb down. Pick the same number twice and
 /// you fall. A pass-the-phone game for 2–6 friends and computer players.
 class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
-  KutipKelapaGame({Random? rng}) : _rng = rng ?? Random();
+  /// [tips] forces the tutorial tips on or off (tests); left out, the
+  /// phone's saved choice is used, on by default.
+  KutipKelapaGame({Random? rng, bool? tips}) : _rng = rng ?? Random(), _tipsOverride = tips, tipsOn = tips ?? true;
 
   static final Vector2 viewSize = Vector2(420, 760);
   static const int maxSeats = 6;
@@ -61,7 +65,18 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static Rect seatRole(int i) => Rect.fromLTWH(seatChip(i).left, seatChip(i).top + 36, 180, 34);
   static const List<int> targetChoices = [100, 200, 300];
   static Rect targetButton(int k) => Rect.fromLTWH(-165 + k * 115.0, 100, 100, 46);
-  static const Rect riskButton = Rect.fromLTWH(-130, 160, 260, 44);
+  static const Rect riskButton = Rect.fromLTWH(-195, 160, 190, 44);
+  static const Rect tipsButton = Rect.fromLTWH(5, 160, 190, 44);
+  static const String tipsKey = 'kutip_kelapa_tips_on';
+  static const String seenKey = 'kutip_kelapa_seen_tips';
+
+  // Game-over summary buttons.
+  static const Rect rematchButton = Rect.fromLTWH(-195, 262, 185, 62);
+  static const Rect finishButton = Rect.fromLTWH(10, 262, 185, 62);
+
+  /// How long a card's help bubble stays up.
+  static const double infoTime = 3.0;
+  static const Rect pileRect = Rect.fromLTWH(-32, -152, 64, 88);
   static const Rect startButton = Rect.fromLTWH(-110, 226, 220, 64);
   static const int maxNameLength = 10;
   static const String namesKey = 'kutip_kelapa_names';
@@ -114,6 +129,26 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   /// Whether friends see their chance of falling over the Petik button.
   bool showRisk = true;
 
+  final bool? _tipsOverride;
+
+  /// Whether tutorial tips show, and which have been seen on this phone.
+  bool tipsOn;
+  final Set<TipKind> seenTips = {};
+
+  /// The tip on screen now, which pauses the game until dismissed.
+  TipKind? tip;
+  double _tipAge = 0;
+
+  /// One line saying what just happened, shown above the hand.
+  String lastMove = '';
+
+  /// Card spots drawn this frame, for tap-a-card help.
+  final List<(Rect, KCard)> cardSpots = [];
+  KCard? infoCard;
+  bool infoPile = false;
+  Offset infoAt = Offset.zero;
+  double _infoAge = 0;
+
   /// Typed seat names; empty means "Player N".
   final List<String> names = List.filled(maxSeats, '');
   List<KelapaBot?> bots = [];
@@ -146,7 +181,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
       ..visibleGameSize = viewSize;
     world.add(KelapaView());
     await loadBest();
-    await loadNames();
+    await loadSettings();
     resetGame();
   }
 
@@ -186,6 +221,59 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     } catch (_) {
       // Start with the default names.
     }
+  }
+
+  /// Loads names, and unless tests forced them, the tips settings.
+  Future<void> loadSettings() async {
+    await loadNames();
+    if (_tipsOverride != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      tipsOn = prefs.getBool(tipsKey) ?? true;
+      seenTips
+        ..clear()
+        ..addAll([
+          for (final n in prefs.getStringList(seenKey) ?? const <String>[])
+            ...TipKind.values.where((t) => t.name == n),
+        ]);
+    } catch (_) {
+      // Keep the defaults.
+    }
+  }
+
+  Future<void> _saveTips() async {
+    if (_tipsOverride != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(tipsKey, tipsOn);
+      await prefs.setStringList(seenKey, [for (final t in seenTips) t.name]);
+    } catch (_) {
+      // Tips just show again next time.
+    }
+  }
+
+  void toggleTips() {
+    if (screen != KScreen.setup) return;
+    tipsOn = !tipsOn;
+    // Turning them back on shows every tip again.
+    if (tipsOn) seenTips.clear();
+    sfx(Sfx.click, volume: 0.5);
+    _saveTips();
+  }
+
+  /// Shows [kind]'s tip if tips are on and it hasn't been seen yet.
+  void _maybeTip(TipKind kind) {
+    if (!tipsOn || tip != null || seenTips.contains(kind)) return;
+    tip = kind;
+    _tipAge = 0;
+    seenTips.add(kind);
+    _saveTips();
+  }
+
+  void dismissTip() {
+    if (tip == null) return;
+    tip = null;
+    sfx(Sfx.tap, volume: 0.5);
   }
 
   /// Opens a box to type seat [i]'s name.
@@ -255,6 +343,29 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   void startMatch() {
     if (screen != KScreen.setup) return;
+    _beginMatch();
+    _maybeTip(TipKind.start);
+  }
+
+  /// A new game with the same players, names and settings. Saves the best
+  /// score first, since the game-over panel is skipped.
+  void rematch() {
+    final m = match;
+    if (screen != KScreen.summary || m == null || m.phase != KPhase.gameOver || _screenAge < inputLock) return;
+    if (score.value > best.value) {
+      best.value = score.value;
+      HighScores.save(scoreKey, score.value);
+    }
+    score.value = 0;
+    newBest.value = false;
+    _beginMatch();
+  }
+
+  void _beginMatch() {
+    lastMove = '';
+    lastDraw = null;
+    infoCard = null;
+    infoPile = false;
     match = KutipKelapa(players: playerCount, target: targetScore, rng: _rng);
     var style = 0;
     bots = [
@@ -272,8 +383,13 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   /// True when friend [who] may act right now (it's their move and they have
   /// the phone).
+  @visibleForTesting
+  double get waitLeft => _wait;
+  @visibleForTesting
+  int? get lastFriend => _lastFriend;
+
   bool _friendCanAct(int who) =>
-      screen == KScreen.play && !isGameOver.value && !paused && _wait <= 0 && isFriend[who] && (friendCount < 2 || _lastFriend == who);
+      screen == KScreen.play && tip == null && !isGameOver.value && !paused && _wait <= 0 && isFriend[who] && (friendCount < 2 || _lastFriend == who);
 
   void petik() {
     final m = match;
@@ -320,6 +436,7 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     }
     m.nextRound();
     lastDraw = null;
+    lastMove = '';
     screen = KScreen.play;
     _wait = 0.4;
     sfx(Sfx.shuffle, volume: 0.6);
@@ -334,13 +451,40 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     lastDraw = d;
     drawAge = 0;
     _feedback(d);
+    lastMove = _describe(d);
+    final t = tipFor(d);
+    if (t != null) _maybeTip(t);
     _updateStatus();
     return d;
+  }
+
+  String _describe(KDraw d) {
+    final n = nameOf(d.seat);
+    final v = d.card.value;
+    String actionName(KCard c) => switch (c.kind) {
+      CardKind.hujan => 'Hujan',
+      CardKind.ribut => 'Ribut',
+      _ => 'a Tangga',
+    };
+    return switch (d.outcome) {
+      DrawOutcome.bust => '$n fell on $v! 😱',
+      DrawOutcome.seven => '$n: Panjat Juara! 🎉',
+      DrawOutcome.saved => "$n's Tangga saved a $v",
+      DrawOutcome.tanggaKept => '$n got a Tangga 🪜',
+      DrawOutcome.action => '$n drew ${actionName(d.card)}',
+      DrawOutcome.discarded => "$n's extra Tangga was discarded",
+      DrawOutcome.added => switch (d.card.kind) {
+        CardKind.plus => '$n got +$v',
+        CardKind.times2 => '$n got Kelapa Emas ×2',
+        _ => '$n picked $v',
+      },
+    };
   }
 
   void _doStay() {
     final m = match!;
     final who = m.actor;
+    lastMove = '${nameOf(who)} climbed down with ${m.seats[who].roundScore}';
     m.stay();
     sfx(Sfx.slide, volume: 0.6);
     world.add(FloatingText('Turun! ${m.seats[who].roundScore}', at: Vector2(0, -150), color: seatColors[who], fontSize: 24));
@@ -350,7 +494,14 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void _doPick(int seat) {
     final m = match!;
     final card = m.pendingAction;
+    final from = m.chooser!;
     m.chooseTarget(seat);
+    lastMove = switch (card?.kind) {
+      CardKind.hujan => '${nameOf(from)} froze ${nameOf(seat)} 🌧️',
+      CardKind.ribut => '${nameOf(from)} made ${nameOf(seat)} pick 3 ⛈️',
+      CardKind.tangga => '${nameOf(from)} gave ${nameOf(seat)} a Tangga 🪜',
+      _ => lastMove,
+    };
     final c = panelOf(seat).center;
     final at = Vector2(c.dx, c.dy);
     switch (card?.kind) {
@@ -425,6 +576,13 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
     super.update(dt);
     _screenAge += dt;
     drawAge += dt;
+    _tipAge += dt;
+    _infoAge += dt;
+    if (_infoAge > infoTime) {
+      infoCard = null;
+      infoPile = false;
+    }
+    if (tip != null) return;
     final m = match;
     if (m == null || screen != KScreen.play || isGameOver.value) return;
     if (_wait > 0) {
@@ -483,7 +641,11 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
   void onTapDown(TapDownEvent event) {
     if (paused) return;
     final v = camera.globalToLocal(event.canvasPosition);
-    final p = Offset(v.x, v.y);
+    handleTap(Offset(v.x, v.y));
+  }
+
+  /// A tap at [p] in world coordinates.
+  void handleTap(Offset p) {
     switch (screen) {
       case KScreen.setup:
         if (minusButton.contains(p)) changePlayers(-1);
@@ -496,21 +658,56 @@ class KutipKelapaGame extends FlameGame with TapCallbacks, MiniGame<World> {
           if (targetButton(k).contains(p)) setTarget(targetChoices[k]);
         }
         if (riskButton.contains(p)) toggleRisk();
+        if (tipsButton.contains(p)) toggleTips();
         if (startButton.contains(p)) startMatch();
       case KScreen.pass:
         if (readyButton.contains(p)) passReady();
       case KScreen.summary:
-        continueRound();
+        if (match!.phase == KPhase.gameOver) {
+          if (rematchButton.contains(p)) rematch();
+          if (finishButton.contains(p)) continueRound();
+        } else {
+          continueRound();
+        }
       case KScreen.play:
         final m = match!;
+        if (tip != null) {
+          if (_tipAge >= inputLock) dismissTip();
+          return;
+        }
         if (m.phase == KPhase.chooseTarget) {
           for (var i = 0; i < m.players; i++) {
             if (panelOf(i).contains(p)) pickTarget(i);
           }
           return;
         }
-        if (petikButton.contains(p)) petik();
-        if (turunButton.contains(p)) turun();
+        if (petikButton.contains(p)) {
+          petik();
+          return;
+        }
+        if (turunButton.contains(p)) {
+          turun();
+          return;
+        }
+        _showInfoAt(p);
+    }
+  }
+
+  /// Shows what the card (or pile) under [p] does; tapping elsewhere hides it.
+  void _showInfoAt(Offset p) {
+    infoCard = null;
+    infoPile = false;
+    for (final (rect, card) in cardSpots.reversed) {
+      if (rect.inflate(4).contains(p)) {
+        infoCard = card;
+        break;
+      }
+    }
+    if (infoCard == null && pileRect.contains(p)) infoPile = true;
+    if (infoCard != null || infoPile) {
+      infoAt = p;
+      _infoAge = 0;
+      sfx(Sfx.tap, volume: 0.4);
     }
   }
 }
@@ -547,6 +744,55 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       case KScreen.summary:
         _drawSummary(canvas, g);
     }
+    if (g.screen == KScreen.play) {
+      _drawInfo(canvas, g);
+      _drawTip(canvas, g);
+    }
+  }
+
+  /// The help bubble for a tapped card or the pile.
+  void _drawInfo(Canvas canvas, KutipKelapaGame g) {
+    final card = g.infoCard;
+    if (card == null && !g.infoPile) return;
+    final text = card != null ? cardHelp(card) : 'Draw pile: ${g.match!.deck.length} cards left. Used cards are shuffled back in when it runs out.';
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: const TextStyle(color: Color(0xFF2E2416), fontSize: 14, fontWeight: FontWeight.w700, height: 1.3)),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 230);
+    final w = tp.width + 24, h = tp.height + 20;
+    final x = (g.infoAt.dx - w / 2).clamp(-205.0, 205.0 - w);
+    final above = g.infoAt.dy - h - 18 > -375;
+    final y = above ? g.infoAt.dy - h - 18 : g.infoAt.dy + 18;
+    final box = Rect.fromLTWH(x, y, w, h);
+    canvas.drawRRect(RRect.fromRectAndRadius(box.shift(const Offset(0, 3)), const Radius.circular(12)), Paint()..color = const Color(0x66000000));
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(12)), Paint()..color = const Color(0xFFFFF8E7));
+    tp.paint(canvas, box.topLeft + const Offset(12, 10));
+  }
+
+  /// A tutorial tip: dims the table and waits for a tap.
+  void _drawTip(Canvas canvas, KutipKelapaGame g) {
+    final t = g.tip;
+    if (t == null) return;
+    final view = g.camera.visibleWorldRect;
+    canvas.drawRect(view, Paint()..color = const Color(0xAA000000));
+    final body = TextPainter(
+      text: TextSpan(text: tipBody(t), style: const TextStyle(color: Color(0xFF2E2416), fontSize: 16, fontWeight: FontWeight.w600, height: 1.35)),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    )..layout(maxWidth: 290);
+    final box = Rect.fromCenter(center: const Offset(0, -40), width: 330, height: body.height + 150);
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(22)), Paint()..color = const Color(0xFFFFF8E7));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(box, const Radius.circular(22)),
+      Paint()
+        ..color = const Color(0xFFF9A825)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4,
+    );
+    drawCenteredText(canvas, tipTitle(t), Offset(0, box.top + 34), color: const Color(0xFF5D4037), size: 24);
+    body.paint(canvas, Offset(-body.width / 2, box.top + 62));
+    final pulse = 0.7 + 0.3 * sin(_time * 4);
+    drawCenteredText(canvas, 'Tap to continue', Offset(0, box.bottom - 28), color: Color.fromRGBO(0x8D, 0x6E, 0x3F, pulse), size: 15);
   }
 
   void _button(Canvas canvas, Rect r, String label, {Color fill = const Color(0xFF8D6E3F), Color text = const Color(0xFFFFFFFF), bool enabled = true, double size = 20}) {
@@ -589,7 +835,8 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       };
       _button(canvas, KutipKelapaGame.targetButton(k), label, fill: on ? const Color(0xFFF9A825) : const Color(0xFF3B4A2A), text: on ? const Color(0xFF3E2723) : const Color(0xFFFFFFFF), size: 15);
     }
-    _button(canvas, KutipKelapaGame.riskButton, g.showRisk ? '🎲 Risk meter: On' : '🎲 Risk meter: Off', fill: g.showRisk ? const Color(0xFF00897B) : const Color(0xFF3B4A2A), size: 16);
+    _button(canvas, KutipKelapaGame.riskButton, g.showRisk ? '🎲 Risk: On' : '🎲 Risk: Off', fill: g.showRisk ? const Color(0xFF00897B) : const Color(0xFF3B4A2A), size: 16);
+    _button(canvas, KutipKelapaGame.tipsButton, g.tipsOn ? '📖 Tips: On' : '📖 Tips: Off', fill: g.tipsOn ? const Color(0xFF00897B) : const Color(0xFF3B4A2A), size: 16);
     _button(canvas, KutipKelapaGame.startButton, 'Start', fill: const Color(0xFFF9A825), text: const Color(0xFF3E2723), size: 24);
   }
 
@@ -608,6 +855,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
   static const Offset pileAt = KutipKelapaGame.tableCenter;
 
   void _drawTable(Canvas canvas, KutipKelapaGame g) {
+    g.cardSpots.clear();
     final m = g.match!;
     final focus = g.focusSeat;
     final turn = m.phase == KPhase.chooseTarget ? m.chooser! : m.actor;
@@ -641,6 +889,19 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     if (last != null && last.card.isAction && last.card.kind != CardKind.tangga && g.drawAge < 1.2) {
       final t = min(1.0, g.drawAge / 0.25);
       if (t > 0.05) _card(canvas, Rect.fromCenter(center: pileAt, width: 110 * t, height: 156 * t), last.card);
+    }
+
+    // What just happened.
+    if (g.lastMove.isNotEmpty) {
+      final tp = TextPainter(
+        text: TextSpan(text: g.lastMove, style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 13, fontWeight: FontWeight.w700)),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: 360);
+      final pill = Rect.fromCenter(center: const Offset(0, 76), width: tp.width + 28, height: 24);
+      canvas.drawRRect(RRect.fromRectAndRadius(pill, const Radius.circular(12)), Paint()..color = const Color(0xAA000000));
+      tp.paint(canvas, pill.center - Offset(tp.width / 2, tp.height / 2));
     }
 
     // Buttons, or what's happening.
@@ -724,6 +985,7 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     final last = g.lastDraw;
     for (var k = 0; k < cards.length; k++) {
       final rect = Rect.fromCenter(center: Offset(startX + k * step, r.top + 46), width: 17, height: 24);
+      g.cardSpots.add((rect, cards[k]));
       final isNew = last != null && last.seat == i && g.drawAge < KutipKelapaGame.flyTime && k == _newIndex(s, last.card);
       if (isNew) {
         _flyingCard(canvas, g, rect, cards[k], true, mini: true);
@@ -762,7 +1024,9 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       final center = Offset((k - (n - 1) / 2) * gap, r.top + 78);
       final isNew = flying && last.card.kind == CardKind.number && k == n - 1;
       final bust = s.state == SeatState.busted && k == n - 1;
-      _flyingCard(canvas, g, Rect.fromCenter(center: center, width: cw, height: ch), KCard.n(s.numbers[k]), isNew, bust: bust);
+      final rect = Rect.fromCenter(center: center, width: cw, height: ch);
+      g.cardSpots.add((rect, KCard.n(s.numbers[k])));
+      _flyingCard(canvas, g, rect, KCard.n(s.numbers[k]), isNew, bust: bust);
     }
     if (n == 0) drawCenteredText(canvas, 'No coconuts yet', Offset(0, r.top + 78), color: const Color(0x66FFFFFF), size: 14, weight: FontWeight.w600);
 
@@ -770,7 +1034,9 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
     for (var k = 0; k < extras.length; k++) {
       final center = Offset((k - (extras.length - 1) / 2) * 42.0, r.top + 140);
       final isNew = flying && k == extras.length - 1 && last.card == extras[k];
-      _flyingCard(canvas, g, Rect.fromCenter(center: center, width: 36, height: 44), extras[k], isNew);
+      final rect = Rect.fromCenter(center: center, width: 36, height: 44);
+      g.cardSpots.add((rect, extras[k]));
+      _flyingCard(canvas, g, rect, extras[k], isNew);
     }
   }
 
@@ -871,7 +1137,12 @@ class KelapaView extends Component with HasGameReference<KutipKelapaGame> {
       drawCenteredText(canvas, got > 0 ? '+$got' : '0', Offset(r.right - 120, r.center.dy), color: got > 0 ? const Color(0xFFA5D6A7) : const Color(0xFFFF8A80), size: 16);
       drawCenteredText(canvas, '${m.seats[i].total}', Offset(r.right - 45, r.center.dy), size: 20);
     }
-    drawCenteredText(canvas, over ? 'Tap to finish' : 'Tap for the next round', const Offset(0, 250), color: const Color(0xCCFFFFFF), size: 17, weight: FontWeight.w600);
+    if (over) {
+      _button(canvas, KutipKelapaGame.rematchButton, '🔁 Rematch', fill: const Color(0xFFF9A825), text: const Color(0xFF3E2723), size: 20);
+      _button(canvas, KutipKelapaGame.finishButton, 'Finish', fill: const Color(0xFF8D6E3F), size: 20);
+    } else {
+      drawCenteredText(canvas, 'Tap for the next round', const Offset(0, 250), color: const Color(0xCCFFFFFF), size: 17, weight: FontWeight.w600);
+    }
   }
 
   void _leftText(Canvas canvas, String text, Offset left, double size, {Color color = const Color(0xFFFFFFFF), double maxWidth = 230}) {

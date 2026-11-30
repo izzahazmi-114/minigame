@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_bot.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_cards.dart';
 import 'package:minigame/games/kutip_kelapa/kelapa_logic.dart';
+import 'package:minigame/games/kutip_kelapa/kelapa_tips.dart';
 import 'package:minigame/games/kutip_kelapa/kutip_kelapa_game.dart';
 import 'package:minigame/shared/floating_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -449,7 +450,7 @@ void main() {
     });
   });
 
-  testWithGame<KutipKelapaGame>('setup rules: 2 to 6 seats, always one friend', () => KutipKelapaGame(rng: Random(1)), (game) async {
+  testWithGame<KutipKelapaGame>('setup rules: 2 to 6 seats, always one friend', () => KutipKelapaGame(tips: false, rng: Random(1)), (game) async {
     expect(game.screen, KScreen.setup);
     expect(game.playerCount, 3);
     for (var i = 0; i < 10; i++) {
@@ -470,7 +471,7 @@ void main() {
     expect(game.isFriend[4], isFalse);
   });
 
-  testWithGame<KutipKelapaGame>('two friends pass the phone; a friend can finish a game', () => KutipKelapaGame(rng: Random(2)), (game) async {
+  testWithGame<KutipKelapaGame>('two friends pass the phone; a friend can finish a game', () => KutipKelapaGame(tips: false, rng: Random(2)), (game) async {
     game.changePlayers(1);
     game.toggleSeat(1);
     game.startMatch();
@@ -509,7 +510,7 @@ void main() {
     expect(game.score.value, 0);
   });
 
-  testWithGame<KutipKelapaGame>('taps during a computer turn do nothing', () => KutipKelapaGame(rng: Random(3)), (game) async {
+  testWithGame<KutipKelapaGame>('taps during a computer turn do nothing', () => KutipKelapaGame(tips: false, rng: Random(3)), (game) async {
     game.startMatch();
     final m = game.match!;
     for (var i = 0; i < 2000; i++) {
@@ -548,7 +549,7 @@ void main() {
     }
   }
 
-  testWithGame<KutipKelapaGame>('a quick extra tap does not skip the pass screen', () => KutipKelapaGame(rng: Random(5)), (game) async {
+  testWithGame<KutipKelapaGame>('a quick extra tap does not skip the pass screen', () => KutipKelapaGame(tips: false, rng: Random(5)), (game) async {
     game.changePlayers(-1);
     game.toggleSeat(1);
     game.startMatch();
@@ -563,7 +564,7 @@ void main() {
     expect(game.screen, KScreen.play);
   });
 
-  testWithGame<KutipKelapaGame>('a fall shows before the phone is passed on', () => KutipKelapaGame(rng: Random(6)), (game) async {
+  testWithGame<KutipKelapaGame>('a fall shows before the phone is passed on', () => KutipKelapaGame(tips: false, rng: Random(6)), (game) async {
     game.changePlayers(-1);
     game.toggleSeat(1);
     game.startMatch();
@@ -579,7 +580,7 @@ void main() {
     expect(game.screen, KScreen.play);
   });
 
-  testWithGame<KutipKelapaGame>('a quick extra tap does not skip the round summary', () => KutipKelapaGame(rng: Random(7)), (game) async {
+  testWithGame<KutipKelapaGame>('a quick extra tap does not skip the round summary', () => KutipKelapaGame(tips: false, rng: Random(7)), (game) async {
     game.startMatch();
     final m = game.match!;
     for (var i = 0; i < 5000 && game.screen != KScreen.summary; i++) {
@@ -596,7 +597,7 @@ void main() {
     expect(game.screen, KScreen.play);
   });
 
-  testWithGame<KutipKelapaGame>('computer moves are slow enough to follow', () => KutipKelapaGame(rng: Random(8)), (game) async {
+  testWithGame<KutipKelapaGame>('computer moves are slow enough to follow', () => KutipKelapaGame(tips: false, rng: Random(8)), (game) async {
     game.startMatch();
     final m = game.match!;
     // Let the deal finish, then watch two computer moves.
@@ -617,7 +618,7 @@ void main() {
     expect(snap(), after, reason: 'no second move within 1.2 s');
   });
 
-  testWithGame<KutipKelapaGame>('every screen draws without errors', () => KutipKelapaGame(rng: Random(9)), (game) async {
+  testWithGame<KutipKelapaGame>('every screen draws without errors', () => KutipKelapaGame(tips: false, rng: Random(9)), (game) async {
     final canvas = Canvas(PictureRecorder());
     game.render(canvas);
     game.changePlayers(3);
@@ -635,7 +636,7 @@ void main() {
     }
   });
 
-  testWithGame<KutipKelapaGame>('round table: seats fit, never overlap, and whose turn sits at the bottom', () => KutipKelapaGame(rng: Random(10)), (game) async {
+  testWithGame<KutipKelapaGame>('round table: seats fit, never overlap, and whose turn sits at the bottom', () => KutipKelapaGame(tips: false, rng: Random(10)), (game) async {
     final screen = Rect.fromCenter(center: Offset.zero, width: 420, height: 760);
     for (var n = 2; n <= 6; n++) {
       final g = KutipKelapa(players: n, rng: Random(n));
@@ -656,7 +657,7 @@ void main() {
     }
   });
 
-  testWithGame<KutipKelapaGame>('the bottom seat follows the turn, but stays put while dealing', () => KutipKelapaGame(rng: Random(11)), (game) async {
+  testWithGame<KutipKelapaGame>('the bottom seat follows the turn, but stays put while dealing', () => KutipKelapaGame(tips: false, rng: Random(11)), (game) async {
     game.startMatch();
     final m = game.match!;
     expect(m.phase, KPhase.dealing);
@@ -687,7 +688,7 @@ void main() {
     });
   });
 
-  testWithGame<KutipKelapaGame>('setup picks the target score and the risk meter', () => KutipKelapaGame(rng: Random(12)), (game) async {
+  testWithGame<KutipKelapaGame>('setup picks the target score and the risk meter', () => KutipKelapaGame(tips: false, rng: Random(12)), (game) async {
     expect(game.targetScore, 200);
     expect(game.showRisk, isTrue);
     game.setTarget(100);
@@ -706,7 +707,7 @@ void main() {
 
   testWithGame<KutipKelapaGame>('friends can name their seats and the names are kept', () {
     SharedPreferences.setMockInitialValues({});
-    return KutipKelapaGame(rng: Random(13));
+    return KutipKelapaGame(tips: false, rng: Random(13));
   }, (game) async {
     expect(game.nameOf(0), 'Player 1');
     await game.setName(0, '  Ali  ');
@@ -716,13 +717,13 @@ void main() {
     expect(game.nameOf(1), 'Siti Nurha');
     expect(game.nameOf(1).length, KutipKelapaGame.maxNameLength);
     expect(game.nameOf(2), 'Player 3');
-    final again = KutipKelapaGame(rng: Random(14));
+    final again = KutipKelapaGame(tips: false, rng: Random(14));
     await again.loadNames();
     expect(again.nameOf(0), 'Ali');
     expect(again.nameOf(1), 'Siti Nurha');
   });
 
-  testWithGame<KutipKelapaGame>('the risk meter shows the chance of falling on a friend\'s turn', () => KutipKelapaGame(rng: Random(15)), (game) async {
+  testWithGame<KutipKelapaGame>('the risk meter shows the chance of falling on a friend\'s turn', () => KutipKelapaGame(tips: false, rng: Random(15)), (game) async {
     game.startMatch();
     toFriendTurn(game);
     final m = game.match!;
@@ -736,7 +737,7 @@ void main() {
     expect(game.risk, isNull);
   });
 
-  testWithGame<KutipKelapaGame>('seven different gets a big celebration; falling on six says so close', () => KutipKelapaGame(rng: Random(16)), (game) async {
+  testWithGame<KutipKelapaGame>('seven different gets a big celebration; falling on six says so close', () => KutipKelapaGame(tips: false, rng: Random(16)), (game) async {
     game.startMatch();
     toFriendTurn(game);
     final m = game.match!;
@@ -753,7 +754,7 @@ void main() {
     expect(game.world.children.whereType<Confetti>(), isNotEmpty);
   });
 
-  testWithGame<KutipKelapaGame>('falling with six different says so close, and a coconut drops', () => KutipKelapaGame(rng: Random(17)), (game) async {
+  testWithGame<KutipKelapaGame>('falling with six different says so close, and a coconut drops', () => KutipKelapaGame(tips: false, rng: Random(17)), (game) async {
     game.startMatch();
     toFriendTurn(game);
     final m = game.match!;
@@ -768,5 +769,154 @@ void main() {
     final texts = game.world.children.whereType<FloatingText>().map((t) => t.text);
     expect(texts, contains('So close!'));
     expect(game.world.children.whereType<FallingCoconut>(), isNotEmpty);
+  });
+
+  group('Kutip Kelapa help text', () {
+    test('every card explains itself', () {
+      expect(cardHelp(KCard.n(7)), contains('7'));
+      expect(cardHelp(KCard.n(7)), contains('fall'));
+      expect(cardHelp(KCard.n(0)), contains('7 different'));
+      expect(cardHelp(KCard.plus(4)), contains('+4'));
+      expect(cardHelp(const KCard.times2()), contains('Doubles'));
+      expect(cardHelp(const KCard.hujan()), contains('stop'));
+      expect(cardHelp(const KCard.ribut()), contains('3 cards'));
+      expect(cardHelp(const KCard.tangga()), contains('saves'));
+    });
+
+    test('every tip has a title and words', () {
+      for (final t in TipKind.values) {
+        expect(tipTitle(t), isNotEmpty);
+        expect(tipBody(t).length, greaterThan(20));
+      }
+    });
+  });
+
+  testWithGame<KutipKelapaGame>('the last-move line says what happened', () => KutipKelapaGame(tips: false, rng: Random(20)), (game) async {
+    game.changePlayers(-1);
+    game.toggleSeat(1);
+    game.startMatch();
+    toFriendTurn(game);
+    final m = game.match!;
+    final who = m.actor;
+    final score = m.seats[who].roundScore;
+    game.turun();
+    expect(game.lastMove, '${game.nameOf(who)} climbed down with $score');
+
+    final other = 1 - who;
+    for (var i = 0; i < 200 && (game.screen != KScreen.play || m.phase != KPhase.turn || m.actor != other); i++) {
+      if (game.screen == KScreen.summary) game.continueRound();
+      if (game.screen == KScreen.pass) game.passReady();
+      game.update(0.6);
+    }
+    game.update(1.0); // the friend's pause runs out
+    game.update(0.01); // then the pass check runs
+    if (game.screen == KScreen.pass) {
+      game.update(0.6);
+      game.passReady();
+    }
+    m.deck.add(const KCard.hujan());
+    m.seats[who].state = SeatState.active; // so there are two to choose from
+    game.petik();
+    expect(game.lastMove, '${game.nameOf(other)} drew Hujan');
+    expect(m.phase, KPhase.chooseTarget);
+    game.update(0.6);
+    game.pickTarget(who);
+    expect(game.lastMove, '${game.nameOf(other)} froze ${game.nameOf(who)} 🌧️');
+  });
+
+  testWithGame<KutipKelapaGame>('tapping a card shows what it does', () => KutipKelapaGame(tips: false, rng: Random(21)), (game) async {
+    game.startMatch();
+    toFriendTurn(game);
+    final canvas = Canvas(PictureRecorder());
+    game.render(canvas);
+    expect(game.cardSpots, isNotEmpty);
+    final spot = game.cardSpots.last;
+    game.handleTap(spot.$1.center);
+    expect(game.infoCard, spot.$2);
+    game.update(KutipKelapaGame.infoTime + 0.1);
+    expect(game.infoCard, isNull);
+    game.handleTap(KutipKelapaGame.tableCenter);
+    expect(game.infoPile, isTrue);
+  });
+
+  testWithGame<KutipKelapaGame>('rematch keeps the players and saves the best', () {
+    SharedPreferences.setMockInitialValues({});
+    return KutipKelapaGame(tips: false, rng: Random(22));
+  }, (game) async {
+    await game.setName(0, 'Ali');
+    game.changePlayers(1);
+    game.setTarget(100);
+    game.startMatch();
+    for (var i = 0; i < 200000 && !(game.screen == KScreen.summary && game.match!.phase == KPhase.gameOver); i++) {
+      final m = game.match!;
+      if (game.screen == KScreen.summary) {
+        game.continueRound();
+      } else if (m.phase == KPhase.chooseTarget) {
+        if (game.isFriend[m.chooser!]) game.pickTarget(m.targetChoices.first);
+      } else if (m.canStay && game.isFriend[m.actor] && m.seats[m.actor].numbers.length >= 3) {
+        game.turun();
+      } else {
+        game.petik();
+      }
+      game.update(0.3);
+    }
+    final m = game.match!;
+    expect(m.phase, KPhase.gameOver);
+    final friendTop = m.seats[0].total;
+    game.update(1);
+    game.rematch();
+    expect(game.isGameOver.value, isFalse);
+    expect(game.screen, KScreen.play);
+    expect(game.match, isNot(same(m)));
+    expect(game.match!.players, 4);
+    expect(game.match!.target, 100);
+    expect(game.match!.seats.every((s) => s.total == 0), isTrue);
+    expect(game.nameOf(0), 'Ali');
+    expect(game.score.value, 0);
+    expect(game.best.value, greaterThanOrEqualTo(friendTop));
+  });
+
+  testWithGame<KutipKelapaGame>('tips show once, pause the game, and can be turned back on', () {
+    SharedPreferences.setMockInitialValues({});
+    return KutipKelapaGame(rng: Random(23));
+  }, (game) async {
+    expect(game.tipsOn, isTrue);
+    game.startMatch();
+    expect(game.tip, TipKind.start);
+    final m = game.match!;
+    for (var i = 0; i < 20; i++) {
+      game.update(0.3);
+    }
+    expect(m.seats.every((s) => s.numbers.isEmpty && s.bonuses.isEmpty), isTrue, reason: 'paused while the tip shows');
+    game.dismissTip();
+    expect(game.tip, isNull);
+    expect(game.seenTips, contains(TipKind.start));
+
+    final again = KutipKelapaGame(rng: Random(24));
+    await again.loadSettings();
+    expect(again.seenTips, contains(TipKind.start));
+    again.startMatch();
+    expect(again.tip, isNot(TipKind.start));
+    again.restart();
+    again.toggleTips();
+    expect(again.tipsOn, isFalse);
+    again.toggleTips();
+    expect(again.tipsOn, isTrue);
+    expect(again.seenTips, isEmpty, reason: 'turning tips back on shows them all again');
+  });
+
+  testWithGame<KutipKelapaGame>('a special card shows its tip the first time', () {
+    SharedPreferences.setMockInitialValues({});
+    return KutipKelapaGame(rng: Random(25));
+  }, (game) async {
+    game.startMatch();
+    game.update(1);
+    game.dismissTip();
+    final m = game.match!;
+    m.deck.add(const KCard.ribut());
+    for (var i = 0; i < 100 && game.tip == null; i++) {
+      game.update(0.5);
+    }
+    expect(game.tip, TipKind.ribut);
   });
 }
