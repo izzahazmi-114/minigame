@@ -62,7 +62,7 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
       _names = names;
       _setup = setup;
       _options = options;
-      _game = WerewolfGame(names: names, setup: setup);
+      _game = WerewolfGame(names: names, setup: setup, skipDeadRoles: options.revealOnDeath);
       _stage = _Stage.reveal;
     });
     Sound.play(Sfx.shuffle);

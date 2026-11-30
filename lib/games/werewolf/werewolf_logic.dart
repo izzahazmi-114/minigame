@@ -88,11 +88,11 @@ enum Winner { village, wolves, tanner }
 /// at a time: a night pick, the morning news, the Hunter's shot, the vote.
 class WerewolfGame {
   /// Deals the roles from [setup] to [names] at random.
-  WerewolfGame({required List<String> names, required RoleSetup setup, Random? rng})
-    : this.dealt(names, setup.roles(names.length)..shuffle(rng ?? Random()));
+  WerewolfGame({required List<String> names, required RoleSetup setup, bool skipDeadRoles = false, Random? rng})
+    : this.dealt(names, setup.roles(names.length)..shuffle(rng ?? Random()), skipDeadRoles: skipDeadRoles);
 
   /// Gives [roles] to [names] in order (for tests).
-  WerewolfGame.dealt(List<String> names, List<Role> roles)
+  WerewolfGame.dealt(List<String> names, List<Role> roles, {this.skipDeadRoles = false})
     : players = [for (var i = 0; i < names.length; i++) WPlayer(names[i], roles[i])] {
     steps = [
       NightStep.wolves,
@@ -103,6 +103,11 @@ class WerewolfGame {
   }
 
   final List<WPlayer> players;
+
+  /// When roles are revealed on death, everyone knows who is dead, so dead
+  /// roles are not called at night. When roles are secret they still are,
+  /// with the narrator pretending to wait.
+  final bool skipDeadRoles;
   late final List<NightStep> steps;
   int night = 0;
   WPhase phase = WPhase.night;
@@ -125,17 +130,18 @@ class WerewolfGame {
 
   bool _alive(int i) => i >= 0 && i < players.length && players[i].alive;
 
-  Role? get _stepRole => switch (step) {
+  static Role _roleOf(NightStep s) => switch (s) {
     NightStep.wolves => Role.werewolf,
     NightStep.doctor => Role.doctor,
     NightStep.seer => Role.seer,
-    null => null,
   };
+
+  bool _roleDead(NightStep s) => !players.any((p) => p.role == _roleOf(s) && p.alive);
 
   /// True when this night step's role is dead: the narrator still calls it.
   bool get stepRoleDead {
-    final r = _stepRole;
-    return r != null && !players.any((p) => p.role == r && p.alive);
+    final s = step;
+    return s != null && _roleDead(s);
   }
 
   /// The players who may be picked right now.
@@ -173,7 +179,10 @@ class WerewolfGame {
       case NightStep.seer:
         if (seat != null) seerSawWolf = players[seat].role == Role.werewolf;
     }
-    final next = steps.indexOf(step!) + 1;
+    var next = steps.indexOf(step!) + 1;
+    while (next < steps.length && skipDeadRoles && _roleDead(steps[next])) {
+      next++;
+    }
     if (next < steps.length) {
       step = steps[next];
     } else {

@@ -71,9 +71,10 @@ dies. Tanner voted out → Tanner wins. Hunter voted out → shoots someone.
 **Showing roles of the dead.** Setup toggle "Reveal role when someone dies",
 on by default (easier for new players). When off, roles show only at the end.
 
-**Dead roles.** If the Seer or Doctor is dead, the narrator still calls them
-at night and waits ~8 seconds (the phone shows a countdown and "Pretend to
-wait"), so nobody learns they died.
+**Dead roles.** When roles are revealed on death, everyone already knows who
+died, so a dead Seer or Doctor is simply not called at night. When roles are
+secret, the narrator still calls them and waits ~8 seconds (the phone shows a
+countdown and "Pretend to wait"), so nobody learns they died.
 
 ## Screens
 

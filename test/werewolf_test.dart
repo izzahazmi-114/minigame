@@ -425,8 +425,8 @@ void main() {
       expect(find.textContaining('Villager'), findsWidgets);
     });
 
-    testWidgets('a dead Seer is still called with a countdown', (t) async {
-      await pumpPlay(t, WerewolfGame.dealt(names, roles));
+    testWidgets('in secret mode a dead Seer is still called with a countdown', (t) async {
+      await pumpPlay(t, WerewolfGame.dealt(names, roles), options: WOptions()..revealOnDeath = false);
       await playNight(t, kill: 1, save: 3, check: 0);
       await tapKey(t, 'ww_next'); // news
       await tapKey(t, 'ww_skip_talk');
@@ -550,6 +550,58 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('5 players'), findsOneWidget);
       expect(find.text('1 werewolf'), findsOneWidget);
+    });
+  });
+
+  group('Werewolf dead roles', () {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const six = [Role.werewolf, Role.seer, Role.doctor, Role.hunter, Role.villager, Role.tanner];
+
+    /// Night 1 kills the Seer (B); then on to night 2's Doctor step.
+    WerewolfGame seerKilled({required bool skipDeadRoles}) {
+      final g = WerewolfGame.dealt(names, six, skipDeadRoles: skipDeadRoles);
+      g.chooseNight(1);
+      g.chooseNight(3);
+      g.chooseNight(0);
+      g.finishMorning();
+      g.vote(null);
+      g.chooseNight(4);
+      g.chooseNight(4);
+      return g;
+    }
+
+    test('when roles are revealed, a dead role is not called at all', () {
+      final g = seerKilled(skipDeadRoles: true);
+      expect(g.phase, WPhase.morning, reason: 'the dead Seer is skipped');
+    });
+
+    test('when roles are secret, a dead role is still called', () {
+      final g = seerKilled(skipDeadRoles: false);
+      expect(g.step, NightStep.seer);
+      expect(g.stepRoleDead, isTrue);
+    });
+
+    test('skipping also works for a dead Doctor in the middle', () {
+      final g = WerewolfGame.dealt(names, six, skipDeadRoles: true);
+      g.chooseNight(2); // the Doctor is killed
+      g.chooseNight(3);
+      g.chooseNight(0);
+      g.finishMorning();
+      g.vote(null);
+      g.chooseNight(4);
+      expect(g.step, NightStep.seer, reason: 'straight from the wolves to the Seer');
+    });
+
+    testWidgets('the screen follows the reveal setting', (t) async {
+      SharedPreferences.setMockInitialValues({'werewolf_names': ['Ali', 'Bob', 'Cai', 'Dee', 'Eve']});
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen()));
+      await t.pump(const Duration(milliseconds: 300));
+      final start = find.byKey(const Key('ww_start'));
+      await t.scrollUntilVisible(start, 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+      await t.tap(start);
+      await t.pump(const Duration(milliseconds: 300));
+      final reveal = t.widget<WerewolfReveal>(find.byType(WerewolfReveal));
+      expect(reveal.game.skipDeadRoles, isTrue, reason: 'reveal on by default, so dead roles are skipped');
     });
   });
 }
