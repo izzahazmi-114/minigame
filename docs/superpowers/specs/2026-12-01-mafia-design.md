@@ -45,6 +45,9 @@ Werewolf does not offer the new roles and plays exactly as before.
 
 ## Roles and rules
 
+**Classic game** (the defaults, user's choice): Mafia, Detective, Doctor and
+Civilians. The host may add the Godfather, Silencer, Vigilante and Bodyguard.
+
 **Counts.** Mafia team size follows Werewolf's default (1 for 5–6, 2 for
 7–9, 3 for 10–12; host can change it, fewer than half the players). The
 Godfather and Silencer are part of that count; the rest are plain Mafia.
@@ -54,7 +57,7 @@ the roles don't fit.
 | Role | Default | Power |
 |---|---|---|
 | Mafia | always | Wake together each night and agree on one player to eliminate (not a Mafia-team player). |
-| Godfather | on | Mafia. Shows as **Innocent** to the Detective. |
+| Godfather | off | Mafia. Shows as **Innocent** to the Detective. |
 | Silencer | off | Mafia. Each night picks one living player; in the morning the host announces "X may not speak today". The silenced player can still vote. |
 | Detective | on | Each night checks one other player: 👍 Mafia or 👎 Innocent (Godfather shows Innocent). |
 | Doctor | on | Each night protects one player, themselves included, any night (user's choice). |
