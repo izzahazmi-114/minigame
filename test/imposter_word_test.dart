@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/imposter_word/imposter_logic.dart';
 import 'package:minigame/games/imposter_word/imposter_words.dart';
 
 void main() {
@@ -34,6 +35,184 @@ void main() {
       final got = {for (var i = 0; i < all.length; i++) deck.next(LangChoice.mixed, {Pack.raya})};
       expect(got, all);
       expect(got, containsAll(wordPairs[WordLang.malay]![Pack.raya]!));
+    });
+  });
+
+  group('Imposter Word engine', () {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const five = [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian, IRole.blank];
+    ImposterGame game({List<String> n = names, List<IRole> roles = five, int seed = 0}) => ImposterGame.dealt(
+      n,
+      roles,
+      civilianWord: 'Nasi Lemak',
+      imposterWord: 'Nasi Kerabu',
+      rng: Random(seed),
+    );
+    void clues(ImposterGame g) {
+      while (g.phase == IPhase.clues) {
+        g.nextClue();
+      }
+      g.startVote();
+    }
+
+    test('setup problems are explained', () {
+      expect(IpSetup().problem(3), isNull);
+      expect(IpSetup().problem(2), isNotNull);
+      expect(IpSetup().problem(11), isNotNull);
+      expect((IpSetup()..blank = true).problem(4), isNotNull);
+      expect((IpSetup()..blank = true).problem(5), isNull);
+      expect((IpSetup()..imposters = 2).problem(6), isNotNull);
+      expect(
+        (IpSetup()
+              ..imposters = 2
+              ..blank = true)
+            .problem(7),
+        isNull,
+      );
+      expect((IpSetup()..packs = {}).problem(5), isNotNull);
+      expect([3, 6, 7, 10].map(defaultImposters), [1, 1, 2, 2]);
+      expect([3, 6, 7, 10].map(maxImposters), [1, 1, 2, 2]);
+    });
+
+    test('the deal gives the imposter the other word and the Blank none', () {
+      for (var seed = 0; seed < 10; seed++) {
+        final g = ImposterGame(
+          names: const ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+          setup: IpSetup()
+            ..imposters = 2
+            ..blank = true,
+          pair: const WordPair('Kucing', 'Harimau'),
+          rng: Random(seed),
+        );
+        expect({g.civilianWord, g.imposterWord}, {'Kucing', 'Harimau'});
+        final imps = [for (var i = 0; i < 7; i++) if (g.players[i].role == IRole.imposter) i];
+        final blanks = [for (var i = 0; i < 7; i++) if (g.players[i].role == IRole.blank) i];
+        expect(imps.length, 2);
+        expect(blanks.length, 1);
+        for (var i = 0; i < 7; i++) {
+          final want = switch (g.players[i].role) {
+            IRole.imposter => g.imposterWord,
+            IRole.blank => null,
+            IRole.civilian => g.civilianWord,
+          };
+          expect(g.wordOf(i), want);
+        }
+      }
+    });
+
+    test('clue order starts with a living non-Blank and goes round', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final g = game(seed: seed);
+        final o = g.clueOrder;
+        expect(o.toSet(), {0, 1, 2, 3, 4});
+        expect(o.length, 5);
+        expect(o.first, isNot(4));
+        for (var i = 1; i < o.length; i++) {
+          expect(o[i], (o[i - 1] + 1) % 5);
+        }
+        expect(g.clueSeat, o.first);
+      }
+    });
+
+    test('a round goes clues, discuss, vote', () {
+      final g = game();
+      expect(g.phase, IPhase.clues);
+      expect(g.round, 1);
+      for (var i = 0; i < 5; i++) {
+        expect(g.phase, IPhase.clues);
+        g.nextClue();
+      }
+      expect(g.phase, IPhase.discuss);
+      g.startVote();
+      expect(g.phase, IPhase.vote);
+    });
+
+    test('a tie starts the next round with nobody out', () {
+      final g = game();
+      clues(g);
+      g.vote(null);
+      expect(g.round, 2);
+      expect(g.phase, IPhase.clues);
+      expect(g.living.length, 5);
+      expect(g.clueIndex, 0);
+    });
+
+    test('votes outside the vote step are ignored', () {
+      final g = game(roles: const [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian, IRole.civilian]);
+      g.vote(1);
+      expect(g.players[1].alive, isTrue);
+      expect(g.phase, IPhase.clues);
+      clues(g);
+      g.vote(1);
+      g.vote(2);
+      expect(g.players[1].alive, isFalse);
+      expect(g.players[2].alive, isTrue);
+      expect(g.lastOut, 1);
+      expect(g.phase, IPhase.votedOut);
+      g.continueAfterVote();
+      clues(g);
+      expect(g.clueOrder, isNot(contains(1)));
+      g.vote(1);
+      expect(g.phase, IPhase.vote);
+    });
+
+    test('voting out every imposter and the Blank wins for civilians', () {
+      final g = game();
+      clues(g);
+      g.vote(0);
+      g.continueAfterVote();
+      expect(g.winner, isNull);
+      expect(g.points(), isEmpty);
+      clues(g);
+      g.vote(4);
+      g.continueAfterVote();
+      expect(g.phase, IPhase.blankGuess);
+      g.blankGuess(false);
+      expect(g.winner, IWinner.civilians);
+      expect(g.phase, IPhase.over);
+      expect(g.points(), {1: 1, 2: 1, 3: 1});
+    });
+
+    test('a Blank who guesses right wins alone', () {
+      final g = game();
+      clues(g);
+      g.vote(4);
+      g.continueAfterVote();
+      expect(g.phase, IPhase.blankGuess);
+      g.blankGuess(true);
+      expect(g.winner, IWinner.blank);
+      expect(g.phase, IPhase.over);
+      expect(g.points(), {4: 2});
+    });
+
+    test('a Blank who guesses wrong lets the game go on', () {
+      final g = game();
+      clues(g);
+      g.vote(4);
+      g.continueAfterVote();
+      g.blankGuess(false);
+      expect(g.winner, isNull);
+      expect(g.phase, IPhase.clues);
+      expect(g.round, 2);
+    });
+
+    test('imposters win when civilians are no more than them', () {
+      final g = game(n: const ['A', 'B', 'C'], roles: const [IRole.imposter, IRole.civilian, IRole.civilian]);
+      clues(g);
+      g.vote(1);
+      g.continueAfterVote();
+      expect(g.winner, IWinner.imposters);
+      expect(g.phase, IPhase.over);
+      expect(g.points(), {0: 2});
+    });
+
+    test('a living Blank shares the imposters win', () {
+      final g = game();
+      clues(g);
+      g.vote(1);
+      g.continueAfterVote();
+      expect(g.winner, IWinner.imposters);
+      expect(g.points(), {0: 2, 4: 2});
     });
   });
 }
