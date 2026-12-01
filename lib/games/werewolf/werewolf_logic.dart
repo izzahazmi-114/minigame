@@ -124,6 +124,31 @@ enum NightStep { wolves, silencer, bodyguard, doctor, seer, vigilante }
 
 enum Winner { village, wolves, tanner }
 
+/// What happened, for the narrator's notebook.
+enum LogKind { target, silence, guard, save, check, shot, pass, died, nobodyDied, votedOut, tie, skipped, mayor, hunterShot }
+
+class LogLine {
+  const LogLine(this.kind, {this.seat, this.sawWolf, this.shotsLeft});
+
+  final LogKind kind;
+  final int? seat;
+
+  /// The Seer's (Detective's) answer, for [LogKind.check].
+  final bool? sawWolf;
+
+  /// The Vigilante's shots left after a [LogKind.shot] or [LogKind.pass].
+  final int? shotsLeft;
+}
+
+/// One night or one day of the log.
+class LogBlock {
+  LogBlock({required this.night, required this.number});
+
+  final bool night;
+  final int number;
+  final List<LogLine> lines = [];
+}
+
 /// The rules of Werewolf, with no screen code. It moves one narrator step
 /// at a time: a night pick, the morning news, the Hunter's shot, the vote.
 class WerewolfGame {
@@ -181,6 +206,32 @@ class WerewolfGame {
   WPhase _afterHunter = WPhase.day;
   Winner? winner;
 
+  /// Every night and day so far, oldest first.
+  final List<LogBlock> log = [];
+
+  void _note(LogKind kind, {int? seat, bool? sawWolf, int? shotsLeft}) {
+    if (log.isNotEmpty) log.last.lines.add(LogLine(kind, seat: seat, sawWolf: sawWolf, shotsLeft: shotsLeft));
+  }
+
+  /// The tied players being voted on again, during a re-vote.
+  List<int>? revote;
+
+  /// Starts a re-vote between [tied] (at least two living players).
+  void startRevote(List<int> tied) {
+    final seats = tied.toSet().where(_alive).toList()..sort();
+    if (phase != WPhase.day || revote != null || seats.length < 2) return;
+    revote = seats;
+  }
+
+  /// Nobody is voted out today, without a tie.
+  void skipVote() {
+    if (phase != WPhase.day) return;
+    revote = null;
+    _note(LogKind.skipped);
+    lastDeaths = [];
+    _startNight();
+  }
+
   /// The Mayor's seat once they have revealed themselves.
   int? _mayor;
 
@@ -191,6 +242,7 @@ class WerewolfGame {
   void revealMayor() {
     if (!canRevealMayor) return;
     _mayor = players.indexWhere((p) => p.role == Role.mayor);
+    _note(LogKind.mayor, seat: _mayor);
   }
 
   /// The revealed Mayor's seat while they live; their hand counts as two.
@@ -234,7 +286,7 @@ class WerewolfGame {
   List<int> get choices {
     final living = [for (var i = 0; i < players.length; i++) if (players[i].alive) i];
     if (phase == WPhase.hunter) return living.where((i) => i != hunter).toList();
-    if (phase == WPhase.day) return living;
+    if (phase == WPhase.day) return revote ?? living;
     if (phase != WPhase.night) return const [];
     return switch (step) {
       _ when stepNoShots => const [],
@@ -249,6 +301,8 @@ class WerewolfGame {
   void _startNight() {
     night++;
     phase = WPhase.night;
+    revote = null;
+    log.add(LogBlock(night: true, number: night));
     step = steps.first;
     _wolfPick = null;
     _doctorPick = null;
@@ -267,21 +321,29 @@ class WerewolfGame {
     switch (step!) {
       case NightStep.wolves:
         _wolfPick = seat;
+        if (seat != null) _note(LogKind.target, seat: seat);
       case NightStep.doctor:
         _doctorPick = seat;
+        if (seat != null) _note(LogKind.save, seat: seat);
       case NightStep.seer:
         if (seat != null) {
           final r = players[seat].role;
           seerSawWolf = r.team == Team.wolves && r != Role.godfather;
+          _note(LogKind.check, seat: seat, sawWolf: seerSawWolf);
         }
       case NightStep.silencer:
         _silencePick = seat;
+        if (seat != null) _note(LogKind.silence, seat: seat);
       case NightStep.bodyguard:
         _guardPick = seat;
+        if (seat != null) _note(LogKind.guard, seat: seat);
       case NightStep.vigilante:
         if (seat != null) {
           _shotPick = seat;
           shotsLeft--;
+          _note(LogKind.shot, seat: seat, shotsLeft: shotsLeft);
+        } else if (stepCanPass) {
+          _note(LogKind.pass, shotsLeft: shotsLeft);
         }
     }
     var next = steps.indexOf(step!) + 1;
@@ -308,7 +370,9 @@ class WerewolfGame {
     lastDeaths = deaths;
     for (final i in lastDeaths) {
       players[i].alive = false;
+      _note(LogKind.died, seat: i);
     }
+    if (deaths.isEmpty) _note(LogKind.nobodyDied);
     final quiet = _silencePick;
     silenced = quiet != null && players[quiet].alive ? quiet : null;
     phase = WPhase.morning;
@@ -317,6 +381,7 @@ class WerewolfGame {
   /// After the morning news: the Hunter shoots if they died, then the day.
   void finishMorning() {
     if (phase != WPhase.morning) return;
+    log.add(LogBlock(night: false, number: night));
     _afterDeaths(then: WPhase.day);
   }
 
@@ -326,6 +391,7 @@ class WerewolfGame {
     players[seat].alive = false;
     lastDeaths = [seat];
     hunter = null;
+    _note(LogKind.hunterShot, seat: seat);
     if (_checkWin()) return;
     _goTo(_afterHunter);
   }
@@ -334,13 +400,16 @@ class WerewolfGame {
   void vote(int? seat) {
     if (phase != WPhase.day) return;
     if (seat == null) {
+      _note(revote == null ? LogKind.skipped : LogKind.tie);
       lastDeaths = [];
       _startNight();
       return;
     }
-    if (!_alive(seat)) return;
+    if (!choices.contains(seat)) return;
+    revote = null;
     players[seat].alive = false;
     lastDeaths = [seat];
+    _note(LogKind.votedOut, seat: seat);
     if (players[seat].role == Role.tanner) {
       winner = Winner.tanner;
       phase = WPhase.over;
