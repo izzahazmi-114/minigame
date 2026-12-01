@@ -78,7 +78,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     _timer?.cancel();
     if (v == _View.wake) _day = g.night;
     setState(() => _view = v);
-    if (v == _View.nightStep && g.stepRoleDead) _startPretend();
+    if (v == _View.nightStep && (g.stepRoleDead || g.stepNoShots)) _startPretend();
     if (v == _View.talk) _startTalk();
   }
 
@@ -322,13 +322,14 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
         );
       case _View.nightStep:
         final step = g.step!;
-        if (g.stepRoleDead) {
+        if (g.stepRoleDead || g.stepNoShots) {
           return Column(
             children: [
               _say(
                 _stepLine(step),
-                hint:
-                    'The ${_roleName(step)} is dead. Pretend to wait so nobody can tell.',
+                hint: g.stepRoleDead
+                    ? 'The ${_roleName(step)} is dead. Pretend to wait so nobody can tell.'
+                    : 'The ${_roleName(step)} has no shots left. Pretend to wait so nobody can tell.',
               ),
               const SizedBox(height: 20),
               Text(
@@ -351,6 +352,20 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               hint: 'Wait for them to point, then tap that player.',
             ),
             _picks(g.choices, _nightPick),
+            if (g.stepCanPass)
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: TextButton(
+                  key: const Key('ww_pass'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () => _nightPick(null),
+                  child: const Text('No shot tonight'),
+                ),
+              ),
           ],
         );
       case _View.seerAnswer:
@@ -409,6 +424,11 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                   ? 'Nobody died last night!'
                   : 'Last night, ${dead.map(_name).join(' and ')} was killed.${dead.map(_withRole).join()}',
             ),
+            if (g.silenced != null) ...[
+              const SizedBox(height: 18),
+              const Text('🤐', style: TextStyle(fontSize: 48)),
+              _say('${_name(g.silenced!)} may not speak today.', hint: 'They can still vote.'),
+            ],
             _next(_finishNews),
           ],
         );

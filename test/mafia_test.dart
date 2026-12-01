@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
+import 'package:minigame/games/werewolf/werewolf_play.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/games/werewolf/werewolf_setup.dart';
+import 'package:minigame/games/werewolf/werewolf_style.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -287,5 +290,202 @@ void main() {
       final setup = m.newSetup();
       expect([setup.seer, setup.doctor, setup.godfather, setup.silencer, setup.vigilante, setup.bodyguard], [true, true, false, false, false, false]);
     });
+  });
+
+  group('Mafia host', () {
+    final werewolfWords = RegExp(r'wolf|village|villager|seer|pack|moon|narrator', caseSensitive: false);
+
+    Future<void> pumpPlay(WidgetTester t, WerewolfGame g) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: WThemeScope(
+            theme: WTheme.mafia,
+            child: WerewolfPlay(key: UniqueKey(), game: g, options: WOptions(), onPlayAgain: () {}, onNewPlayers: () {}),
+          ),
+        ),
+      ));
+      await t.pump();
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('a whole Mafia game plays through to the town winning', (t) async {
+      await pumpPlay(t, dealt([Role.godfather, Role.seer, Role.doctor, v, v]));
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Mafia, open your eyes. Choose someone to eliminate."'), findsOneWidget);
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Detective, open your eyes. Choose someone to investigate."'), findsOneWidget);
+      await tapKey(t, 'ww_pick_0');
+      expect(find.text('👎 Innocent'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Nobody died last night!"'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_skip_talk');
+      await tapKey(t, 'ww_pick_0');
+      await tapKey(t, 'ww_next');
+      expect(find.text('The town wins!'), findsOneWidget);
+      expect(find.text('Godfather'), findsOneWidget);
+    });
+
+    testWidgets('the vigilante can pass or shoot', (t) async {
+      await pumpPlay(t, dealt([Role.werewolf, Role.vigilante, v, v, v, v]));
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_2');
+      await tapKey(t, 'ww_next');
+      expect(find.byKey(const Key('ww_pass')), findsOneWidget);
+      await tapKey(t, 'ww_pass');
+      await tapKey(t, 'ww_next'); // vigilante closes
+      await tapKey(t, 'ww_next'); // wake
+      expect(find.textContaining('Last night, C was killed.'), findsOneWidget);
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_skip_talk');
+      await tapKey(t, 'ww_no_one');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_4');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      expect(find.textContaining('Last night, D and E'), findsOneWidget);
+    });
+
+    testWidgets('a vigilante out of shots is still called with a countdown', (t) async {
+      final g = dealt([Role.werewolf, Role.vigilante, v, v, v, v, v]);
+      await pumpPlay(t, g);
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_2');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_skip_talk');
+      await tapKey(t, 'ww_no_one');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_4');
+      await tapKey(t, 'ww_next');
+      expect(find.byKey(const Key('ww_pretend')), findsOneWidget);
+      expect(find.textContaining('dead'), findsNothing, reason: 'must not say the Vigilante is dead');
+      await t.pump(const Duration(seconds: 9));
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Vigilante, close your eyes."'), findsOneWidget);
+      expect(g.lastDeaths, [4], reason: 'no shot was fired');
+    });
+
+    testWidgets('the morning names who may not speak', (t) async {
+      await pumpPlay(t, dealt([Role.werewolf, Role.silencer, v, v, v, v, v]));
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_2');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"C may not speak today."'), findsOneWidget);
+
+      await pumpPlay(t, dealt([Role.werewolf, Role.silencer, v, v, v, v, v]));
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_next');
+      expect(find.textContaining('may not speak'), findsNothing);
+    });
+
+    testWidgets('no Werewolf words in a Mafia game', (t) async {
+      SharedPreferences.setMockInitialValues({'mafia_names': ['Ali', 'Bob', 'Cai', 'Dee', 'Eve']});
+      void clean(String where) => expect(find.textContaining(werewolfWords), findsNothing, reason: where);
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+      clean('setup top');
+      await t.scrollUntilVisible(find.byKey(const Key('ww_start')), 300, scrollable: pageList);
+      clean('setup bottom');
+      await t.ensureVisible(find.byKey(const Key('ww_start')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('ww_start')));
+      await t.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < 5; i++) {
+        await t.tap(find.byKey(const Key('ww_im')));
+        await t.pump();
+        final hold = await t.startGesture(t.getCenter(find.byKey(const Key('ww_hold'))));
+        await t.pump();
+        clean('role card $i');
+        await hold.up();
+        await t.pump();
+        await t.tap(find.byKey(const Key('ww_got_it')));
+        await t.pump();
+      }
+      clean('back to host');
+      await t.tap(find.byKey(const Key('ww_back_to_narrator')));
+      await t.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < 12 && find.byKey(const Key('ww_skip_talk')).evaluate().isEmpty; i++) {
+        clean('night card $i');
+        final pick = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('ww_pick_'));
+        if (find.byKey(const Key('ww_pretend')).evaluate().isNotEmpty) await t.pump(const Duration(seconds: 9));
+        if (pick.evaluate().isNotEmpty) {
+          await t.tap(pick.first);
+        } else {
+          await t.tap(find.byKey(const Key('ww_next')));
+        }
+        await t.pump(const Duration(milliseconds: 300));
+      }
+      clean('day');
+      await t.tap(find.byKey(const Key('ww_notebook')));
+      await t.pump(const Duration(milliseconds: 500));
+      clean('notebook');
+    });
+  });
+
+  testWidgets('Mafia screens fit a small phone', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.takeException(), isNull, reason: 'setup');
+    final g = dealt([Role.godfather, Role.silencer, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard, v, v]);
+    for (final r in [Role.godfather, Role.vigilante, Role.villager]) {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: WThemeScope(theme: WTheme.mafia, child: SingleChildScrollView(child: RoleCard(role: r)))),
+      ));
+      expect(t.takeException(), isNull, reason: 'card $r');
+    }
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: WThemeScope(
+          theme: WTheme.mafia,
+          child: WerewolfPlay(game: g, options: WOptions(), onPlayAgain: () {}, onNewPlayers: () {}),
+        ),
+      ),
+    ));
+    for (var i = 0; i < 14 && g.phase == WPhase.night; i++) {
+      final pick = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('ww_pick_'));
+      if (pick.evaluate().isNotEmpty) {
+        await t.ensureVisible(pick.first);
+        await t.pump();
+        await t.tap(pick.first);
+      } else {
+        await t.tap(find.byKey(const Key('ww_next')));
+      }
+      await t.pump(const Duration(milliseconds: 200));
+      expect(t.takeException(), isNull, reason: 'night card $i');
+    }
   });
 }
