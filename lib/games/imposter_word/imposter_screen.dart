@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/sound.dart';
 import 'imposter_logic.dart';
+import 'imposter_reveal.dart';
 import 'imposter_setup.dart';
 import 'imposter_style.dart';
 import 'imposter_words.dart';
@@ -27,6 +28,31 @@ class _ImposterWordScreenState extends State<ImposterWordScreen> {
   /// Points by name while the same group keeps playing.
   final Map<String, int> _scores = {};
 
+  bool _asking = false;
+
+  /// Back mid-game asks first; setup and a finished game can be left freely.
+  Future<void> _askQuit() async {
+    if (_asking) return;
+    if (_game?.phase == IPhase.over && _stage == _Stage.play) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _asking = true;
+    final quit = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Quit this game?'),
+        content: const Text('Everyone will lose their words and the game will end.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep playing')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Quit')),
+        ],
+      ),
+    );
+    _asking = false;
+    if (quit == true && mounted) Navigator.of(context).pop();
+  }
+
   void _start(List<String> names, IpSetup setup) {
     setState(() {
       _names = names;
@@ -41,10 +67,18 @@ class _ImposterWordScreenState extends State<ImposterWordScreen> {
   Widget build(BuildContext context) {
     final body = switch (_stage) {
       _Stage.setup => ImposterSetup(onStart: _start, setup: _setup),
-      _Stage.reveal || _Stage.play => Center(child: iTitle('Pass the phone to ${_game!.players.first.name}')),
+      _Stage.reveal => ImposterReveal(
+        key: ObjectKey(_game),
+        game: _game!,
+        onDone: () => setState(() => _stage = _Stage.play),
+      ),
+      _Stage.play => Center(child: iTitle('Round ${_game!.round}')),
     };
     return PopScope(
       canPop: _stage == _Stage.setup,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askQuit();
+      },
       child: Scaffold(
         backgroundColor: IColors.deep,
         appBar: AppBar(

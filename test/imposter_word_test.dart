@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/imposter_word/imposter_reveal.dart';
 import 'package:minigame/games/imposter_word/imposter_screen.dart';
 import 'package:minigame/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -345,6 +346,54 @@ void main() {
       await t.tap(find.text('Friends'));
       await t.pump(const Duration(seconds: 1));
       expect(find.text('Imposter Word'), findsOneWidget);
+    });
+  });
+
+  group('Imposter Word reveal', () {
+    Future<void> hold(WidgetTester t, void Function() whileHeld) async {
+      final gesture = await t.startGesture(t.getCenter(find.byKey(const Key('iw_hold'))));
+      await t.pump();
+      whileHeld();
+      await gesture.up();
+      await t.pump();
+    }
+
+    testWidgets('each player sees their word only while holding', (t) async {
+      final g = ImposterGame.dealt(
+        const ['A', 'B', 'C', 'D', 'E'],
+        const [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian, IRole.blank],
+        civilianWord: 'Nasi Lemak',
+        imposterWord: 'Nasi Kerabu',
+      );
+      var done = false;
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: ImposterReveal(game: g, onDone: () => done = true))));
+      await t.pump();
+
+      expect(find.text('Pass the phone to A'), findsOneWidget);
+      expect(find.text('Nasi Kerabu'), findsNothing);
+      await t.tap(find.byKey(const Key('iw_im')));
+      await t.pump();
+      expect(find.text('Nasi Kerabu'), findsNothing);
+      expect(find.byKey(const Key('iw_got_it')), findsNothing, reason: 'look first');
+      await hold(t, () {
+        expect(find.text('Nasi Kerabu'), findsOneWidget);
+        expect(find.textContaining('Imposter'), findsNothing, reason: 'the imposter is not told');
+      });
+      expect(find.text('Nasi Kerabu'), findsNothing, reason: 'hidden again after letting go');
+      await t.tap(find.byKey(const Key('iw_got_it')));
+      await t.pump();
+
+      for (final (name, word) in [('B', 'Nasi Lemak'), ('C', 'Nasi Lemak'), ('D', 'Nasi Lemak'), ('E', 'You have no word')]) {
+        expect(find.text('Pass the phone to $name'), findsOneWidget);
+        await t.tap(find.byKey(const Key('iw_im')));
+        await t.pump();
+        await hold(t, () => expect(find.text(word), findsOneWidget));
+        await t.tap(find.byKey(const Key('iw_got_it')));
+        await t.pump();
+      }
+      expect(done, isFalse);
+      await t.tap(find.byKey(const Key('iw_to_middle')));
+      expect(done, isTrue);
     });
   });
 }
