@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
@@ -26,6 +28,11 @@ void main() {
       expect(Role.mayor.team, Team.village);
       expect(Role.mayor.title, 'Mayor');
       expect(RoleSetup().roles(6), isNot(contains(Role.mayor)));
+    });
+
+    test('the mayor has its own Werewolf card', () {
+      expect(WTheme.werewolf.roleArt(Role.mayor), 'assets/werewolf/mayor.png');
+      expect(File('assets/werewolf/mayor.png').existsSync(), isTrue);
     });
 
     test('the mayor reveals only by day, once', () {

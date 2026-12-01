@@ -140,6 +140,7 @@ class WTheme {
       Role.hunter: 'assets/werewolf/hunter.png',
       Role.villager: 'assets/werewolf/villager.png',
       Role.tanner: 'assets/werewolf/tanner.png',
+      Role.mayor: 'assets/werewolf/mayor.png',
     },
     teams: {Team.village: 'Village team', Team.wolves: 'Werewolf team', Team.tanner: 'On your own'},
     teamOne: 'werewolf',
