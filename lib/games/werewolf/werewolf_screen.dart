@@ -6,13 +6,17 @@ import 'werewolf_play.dart';
 import 'werewolf_reveal.dart';
 import 'werewolf_setup.dart';
 import 'werewolf_style.dart';
+import 'werewolf_theme.dart';
 
 enum _Stage { setup, reveal, play }
 
 /// Werewolf on one phone: the narrator sets up, the phone goes round so
 /// everyone sees their role, then the narrator runs the nights and days.
 class WerewolfScreen extends StatefulWidget {
-  const WerewolfScreen({super.key});
+  const WerewolfScreen({super.key, this.theme = WTheme.werewolf});
+
+  /// Werewolf by default; Mafia passes its own.
+  final WTheme theme;
 
   @override
   State<WerewolfScreen> createState() => _WerewolfScreenState();
@@ -62,7 +66,11 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
       _names = names;
       _setup = setup;
       _options = options;
-      _game = WerewolfGame(names: names, setup: setup, skipDeadRoles: options.revealOnDeath);
+      _game = WerewolfGame(
+        names: names,
+        setup: setup,
+        skipDeadRoles: options.revealOnDeath,
+      );
       _stage = _Stage.reveal;
     });
     Sound.play(Sfx.shuffle);
@@ -88,26 +96,29 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
         onNewPlayers: () => setState(() => _stage = _Stage.setup),
       ),
     };
-    return PopScope(
-      canPop: _stage == _Stage.setup,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _askQuit();
-      },
-      child: Scaffold(
-        backgroundColor: WColors.night,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          title: Text(_names.isEmpty ? '' : 'Werewolf'),
-        ),
-        extendBodyBehindAppBar: true,
-        // The sky runs behind the app bar; the content starts below it.
-        body: WSky(
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.only(top: kToolbarHeight),
-              child: body,
+    return WThemeScope(
+      theme: widget.theme,
+      child: PopScope(
+        canPop: _stage == _Stage.setup,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _askQuit();
+        },
+        child: Scaffold(
+          backgroundColor: widget.theme.nightSky[1],
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            title: Text(_names.isEmpty ? '' : widget.theme.title),
+          ),
+          extendBodyBehindAppBar: true,
+          // The sky runs behind the app bar; the content starts below it.
+          body: WSky(
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: kToolbarHeight),
+                child: body,
+              ),
             ),
           ),
         ),

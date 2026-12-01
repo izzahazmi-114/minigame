@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/sound.dart';
 import 'werewolf_logic.dart';
 import 'werewolf_style.dart';
+import 'werewolf_theme.dart';
 
 /// Game options that aren't roles.
 class WOptions {
@@ -11,21 +12,19 @@ class WOptions {
   bool revealOnDeath = true;
 }
 
-const String _namesKey = 'werewolf_names';
-
-Future<List<String>> loadWerewolfNames() async {
+Future<List<String>> loadWerewolfNames([String key = 'werewolf_names']) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList(_namesKey) ?? const [];
+    return prefs.getStringList(key) ?? const [];
   } catch (_) {
     return const [];
   }
 }
 
-Future<void> saveWerewolfNames(List<String> names) async {
+Future<void> saveWerewolfNames(List<String> names, [String key = 'werewolf_names']) async {
   try {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_namesKey, names);
+    await prefs.setStringList(key, names);
   } catch (_) {
     // Names just won't be remembered.
   }
@@ -54,7 +53,8 @@ class WerewolfSetup extends StatefulWidget {
 class _WerewolfSetupState extends State<WerewolfSetup> {
   final List<String> _names = [];
   final TextEditingController _field = TextEditingController();
-  late final RoleSetup _setup = widget.setup ?? RoleSetup();
+  late final WTheme _theme = WThemeScope.read(context);
+  late final RoleSetup _setup = widget.setup ?? _theme.newSetup();
   late final WOptions _options = widget.options ?? WOptions();
 
   /// True once the narrator changes the werewolf count here. Coming back
@@ -68,7 +68,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
   @override
   void initState() {
     super.initState();
-    loadWerewolfNames().then((saved) {
+    loadWerewolfNames(_theme.namesKey).then((saved) {
       if (!mounted || _names.isNotEmpty) return;
       setState(() {
         _names.addAll(saved.take(maxPlayers));
@@ -125,7 +125,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
       Sound.play(Sfx.error, volume: 0.6);
       return;
     }
-    saveWerewolfNames(_names);
+    saveWerewolfNames(_names, _theme.namesKey);
     widget.onStart(List.of(_names), _setup, _options);
   }
 
@@ -159,8 +159,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
           child: Text(
             value,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: WColors.moon,
+            style: TextStyle(
+              color: _theme.highlight,
               fontSize: 17,
               fontWeight: FontWeight.w900,
             ),
@@ -175,6 +175,41 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     );
   }
 
+  bool _isOn(Role r) => switch (r) {
+    Role.seer => _setup.seer,
+    Role.doctor => _setup.doctor,
+    Role.hunter => _setup.hunter,
+    Role.tanner => _setup.tanner,
+    Role.godfather => _setup.godfather,
+    Role.silencer => _setup.silencer,
+    Role.vigilante => _setup.vigilante,
+    Role.bodyguard => _setup.bodyguard,
+    Role.werewolf || Role.villager => true,
+  };
+
+  void _turn(Role r, bool on) {
+    switch (r) {
+      case Role.seer:
+        _setup.seer = on;
+      case Role.doctor:
+        _setup.doctor = on;
+      case Role.hunter:
+        _setup.hunter = on;
+      case Role.tanner:
+        _setup.tanner = on;
+      case Role.godfather:
+        _setup.godfather = on;
+      case Role.silencer:
+        _setup.silencer = on;
+      case Role.vigilante:
+        _setup.vigilante = on;
+      case Role.bodyguard:
+        _setup.bodyguard = on;
+      case Role.werewolf || Role.villager:
+        break;
+    }
+  }
+
   Widget _roleSwitch(Role role, bool value, ValueChanged<bool> onChanged) {
     return SwitchListTile(
       key: Key('ww_toggle_${role.name}'),
@@ -183,7 +218,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
       onChanged: (v) => setState(() => onChanged(v)),
       secondary: RolePicture(role: role, height: 58),
       title: Text(
-        role.title,
+        _theme.roleTitle(role),
         style: const TextStyle(
           color: Colors.white,
           fontSize: 17,
@@ -191,7 +226,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
         ),
       ),
       subtitle: Text(
-        role.power,
+        _theme.rolePower(role),
         style: const TextStyle(color: Colors.white60, fontSize: 13),
       ),
     );
@@ -209,8 +244,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
           children: [
             Text(
               title,
-              style: const TextStyle(
-                color: WColors.moon,
+              style: TextStyle(
+                color: _theme.highlight,
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
               ),
@@ -230,8 +265,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        const Text(
-          '🐺 Werewolf',
+        Text(
+          '${_theme.headerEmoji} ${_theme.title}',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Colors.white,
@@ -240,8 +275,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Narrator: type everyone who is playing (not you).',
+        Text(
+          '${_theme.hostTitle}: type everyone who is playing (not you).',
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.white70, fontSize: 15),
         ),
@@ -323,8 +358,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
         ]),
         _section('Roles', [
           _stepper(
-            '${roleEmoji(Role.werewolf)}  Werewolves',
-            wolves == 1 ? '1 werewolf' : '$wolves werewolves',
+            '${_theme.roleEmoji(Role.werewolf)}  ${_theme.stepName(NightStep.wolves)}',
+            _theme.teamCount(wolves),
             minus: const Key('ww_wolves_minus'),
             plus: const Key('ww_wolves_plus'),
             onMinus: wolves > 1
@@ -340,12 +375,9 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
                   })
                 : null,
           ),
-          _roleSwitch(Role.seer, _setup.seer, (v) => _setup.seer = v),
-          _roleSwitch(Role.doctor, _setup.doctor, (v) => _setup.doctor = v),
-          _roleSwitch(Role.hunter, _setup.hunter, (v) => _setup.hunter = v),
-          _roleSwitch(Role.tanner, _setup.tanner, (v) => _setup.tanner = v),
+          for (final r in _theme.toggles) _roleSwitch(r, _isOn(r), (v) => _turn(r, v)),
           Text(
-            'Everyone else is a ${roleEmoji(Role.villager)} Villager.',
+            'Everyone else is a ${_theme.roleEmoji(Role.villager)} ${_theme.roleTitle(Role.villager)}.',
             style: const TextStyle(color: Colors.white60),
           ),
         ]),
@@ -395,7 +427,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
           key: const Key('ww_start'),
           label: 'Start the game',
           onPressed: _start,
-          color: WColors.blood,
+          color: _theme.accent,
           icon: Icons.nightlight_round,
         ),
       ],

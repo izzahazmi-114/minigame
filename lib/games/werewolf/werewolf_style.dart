@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'werewolf_logic.dart';
+import 'werewolf_theme.dart';
 
 /// Colours and shared pieces for the Werewolf screens.
 class WColors {
@@ -17,22 +18,6 @@ class WColors {
   static const Color tanner = Color(0xFF8D6E63);
   static const Color card = Color(0x22FFFFFF);
 }
-
-String roleEmoji(Role r) => switch (r) {
-  Role.werewolf => '🐺',
-  Role.seer => '🔮',
-  Role.doctor => '🩺',
-  Role.hunter => '🏹',
-  Role.villager => '🧑‍🌾',
-  Role.tanner => '😵',
-  Role.godfather => '🎩',
-  Role.silencer => '🤐',
-  Role.vigilante => '🔫',
-  Role.bodyguard => '🛡️',
-};
-
-/// The role's card art (it has the role name printed on it).
-String roleArt(Role r) => 'assets/werewolf/${r.name}.png';
 
 /// A role's picture at [height], rounded like a card.
 class RolePicture extends StatelessWidget {
@@ -51,41 +36,42 @@ class RolePicture extends StatelessWidget {
   static const double aspect = 210 / 374;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(height * 0.05),
-    child: Image.asset(
-      roleArt(role),
-      key: imageKey,
+  Widget build(BuildContext context) {
+    final theme = WThemeScope.of(context);
+    final art = theme.roleArt(role);
+    final emoji = SizedBox(
+      key: art == null ? imageKey : null,
       height: height,
       width: height * aspect,
-      fit: BoxFit.cover,
-      semanticLabel: role.title,
-      filterQuality: FilterQuality.medium,
-      // Falls back to the emoji if the picture can't be loaded.
-      errorBuilder: (_, _, _) => SizedBox(
-        height: height,
-        width: height * aspect,
-        child: Center(
-          child: Text(
-            roleEmoji(role),
-            style: TextStyle(fontSize: height * 0.3),
-          ),
+      child: Center(
+        child: Text(
+          theme.roleEmoji(role),
+          style: TextStyle(fontSize: height * 0.3),
         ),
       ),
-    ),
-  );
+    );
+    if (art == null) return emoji;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height * 0.05),
+      child: Image.asset(
+        art,
+        key: imageKey,
+        height: height,
+        width: height * aspect,
+        fit: BoxFit.cover,
+        semanticLabel: theme.roleTitle(role),
+        filterQuality: FilterQuality.medium,
+        // Falls back to the emoji if the picture can't be loaded.
+        errorBuilder: (_, _, _) => emoji,
+      ),
+    );
+  }
 }
 
 Color teamColor(Team t) => switch (t) {
   Team.village => WColors.village,
   Team.wolves => WColors.wolves,
   Team.tanner => WColors.tanner,
-};
-
-String teamName(Team t) => switch (t) {
-  Team.village => 'Village team',
-  Team.wolves => 'Werewolf team',
-  Team.tanner => 'On your own',
 };
 
 /// A moonlit night sky (or a warm day sky when [day]) behind [child].
@@ -97,21 +83,20 @@ class WSky extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = WThemeScope.of(context);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 900),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: day
-              ? const [Color(0xFFFFC371), Color(0xFFE07A3C), Color(0xFF6D3A1F)]
-              : const [Color(0xFF05061A), WColors.night, WColors.nightLight],
+          colors: day ? theme.daySky : theme.nightSky,
         ),
       ),
       child: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(painter: _SkyPainter(day: day)),
+            child: CustomPaint(painter: _SkyPainter(day: day, theme: theme)),
           ),
           child,
         ],
@@ -121,9 +106,10 @@ class WSky extends StatelessWidget {
 }
 
 class _SkyPainter extends CustomPainter {
-  _SkyPainter({required this.day});
+  _SkyPainter({required this.day, required this.theme});
 
   final bool day;
+  final WTheme theme;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -132,6 +118,10 @@ class _SkyPainter extends CustomPainter {
       final sun = Offset(size.width - 34, 34);
       canvas.drawCircle(sun, 44, Paint()..color = const Color(0x33FFF59D));
       canvas.drawCircle(sun, 22, Paint()..color = const Color(0xFFFFF59D));
+      return;
+    }
+    if (theme.city) {
+      _city(canvas, size);
       return;
     }
     final rng = Random(11);
@@ -152,7 +142,7 @@ class _SkyPainter extends CustomPainter {
     // Tucked into the corner, behind the app bar, so it never covers text.
     final moon = Offset(size.width - 34, 34);
     canvas.drawCircle(moon, 40, Paint()..color = const Color(0x22FFF1C1));
-    canvas.drawCircle(moon, 22, Paint()..color = WColors.moon);
+    canvas.drawCircle(moon, 22, Paint()..color = theme.highlight);
     canvas.drawCircle(
       moon.translate(-6, -4),
       4,
@@ -179,8 +169,27 @@ class _SkyPainter extends CustomPainter {
     }
   }
 
+  /// A city at night: a few lit windows in dark towers along the bottom.
+  void _city(Canvas canvas, Size size) {
+    final rng = Random(7);
+    final tower = Paint()..color = const Color(0xFF07070B);
+    final window = Paint()..color = theme.highlight.withValues(alpha: 0.5);
+    for (var x = -10.0; x < size.width + 20;) {
+      final w = 34 + rng.nextDouble() * 40;
+      final h = 80 + rng.nextDouble() * 140;
+      final rect = Rect.fromLTWH(x, size.height - h, w, h);
+      canvas.drawRect(rect, tower);
+      for (var wy = rect.top + 10; wy < size.height - 12; wy += 16) {
+        for (var wx = rect.left + 6; wx < rect.right - 8; wx += 12) {
+          if (rng.nextDouble() < 0.18) canvas.drawRect(Rect.fromLTWH(wx, wy, 5, 7), window);
+        }
+      }
+      x += w + 4;
+    }
+  }
+
   @override
-  bool shouldRepaint(_SkyPainter old) => old.day != day;
+  bool shouldRepaint(_SkyPainter old) => old.day != day || old.theme != theme;
 }
 
 /// A big role card: picture, name, team and what the role does.
@@ -194,6 +203,7 @@ class RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = WThemeScope.of(context);
     final c = teamColor(role.team);
     return Container(
       width: 280,
@@ -209,7 +219,7 @@ class RoleCard extends StatelessWidget {
           ],
         ),
         border: Border.all(
-          color: WColors.moon.withValues(alpha: 0.8),
+          color: theme.highlight.withValues(alpha: 0.8),
           width: 3,
         ),
         boxShadow: const [
@@ -230,7 +240,7 @@ class RoleCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            teamName(role.team),
+            theme.teamName(role.team),
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 15,
@@ -239,7 +249,7 @@ class RoleCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            role.power,
+            theme.rolePower(role),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -252,8 +262,8 @@ class RoleCard extends StatelessWidget {
             Text(
               extra!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: WColors.moon,
+              style: TextStyle(
+                color: theme.highlight,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),

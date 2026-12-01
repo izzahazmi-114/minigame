@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+
+import 'werewolf_logic.dart';
+
+/// Every word, picture and colour a hidden-role game shows, so the same
+/// engine and screens can be Werewolf or Mafia.
+class WTheme {
+  const WTheme({
+    required this.title,
+    required this.headerEmoji,
+    required this.host,
+    required this.namesKey,
+    required this.toggles,
+    required this.newSetup,
+    required this.titles,
+    required this.powers,
+    required this.emojis,
+    required this.art,
+    required this.teams,
+    required this.teamOne,
+    required this.teamMany,
+    required this.stepNames,
+    required this.stepLines,
+    required this.checkYes,
+    required this.checkNo,
+    required this.checkHint,
+    required this.talkLine,
+    required this.winVillage,
+    required this.winWolves,
+    required this.packIntro,
+    required this.packAlone,
+    required this.nightSky,
+    required this.daySky,
+    required this.highlight,
+    required this.accent,
+    required this.city,
+  });
+
+  final String title;
+  final String headerEmoji;
+
+  /// The non-player who reads from the phone: 'narrator' or 'host'.
+  final String host;
+  final String namesKey;
+
+  /// The role switches shown in setup, in order.
+  final List<Role> toggles;
+  final RoleSetup Function() newSetup;
+
+  final Map<Role, String> titles;
+  final Map<Role, String> powers;
+  final Map<Role, String> emojis;
+
+  /// Card pictures; a role without one shows its emoji.
+  final Map<Role, String> art;
+  final Map<Team, String> teams;
+
+  /// The werewolf team in a count: '1 werewolf', '2 werewolves'.
+  final String teamOne;
+  final String teamMany;
+
+  final Map<NightStep, String> stepNames;
+  final Map<NightStep, String> stepLines;
+  final String checkYes;
+  final String checkNo;
+  final String checkHint;
+  final String talkLine;
+  final String winVillage;
+  final String winWolves;
+  final String packIntro;
+  final String packAlone;
+
+  final List<Color> nightSky;
+  final List<Color> daySky;
+
+  /// Headings and small accents (Werewolf's moon colour).
+  final Color highlight;
+
+  /// Big buttons and the werewolf team (Werewolf's blood red).
+  final Color accent;
+
+  /// True for a city skyline at night; false for Werewolf's moon and pines.
+  final bool city;
+
+  String get hostTitle => host[0].toUpperCase() + host.substring(1);
+
+  String roleTitle(Role r) => titles[r] ?? r.title;
+  String rolePower(Role r) => powers[r] ?? r.power;
+  String roleEmoji(Role r) => emojis[r] ?? '❓';
+  String? roleArt(Role r) => art[r];
+  String teamName(Team t) => teams[t] ?? '';
+  String teamCount(int n) => n == 1 ? '1 $teamOne' : '$n $teamMany';
+  String stepName(NightStep s) => stepNames[s] ?? '';
+  String stepLine(NightStep s) => stepLines[s] ?? '';
+  String packLine(List<String> others) => others.isEmpty ? packAlone : '$packIntro${others.join(', ')}';
+
+  static RoleSetup _werewolfSetup() => RoleSetup();
+
+  static const WTheme werewolf = WTheme(
+    title: 'Werewolf',
+    headerEmoji: '🐺',
+    host: 'narrator',
+    namesKey: 'werewolf_names',
+    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner],
+    newSetup: _werewolfSetup,
+    titles: {},
+    powers: {},
+    emojis: {
+      Role.werewolf: '🐺',
+      Role.seer: '🔮',
+      Role.doctor: '🩺',
+      Role.hunter: '🏹',
+      Role.villager: '🧑‍🌾',
+      Role.tanner: '😵',
+      Role.godfather: '🎩',
+      Role.silencer: '🤐',
+      Role.vigilante: '🔫',
+      Role.bodyguard: '🛡️',
+    },
+    art: {
+      Role.werewolf: 'assets/werewolf/werewolf.png',
+      Role.seer: 'assets/werewolf/seer.png',
+      Role.doctor: 'assets/werewolf/doctor.png',
+      Role.hunter: 'assets/werewolf/hunter.png',
+      Role.villager: 'assets/werewolf/villager.png',
+      Role.tanner: 'assets/werewolf/tanner.png',
+    },
+    teams: {Team.village: 'Village team', Team.wolves: 'Werewolf team', Team.tanner: 'On your own'},
+    teamOne: 'werewolf',
+    teamMany: 'werewolves',
+    stepNames: {
+      NightStep.wolves: 'Werewolves',
+      NightStep.doctor: 'Doctor',
+      NightStep.seer: 'Seer',
+      NightStep.silencer: 'Silencer',
+      NightStep.bodyguard: 'Bodyguard',
+      NightStep.vigilante: 'Vigilante',
+    },
+    stepLines: {
+      NightStep.wolves: 'Werewolves, open your eyes. Choose someone to kill.',
+      NightStep.doctor: 'Doctor, open your eyes. Choose someone to save.',
+      NightStep.seer: 'Seer, open your eyes. Choose someone to check.',
+      NightStep.silencer: 'Silencer, open your eyes. Choose someone to silence tomorrow.',
+      NightStep.bodyguard: 'Bodyguard, open your eyes. Choose someone to guard.',
+      NightStep.vigilante: 'Vigilante, open your eyes. Do you want to shoot someone tonight?',
+    },
+    checkYes: '👍 Werewolf',
+    checkNo: '👎 Not a werewolf',
+    checkHint: 'Show the Seer with your thumb. Say nothing.',
+    talkLine: 'Talk it over. Who do you think is a werewolf?',
+    winVillage: 'The village wins!',
+    winWolves: 'The werewolves win!',
+    packIntro: 'Your pack: ',
+    packAlone: 'You are the only werewolf.',
+    nightSky: [Color(0xFF05061A), Color(0xFF0D1030), Color(0xFF1F2560)],
+    daySky: [Color(0xFFFFC371), Color(0xFFE07A3C), Color(0xFF6D3A1F)],
+    highlight: Color(0xFFFFF1C1),
+    accent: Color(0xFFE53935),
+    city: false,
+  );
+}
+
+/// Gives the screens below it their theme; without one they are Werewolf.
+class WThemeScope extends InheritedWidget {
+  const WThemeScope({super.key, required this.theme, required super.child});
+
+  final WTheme theme;
+
+  /// The theme without listening for changes (safe in initState).
+  static WTheme read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<WThemeScope>()?.theme ?? WTheme.werewolf;
+
+  static WTheme of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WThemeScope>()?.theme ?? WTheme.werewolf;
+
+  @override
+  bool updateShouldNotify(WThemeScope old) => old.theme != theme;
+}

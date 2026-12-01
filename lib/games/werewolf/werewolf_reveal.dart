@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/sound.dart';
 import 'werewolf_logic.dart';
 import 'werewolf_style.dart';
+import 'werewolf_theme.dart';
 
 /// The phone goes round once: each player sees their role in secret, only
 /// while pressing and holding.
@@ -47,16 +48,13 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
     if (down) Sound.play(Sfx.flip, volume: 0.5);
   }
 
-  String? _packLine(int seat) {
+  String? _packLine(int seat, WTheme theme) {
     final g = widget.game;
-    if (g.players[seat].role != Role.werewolf) return null;
-    final others = [
+    if (g.players[seat].role.team != Team.wolves) return null;
+    return theme.packLine([
       for (final i in g.wolfSeats)
         if (i != seat) g.players[i].name,
-    ];
-    return others.isEmpty
-        ? 'You are the only werewolf.'
-        : 'Your pack: ${others.join(', ')}';
+    ]);
   }
 
   Widget _title(String text, {double size = 28}) => Text(
@@ -78,6 +76,7 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
   @override
   Widget build(BuildContext context) {
     final g = widget.game;
+    final theme = WThemeScope.of(context);
     final Widget child;
     if (_finished) {
       child = Column(
@@ -87,11 +86,11 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
           const SizedBox(height: 12),
           _title('Everyone knows their role'),
           const SizedBox(height: 8),
-          _hint('Give the phone back to the narrator.'),
+          _hint('Give the phone back to the ${theme.host}.'),
           const SizedBox(height: 28),
           WButton(
             key: const Key('ww_back_to_narrator'),
-            label: "I'm the narrator",
+            label: "I'm the ${theme.host}",
             onPressed: widget.onDone,
             icon: Icons.record_voice_over,
           ),
@@ -138,7 +137,7 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
                 ),
                 child: Center(
                   child: _holding
-                      ? RoleCard(role: p.role, extra: _packLine(_index))
+                      ? RoleCard(role: p.role, extra: _packLine(_index, theme))
                       : Container(
                           width: 260,
                           height: 300,
@@ -146,20 +145,20 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
                             borderRadius: BorderRadius.circular(26),
                             color: WColors.card,
                             border: Border.all(
-                              color: WColors.moon.withValues(alpha: 0.5),
+                              color: theme.highlight.withValues(alpha: 0.5),
                               width: 2,
                             ),
                           ),
-                          child: const Column(
+                          child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
                                 Icons.fingerprint,
-                                color: WColors.moon,
+                                color: theme.highlight,
                                 size: 80,
                               ),
-                              SizedBox(height: 12),
-                              Text(
+                              const SizedBox(height: 12),
+                              const Text(
                                 'Press and hold\nto see your role',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -168,8 +167,8 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              SizedBox(height: 6),
-                              Text(
+                              const SizedBox(height: 6),
+                              const Text(
                                 'Let go to hide it',
                                 style: TextStyle(
                                   color: Colors.white60,

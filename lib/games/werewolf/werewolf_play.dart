@@ -6,6 +6,7 @@ import '../../services/sound.dart';
 import 'werewolf_logic.dart';
 import 'werewolf_setup.dart';
 import 'werewolf_style.dart';
+import 'werewolf_theme.dart';
 
 /// What the narrator's screen is showing.
 enum _View {
@@ -174,9 +175,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
             children: [
-              const Text("Narrator's notebook", textAlign: TextAlign.center, style: TextStyle(color: WColors.moon, fontSize: 22, fontWeight: FontWeight.w900)),
+              Text("${t.hostTitle}'s notebook", textAlign: TextAlign.center, style: TextStyle(color: t.highlight, fontSize: 22, fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
-              const Text('Only the narrator should look!', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 14)),
+              Text('Only the ${t.host} should look!', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 14)),
               const SizedBox(height: 14),
               for (final (i, p) in g.players.indexed)
                 Container(
@@ -193,7 +194,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(p.name, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, decoration: p.alive ? null : TextDecoration.lineThrough)),
-                            Text(p.role.title, style: TextStyle(color: teamColor(p.role.team), fontSize: 15, fontWeight: FontWeight.w800)),
+                            Text(t.roleTitle(p.role), style: TextStyle(color: teamColor(p.role.team), fontSize: 15, fontWeight: FontWeight.w800)),
                           ],
                         ),
                       ),
@@ -214,38 +215,26 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
 
   // ---- Words ----
 
-  String _roleName(NightStep s) => switch (s) {
-    NightStep.wolves => 'Werewolves',
-    NightStep.doctor => 'Doctor',
-    NightStep.seer => 'Seer',
-    NightStep.silencer => 'Silencer',
-    NightStep.bodyguard => 'Bodyguard',
-    NightStep.vigilante => 'Vigilante',
-  };
+  WTheme get t => WThemeScope.of(context);
 
-  String _stepLine(NightStep s) => switch (s) {
-    NightStep.wolves => 'Werewolves, open your eyes. Choose someone to kill.',
-    NightStep.doctor => 'Doctor, open your eyes. Choose someone to save.',
-    NightStep.seer => 'Seer, open your eyes. Choose someone to check.',
-    NightStep.silencer => 'Silencer, open your eyes. Choose someone to silence tomorrow.',
-    NightStep.bodyguard => 'Bodyguard, open your eyes. Choose someone to guard.',
-    NightStep.vigilante => 'Vigilante, open your eyes. Do you want to shoot someone tonight?',
-  };
+  String _roleName(NightStep s) => t.stepName(s);
+
+  String _stepLine(NightStep s) => t.stepLine(s);
 
   String _name(int seat) => g.players[seat].name;
 
   String _withRole(int seat) => widget.options.revealOnDeath
-      ? ' They were the ${roleEmoji(g.players[seat].role)} ${g.players[seat].role.title}.'
+      ? ' They were the ${t.roleEmoji(g.players[seat].role)} ${t.roleTitle(g.players[seat].role)}.'
       : '';
 
   // ---- Layout ----
 
   Widget _say(String line, {String? hint}) => Column(
     children: [
-      const Text(
+      Text(
         'SAY',
         style: TextStyle(
-          color: WColors.moon,
+          color: t.highlight,
           fontSize: 13,
           fontWeight: FontWeight.w900,
           letterSpacing: 3,
@@ -345,8 +334,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               Text(
                 _pretendLeft > 0 ? '$_pretendLeft' : '✓',
                 key: const Key('ww_pretend'),
-                style: const TextStyle(
-                  color: WColors.moon,
+                style: TextStyle(
+                  color: t.highlight,
                   fontSize: 56,
                   fontWeight: FontWeight.w900,
                 ),
@@ -370,16 +359,16 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
           children: [
             Text(wolf ? '👍' : '👎', style: const TextStyle(fontSize: 96)),
             Text(
-              wolf ? '👍 Werewolf' : '👎 Not a werewolf',
+              wolf ? t.checkYes : t.checkNo,
               style: TextStyle(
-                color: wolf ? WColors.blood : WColors.village,
+                color: wolf ? t.accent : WColors.village,
                 fontSize: 28,
                 fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Show the Seer with your thumb. Say nothing.',
+            Text(
+              t.checkHint,
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white70, fontSize: 16),
             ),
@@ -448,7 +437,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
         return Column(
           children: [
             _say(
-              'Talk it over. Who do you think is a werewolf?',
+              t.talkLine,
               hint: 'Day $_day. Everyone can talk now.',
             ),
             const SizedBox(height: 18),
@@ -544,8 +533,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     final w = g.winner!;
     final tanner = g.players.where((p) => p.role == Role.tanner).firstOrNull;
     final (emoji, line, color) = switch (w) {
-      Winner.village => ('🎉', 'The village wins!', WColors.village),
-      Winner.wolves => ('🐺', 'The werewolves win!', WColors.blood),
+      Winner.village => ('🎉', t.winVillage, WColors.village),
+      Winner.wolves => (t.roleEmoji(Role.werewolf), t.winWolves, t.accent),
       Winner.tanner => (
         '😵',
         '${tanner?.name ?? 'The Tanner'} the Tanner wins!',
@@ -589,7 +578,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                   ),
                 ),
                 Text(
-                  p.role.title,
+                  t.roleTitle(p.role),
                   style: TextStyle(
                     color: teamColor(p.role.team),
                     fontSize: 16,
@@ -604,7 +593,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
           key: const Key('ww_play_again'),
           label: 'Play again',
           onPressed: widget.onPlayAgain,
-          color: WColors.blood,
+          color: t.accent,
           icon: Icons.replay,
         ),
         const SizedBox(height: 10),
@@ -645,8 +634,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                 // On the left, clear of the moon or sun in the corner.
                 IconButton(
                   key: const Key('ww_notebook'),
-                  tooltip: "Narrator's notebook",
-                  color: WColors.moon,
+                  tooltip: "${t.hostTitle}'s notebook",
+                  color: t.highlight,
                   icon: const Icon(Icons.menu_book),
                   onPressed: _openNotebook,
                 ),

@@ -613,7 +613,7 @@ void main() {
 
   group('Werewolf role art', () {
     testWidgets('every role card shows its picture, named for screen readers', (t) async {
-      for (final r in Role.values) {
+      for (final r in werewolfRoles) {
         await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: RoleCard(role: r)))));
         final img = t.widget<Image>(find.byKey(Key('ww_role_${r.name}')));
         expect((img.image as AssetImage).assetName, 'assets/werewolf/${r.name}.png');

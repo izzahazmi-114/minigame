@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
+import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/games/werewolf/werewolf_theme.dart';
+import 'package:flutter/material.dart';
 
 void main() {
   const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -189,6 +192,26 @@ void main() {
       shown.vote(null);
       shown.chooseNight(2);
       expect(shown.phase, WPhase.morning);
+    });
+  });
+
+  group('Werewolf theme', () {
+    test('the werewolf theme keeps the classic words', () {
+      const t = WTheme.werewolf;
+      expect(t.title, 'Werewolf');
+      expect([Role.werewolf, Role.seer, Role.villager].map(t.roleTitle), ['Werewolf', 'Seer', 'Villager']);
+      expect(t.toggles, [Role.seer, Role.doctor, Role.hunter, Role.tanner]);
+      expect(t.stepLine(NightStep.wolves), 'Werewolves, open your eyes. Choose someone to kill.');
+      expect(t.teamCount(1), '1 werewolf');
+      expect(t.teamCount(2), '2 werewolves');
+      expect(t.roleArt(Role.seer), 'assets/werewolf/seer.png');
+      expect(t.packLine(const ['B']), 'Your pack: B');
+    });
+
+    testWidgets('the screen takes a theme and shows its title', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.werewolf)));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('🐺 Werewolf'), findsOneWidget);
     });
   });
 }
