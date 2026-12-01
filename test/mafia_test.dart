@@ -620,7 +620,7 @@ void main() {
     }
   });
 
-  test('Mafia text is readable on every background', () {
+  test('Mafia and Werewolf text is readable on every background', () {
     double lum(Color c) {
       double ch(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
       return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
@@ -631,13 +631,14 @@ void main() {
       return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
     }
 
-    const m = WTheme.mafia;
-    for (final bg in [...m.daySky, ...m.nightSky]) {
-      expect(contrast(Colors.white, bg), greaterThanOrEqualTo(4.5), reason: 'white on $bg');
-    }
-    for (final team in [Team.wolves, Team.village]) {
-      for (final bg in [m.sheet, m.nightSky.last, m.daySky.first]) {
-        expect(contrast(m.teamTextColor(team), bg), greaterThanOrEqualTo(4.5), reason: '$team on $bg');
+    for (final m in [WTheme.mafia, WTheme.werewolf]) {
+      for (final bg in [...m.daySky, ...m.nightSky]) {
+        expect(contrast(Colors.white, bg), greaterThanOrEqualTo(4.5), reason: '${m.title}: white on $bg');
+      }
+      for (final team in Team.values) {
+        for (final bg in [m.sheet, ...m.nightSky, ...m.daySky]) {
+          expect(contrast(m.teamTextColor(team), bg), greaterThanOrEqualTo(4.5), reason: '${m.title}: $team on $bg');
+        }
       }
     }
   });

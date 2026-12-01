@@ -22,3 +22,8 @@ second text colour scheme across every shared screen.
   and for each team text colour on the notebook and night backgrounds.
 
 **Left to the builder:** exact wiring of the theme colours.
+
+**Follow-up (user request):** Werewolf's bright day sky had the same
+problem (white text 1.6 : 1 on `#FFC371`). Werewolf now uses a deeper
+sunset `#7A3E1D → #5A2E16 → #2E1A0E` and the same light team text colours
+(Tanner `#D7CCC8`); the contrast test covers both themes.

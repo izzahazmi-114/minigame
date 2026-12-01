@@ -603,7 +603,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       Winner.tanner => (
         '😵',
         '${tanner?.name ?? 'The Tanner'} the Tanner wins!',
-        WColors.tanner,
+        t.teamTextColor(Team.tanner),
       ),
     };
     return Column(

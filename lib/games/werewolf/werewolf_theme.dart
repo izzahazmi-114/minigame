@@ -170,10 +170,11 @@ class WTheme {
     packIntro: 'Your pack: ',
     packAlone: 'You are the only werewolf.',
     nightSky: [Color(0xFF05061A), Color(0xFF0D1030), Color(0xFF1F2560)],
-    daySky: [Color(0xFFFFC371), Color(0xFFE07A3C), Color(0xFF6D3A1F)],
+    daySky: [Color(0xFF7A3E1D), Color(0xFF5A2E16), Color(0xFF2E1A0E)],
     highlight: Color(0xFFFFF1C1),
     accent: Color(0xFFE53935),
     city: false,
+    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8)},
   );
 
   static RoleSetup _mafiaSetup() => RoleSetup();
@@ -228,7 +229,7 @@ class WTheme {
       Role.villager: 'assets/mafia/villager.png',
     },
     artAspect: 0.5,
-    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7)},
+    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8)},
     sheet: Color(0xFF1A1014),
     teams: {Team.village: 'Town team', Team.wolves: 'Mafia team', Team.tanner: 'On your own'},
     teamOne: 'Mafia member',
