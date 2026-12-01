@@ -119,14 +119,30 @@ class WSave {
     vigilanteShots: setup.vigilanteShots,
   );
 
-  /// Whether the save describes one game: every tap applies, with a spot for
-  /// each, and a role for each player.
-  bool _holdsTogether() =>
-      names.length == roles.length &&
-      spots.length == taps.length &&
-      revealIndex >= 0 &&
-      revealIndex <= names.length &&
-      game().taps.length == taps.length;
+  /// Whether the save describes one game: a role for each player, every tap
+  /// applies, and each screen (the one shown, and the one before each tap,
+  /// for undo) fits the game at that point.
+  bool _holdsTogether() {
+    if (names.length != roles.length || spots.length != taps.length) return false;
+    if (revealIndex < 0 || revealIndex > names.length) return false;
+    final g = WerewolfGame.dealt(names, roles, skipDeadRoles: options.revealOnDeath, vigilanteShots: setup.vigilanteShots);
+    for (var i = 0; i < taps.length; i++) {
+      if (!_fits(spots[i], g) || !g.apply(taps[i])) return false;
+    }
+    final s = spot;
+    return s == null || _fits(s, g);
+  }
+
+  /// Whether the host screen can show [s] for [g]: what each screen relies on
+  /// is there.
+  static bool _fits(HostSpot s, WerewolfGame g) => switch (s.view) {
+    HostView.nightStep => g.phase == WPhase.night && g.step != null,
+    HostView.closeEyes => s.closing != null,
+    HostView.hunter => g.phase == WPhase.hunter && g.hunter != null,
+    HostView.shot || HostView.lastWords => g.lastDeaths.isNotEmpty,
+    HostView.over => g.winner != null,
+    _ => true,
+  };
 
   Map<String, Object?> toJson() => {
     'version': version,

@@ -53,8 +53,13 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
     });
   }
 
+  /// Set once the host leaves the game. The screen still shows while it
+  /// closes, and a timer running out then mustn't save the game again.
+  bool _left = false;
+
   /// Saves the game as it stands, to pick up later.
   void _write({bool revealing = false, int revealIndex = 0, List<HostSpot> spots = const [], HostSpot? spot}) {
+    if (_left) return;
     final g = _game!;
     saveWerewolfGame(
       _saveKey,
@@ -81,6 +86,7 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
   Future<void> _askQuit() async {
     if (_asking) return;
     if (_game?.phase == WPhase.over && _stage == _Stage.play) {
+      _left = true;
       _clear();
       Navigator.of(context).pop();
       return;
@@ -107,6 +113,7 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
     );
     _asking = false;
     if (quit == true && mounted) {
+      _left = true;
       _clear();
       Navigator.of(context).pop();
     }
@@ -208,7 +215,7 @@ class _WerewolfScreenState extends State<WerewolfScreen> {
               Expanded(
                 child: FilledButton(
                   key: const Key('ww_continue'),
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF5C6BC0)),
+                  style: FilledButton.styleFrom(backgroundColor: widget.theme.accent),
                   onPressed: _continue,
                   child: const Text('Continue'),
                 ),

@@ -77,7 +77,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     assert(widget.spots.length == widget.game.taps.length);
     _restore(widget.spot ?? HostSpot(view: widget.options.announceRoles ? HostView.announce : HostView.nightIntro, day: 1));
     _startTimers();
-    Sound.play(Sfx.wind, volume: 0.5);
+    // A resumed game may open by day.
+    if (widget.spot == null) Sound.play(Sfx.wind, volume: 0.5);
   }
 
   @override
@@ -131,8 +132,10 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     _go(s.view);
   }
 
-  /// What the undo button takes back.
+  /// What the undo button takes back. By day, with every eye open, a night
+  /// pick isn't named.
   String _undoLabel(Tap tap) => switch (tap.kind) {
+    TapKind.night when _isDay => "last night's pick",
     TapKind.night => tap.seat == null ? '${t.stepName(tap.step!)}: no pick' : '${t.stepName(tap.step!)} → ${_name(tap.seat!)}',
     TapKind.morning => 'morning news',
     TapKind.hunter => '${t.roleTitle(Role.hunter)} shot → ${_name(tap.seat!)}',
@@ -525,6 +528,20 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       onPressed: onTap,
       child: Text(label),
     ),
+  );
+
+  /// Small and set apart, so it isn't tapped instead of a pick.
+  Widget _undoButton() => TextButton(
+    key: const Key('ww_undo'),
+    style: TextButton.styleFrom(
+      foregroundColor: Colors.white60,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      shape: const StadiumBorder(side: BorderSide(color: Color(0x33FFFFFF))),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    ),
+    onPressed: _undo,
+    child: Text('↶ Undo: ${_undoLabel(_g.taps.last)}'),
   );
 
   String _clock(int seconds) =>
@@ -1001,8 +1018,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
           const SizedBox(height: 18),
           _body(),
           if (_g.taps.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _quiet('ww_undo', '↶ Undo: ${_undoLabel(_g.taps.last)}', _undo),
+            const SizedBox(height: 28),
+            Center(child: _undoButton()),
           ],
         ],
       ),
