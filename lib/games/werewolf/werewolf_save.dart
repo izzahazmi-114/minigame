@@ -104,6 +104,15 @@ class WSave {
     vigilanteShots: setup.vigilanteShots,
   );
 
+  /// Whether the save describes one game: every tap applies, with a spot for
+  /// each, and a role for each player.
+  bool _holdsTogether() =>
+      names.length == roles.length &&
+      spots.length == taps.length &&
+      revealIndex >= 0 &&
+      revealIndex <= names.length &&
+      game().taps.length == taps.length;
+
   Map<String, Object?> toJson() => {
     'version': version,
     'names': names,
@@ -151,10 +160,7 @@ Future<WSave?> loadWerewolfGame(String key) async {
     if (text == null) return null;
     try {
       final save = WSave.fromJson(jsonDecode(text));
-      if (save != null) {
-        save.game();
-        return save;
-      }
+      if (save != null && save._holdsTogether()) return save;
     } catch (_) {
       // Fall through: broken.
     }

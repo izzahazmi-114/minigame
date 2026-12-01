@@ -180,7 +180,9 @@ void main() {
     revealing: true,
     revealIndex: 3,
     taps: g.taps,
-    spots: const [HostSpot(view: HostView.nightStep, day: 1), HostSpot(view: HostView.closeEyes, day: 1, closing: NightStep.wolves)],
+    spots: [
+      for (var i = 0; i < g.taps.length; i++) HostSpot(view: HostView.closeEyes, day: 1, closing: NightStep.values[i % 3]),
+    ],
     spot: spot,
   );
 
@@ -192,14 +194,14 @@ void main() {
     }
     const spot = HostSpot(view: HostView.tiePick, day: 2, tied: [1, 3]);
     final s = saveOf(g, spot: spot);
-    s.setup.vigilanteShots = 2;
     await saveWerewolfGame(WTheme.mafia.saveKey, s);
     final loaded = (await loadWerewolfGame('mafia_game'))!;
-    expect(state(loaded.game()), state(s.game()));
+    expect(state(loaded.game()), state(g));
     expect(loaded.names, names);
     expect(loaded.roles, g.dealtRoles);
     expect(loaded.spots.map((x) => x.view), s.spots.map((x) => x.view));
-    expect(loaded.spots.last.closing, NightStep.wolves);
+    expect(loaded.spots.length, 5);
+    expect(loaded.spots.last.closing, NightStep.values[4 % 3]);
     expect(loaded.spot!.view, HostView.tiePick);
     expect(loaded.spot!.tied, [1, 3]);
     expect(loaded.revealing, isTrue);
@@ -224,7 +226,17 @@ void main() {
     final valid = saveOf(WerewolfGame.dealt(names, wolf)).toJson();
     // Well formed, but fewer roles than players, so the game can't be rebuilt.
     final unreplayable = jsonEncode({...valid, 'roles': (valid['roles']! as List).take(3).toList()});
-    for (final text in ['not json', '{"version": 99}', unreplayable]) {
+    // A morning tap can't come first, so replay would drop it.
+    final outOfSequence = jsonEncode({
+      ...valid,
+      'taps': [const Tap.morning().toJson()],
+      'spots': [const HostSpot(view: HostView.news, day: 1).toJson()],
+    });
+    final noSpots = jsonEncode({
+      ...valid,
+      'taps': [const Tap.night(NightStep.wolves, 6).toJson()],
+    });
+    for (final text in ['not json', '{"version": 99}', unreplayable, outOfSequence, noSpots]) {
       SharedPreferences.setMockInitialValues({'werewolf_game': text});
       expect(await loadWerewolfGame('werewolf_game'), isNull, reason: text);
       expect((await SharedPreferences.getInstance()).containsKey('werewolf_game'), isFalse, reason: text);
