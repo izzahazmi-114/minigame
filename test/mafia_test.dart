@@ -3,6 +3,7 @@ import 'package:minigame/games/werewolf/werewolf_logic.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -212,6 +213,79 @@ void main() {
       await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.werewolf)));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('🐺 Werewolf'), findsOneWidget);
+    });
+  });
+
+  group('Mafia setup', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+
+    Future<void> show(WidgetTester t, String key) async {
+      await t.scrollUntilVisible(find.byKey(Key(key)), 300, scrollable: pageList);
+      await t.ensureVisible(find.byKey(Key(key)));
+      await t.pump();
+    }
+
+    bool switchOn(WidgetTester t, String key) => t.widget<SwitchListTile>(find.byKey(Key(key))).value;
+
+    testWidgets('Mafia setup offers its own roles and the vigilante shots', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('🕴️ Mafia'), findsOneWidget);
+      await show(t, 'ww_toggle_seer');
+      expect(find.text('Detective'), findsOneWidget);
+      expect(switchOn(t, 'ww_toggle_seer'), isTrue);
+      expect(switchOn(t, 'ww_toggle_doctor'), isTrue);
+      await show(t, 'ww_toggle_godfather');
+      expect(switchOn(t, 'ww_toggle_godfather'), isFalse);
+      await show(t, 'ww_toggle_bodyguard');
+      expect(switchOn(t, 'ww_toggle_silencer'), isFalse);
+      expect(switchOn(t, 'ww_toggle_vigilante'), isFalse);
+      expect(switchOn(t, 'ww_toggle_bodyguard'), isFalse);
+      expect(find.byKey(const Key('ww_toggle_hunter')), findsNothing);
+      expect(find.byKey(const Key('ww_toggle_tanner')), findsNothing);
+      expect(find.byKey(const Key('ww_shots_plus')), findsNothing);
+
+      await show(t, 'ww_toggle_vigilante');
+      await t.tap(find.byKey(const Key('ww_toggle_vigilante')));
+      await t.pump();
+      await show(t, 'ww_shots_plus');
+      expect(find.text('1 shot'), findsOneWidget);
+      await t.tap(find.byKey(const Key('ww_shots_plus')));
+      await t.pump();
+      expect(find.text('2 shots'), findsOneWidget);
+      expect(t.widget<IconButton>(find.byKey(const Key('ww_shots_plus'))).onPressed, isNull);
+    });
+
+    testWidgets('Mafia names are kept apart from Werewolf names', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      for (final n in ['Ali', 'Bob', 'Cai', 'Dee', 'Eve']) {
+        await t.enterText(find.byKey(const Key('ww_name_field')), n);
+        await t.tap(find.byKey(const Key('ww_add')));
+        await t.pump();
+      }
+      await show(t, 'ww_start');
+      await t.tap(find.byKey(const Key('ww_start')));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pass the phone to Ali'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('mafia_names'), ['Ali', 'Bob', 'Cai', 'Dee', 'Eve']);
+      expect(prefs.getStringList('werewolf_names'), isNull);
+    });
+
+    test('the mafia theme uses Mafia words and the Civilian card', () {
+      const m = WTheme.mafia;
+      expect(m.title, 'Mafia');
+      expect(
+        [Role.werewolf, Role.godfather, Role.silencer, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard, Role.villager].map(m.roleTitle),
+        ['Mafia', 'Godfather', 'Silencer', 'Detective', 'Doctor', 'Vigilante', 'Bodyguard', 'Civilian'],
+      );
+      expect(m.roleArt(Role.villager), 'assets/imposter_word/civilian.png');
+      expect(m.roleArt(Role.werewolf), isNull);
+      expect(m.teamCount(2), '2 Mafia members');
+      final setup = m.newSetup();
+      expect([setup.seer, setup.doctor, setup.godfather, setup.silencer, setup.vigilante, setup.bodyguard], [true, true, false, false, false, false]);
     });
   });
 }

@@ -85,6 +85,7 @@ import '../games/turf_grab/turf_grab_game.dart';
 import '../games/ultimate_ttt/ultimate_ttt_game.dart';
 import '../games/imposter_word/imposter_screen.dart';
 import '../games/werewolf/werewolf_screen.dart';
+import '../games/werewolf/werewolf_theme.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
 import '../services/high_scores.dart';
@@ -1794,6 +1795,21 @@ final List<_Entry> _passPhoneGames = [
       'Vote someone out each round. Find every imposter to win.',
     ],
     build: (e) => const ImposterWordScreen(),
+  ),
+  _Entry(
+    title: 'Mafia',
+    subtitle: 'One phone, one host, 5 to 12 players. Find the Mafia before they take over the town!',
+    icon: Icons.local_police,
+    colors: const [Color(0xFFC62828), Color(0xFF1A1014)],
+    scoreKey: 'mafia',
+    howToPlay: 'One friend is the host and reads from the phone',
+    tips: const [
+      'Pass the phone round once so everyone sees their role in secret.',
+      'At night the host calls each role; point silently.',
+      'The Godfather looks innocent to the Detective.',
+      'By day, argue and vote someone out.',
+    ],
+    build: (e) => const WerewolfScreen(theme: WTheme.mafia),
   ),
   _Entry(
     title: 'Kutip Kelapa',

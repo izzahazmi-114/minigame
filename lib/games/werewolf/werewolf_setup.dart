@@ -375,7 +375,18 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
                   })
                 : null,
           ),
-          for (final r in _theme.toggles) _roleSwitch(r, _isOn(r), (v) => _turn(r, v)),
+          for (final r in _theme.toggles) ...[
+            _roleSwitch(r, _isOn(r), (v) => _turn(r, v)),
+            if (r == Role.vigilante && _setup.vigilante)
+              _stepper(
+                '${_theme.roleEmoji(Role.vigilante)}  Shots',
+                _setup.vigilanteShots == 1 ? '1 shot' : '${_setup.vigilanteShots} shots',
+                minus: const Key('ww_shots_minus'),
+                plus: const Key('ww_shots_plus'),
+                onMinus: _setup.vigilanteShots > 1 ? () => setState(() => _setup.vigilanteShots--) : null,
+                onPlus: _setup.vigilanteShots < 2 ? () => setState(() => _setup.vigilanteShots++) : null,
+              ),
+          ],
           Text(
             'Everyone else is a ${_theme.roleEmoji(Role.villager)} ${_theme.roleTitle(Role.villager)}.',
             style: const TextStyle(color: Colors.white60),
