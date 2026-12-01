@@ -1,7 +1,8 @@
 import 'dart:math';
 
 /// The roles, with their original names.
-enum Role { werewolf, seer, doctor, hunter, villager, tanner }
+/// The roles. The last four are used only by Mafia.
+enum Role { werewolf, seer, doctor, hunter, villager, tanner, godfather, silencer, vigilante, bodyguard }
 
 enum Team { village, wolves, tanner }
 
@@ -13,6 +14,10 @@ extension RoleInfo on Role {
     Role.hunter => 'Hunter',
     Role.villager => 'Villager',
     Role.tanner => 'Tanner',
+    Role.godfather => 'Godfather',
+    Role.silencer => 'Silencer',
+    Role.vigilante => 'Vigilante',
+    Role.bodyguard => 'Bodyguard',
   };
 
   /// What the role does, in one line.
@@ -23,14 +28,21 @@ extension RoleInfo on Role {
     Role.hunter => 'If you die, you take one player down with you.',
     Role.villager => 'No power. Talk, watch closely and vote out the werewolves.',
     Role.tanner => 'You hate your job. You win only if the village votes you out!',
+    Role.godfather => 'You kill with your team, and you look innocent if investigated.',
+    Role.silencer => 'You kill with your team. Each night, choose someone who may not speak the next day.',
+    Role.vigilante => 'Each night you may shoot one player. Your shots are limited.',
+    Role.bodyguard => 'Each night, guard one player. If they are attacked, you die instead.',
   };
 
   Team get team => switch (this) {
-    Role.werewolf => Team.wolves,
+    Role.werewolf || Role.godfather || Role.silencer => Team.wolves,
     Role.tanner => Team.tanner,
     _ => Team.village,
   };
 }
+
+/// The roles Werewolf deals; the rest are Mafia's.
+const List<Role> werewolfRoles = [Role.werewolf, Role.seer, Role.doctor, Role.hunter, Role.villager, Role.tanner];
 
 const int minPlayers = 5;
 const int maxPlayers = 12;
@@ -47,13 +59,32 @@ class RoleSetup {
   bool doctor = true;
   bool hunter = false;
   bool tanner = false;
+  bool godfather = false;
+  bool silencer = false;
+  bool vigilante = false;
+  bool bodyguard = false;
 
-  List<Role> get specials => [if (seer) Role.seer, if (doctor) Role.doctor, if (hunter) Role.hunter, if (tanner) Role.tanner];
+  /// Shots the Vigilante has for the whole game.
+  int vigilanteShots = 1;
 
-  /// Every role for [players] players: werewolves, then the special roles,
-  /// then villagers.
+  /// Special roles on the werewolf (Mafia) team; they count among [wolves].
+  List<Role> get wolfSpecials => [if (godfather) Role.godfather, if (silencer) Role.silencer];
+
+  /// Special roles on the other teams.
+  List<Role> get specials => [
+    if (seer) Role.seer,
+    if (doctor) Role.doctor,
+    if (hunter) Role.hunter,
+    if (tanner) Role.tanner,
+    if (vigilante) Role.vigilante,
+    if (bodyguard) Role.bodyguard,
+  ];
+
+  /// Every role for [players] players: the werewolf team (its specials
+  /// first), then the other special roles, then villagers.
   List<Role> roles(int players) => [
-    for (var i = 0; i < wolves; i++) Role.werewolf,
+    ...wolfSpecials,
+    for (var i = wolfSpecials.length; i < wolves; i++) Role.werewolf,
     ...specials,
     for (var i = wolves + specials.length; i < players; i++) Role.villager,
   ];
@@ -64,6 +95,7 @@ class RoleSetup {
     if (players > maxPlayers) return 'At most $maxPlayers players can play.';
     if (wolves < 1) return 'There must be at least 1 werewolf.';
     if (wolves > maxWolves(players)) return 'Too many werewolves: at most ${maxWolves(players)} for $players players.';
+    if (wolfSpecials.length > wolves) return 'The Mafia team is too small for the roles switched on.';
     if (wolves + specials.length > players) return 'Too many roles for $players players. Switch some off.';
     return null;
   }
@@ -80,7 +112,8 @@ class WPlayer {
 /// Where the game is. The role reveal happens before, on the screen only.
 enum WPhase { night, morning, hunter, day, over }
 
-enum NightStep { wolves, doctor, seer }
+/// The night steps, in the order they are called.
+enum NightStep { wolves, silencer, bodyguard, doctor, seer, vigilante }
 
 enum Winner { village, wolves, tanner }
 
@@ -89,15 +122,20 @@ enum Winner { village, wolves, tanner }
 class WerewolfGame {
   /// Deals the roles from [setup] to [names] at random.
   WerewolfGame({required List<String> names, required RoleSetup setup, bool skipDeadRoles = false, Random? rng})
-    : this.dealt(names, setup.roles(names.length)..shuffle(rng ?? Random()), skipDeadRoles: skipDeadRoles);
+    : this.dealt(
+        names,
+        setup.roles(names.length)..shuffle(rng ?? Random()),
+        skipDeadRoles: skipDeadRoles,
+        vigilanteShots: setup.vigilanteShots,
+      );
 
   /// Gives [roles] to [names] in order (for tests).
-  WerewolfGame.dealt(List<String> names, List<Role> roles, {this.skipDeadRoles = false})
-    : players = [for (var i = 0; i < names.length; i++) WPlayer(names[i], roles[i])] {
+  WerewolfGame.dealt(List<String> names, List<Role> roles, {this.skipDeadRoles = false, int vigilanteShots = 1})
+    : players = [for (var i = 0; i < names.length; i++) WPlayer(names[i], roles[i])],
+      shotsLeft = vigilanteShots {
     steps = [
-      NightStep.wolves,
-      if (roles.contains(Role.doctor)) NightStep.doctor,
-      if (roles.contains(Role.seer)) NightStep.seer,
+      for (final s in NightStep.values)
+        if (s == NightStep.wolves || roles.contains(_roleOf(s))) s,
     ];
     _startNight();
   }
@@ -114,6 +152,16 @@ class WerewolfGame {
   NightStep? step;
   int? _wolfPick;
   int? _doctorPick;
+  int? _guardPick;
+  int? _silencePick;
+  int? _shotPick;
+
+  /// Shots the Vigilante has left.
+  int shotsLeft;
+
+  /// Who may not speak today (the Silencer's pick, if they survived the
+  /// night); cleared when the next night starts.
+  int? silenced;
 
   /// The Seer's answer this night: true when they checked a werewolf.
   bool? seerSawWolf;
@@ -126,7 +174,8 @@ class WerewolfGame {
   WPhase _afterHunter = WPhase.day;
   Winner? winner;
 
-  List<int> get wolfSeats => [for (var i = 0; i < players.length; i++) if (players[i].role == Role.werewolf) i];
+  /// Every seat on the werewolf (Mafia) team.
+  List<int> get wolfSeats => [for (var i = 0; i < players.length; i++) if (players[i].role.team == Team.wolves) i];
 
   bool _alive(int i) => i >= 0 && i < players.length && players[i].alive;
 
@@ -134,9 +183,21 @@ class WerewolfGame {
     NightStep.wolves => Role.werewolf,
     NightStep.doctor => Role.doctor,
     NightStep.seer => Role.seer,
+    NightStep.silencer => Role.silencer,
+    NightStep.bodyguard => Role.bodyguard,
+    NightStep.vigilante => Role.vigilante,
   };
 
-  bool _roleDead(NightStep s) => !players.any((p) => p.role == _roleOf(s) && p.alive);
+  bool _roleDead(NightStep s) => s == NightStep.wolves
+      ? !players.any((p) => p.role.team == Team.wolves && p.alive)
+      : !players.any((p) => p.role == _roleOf(s) && p.alive);
+
+  /// True when the Vigilante is alive but out of shots: still called, with
+  /// the narrator pretending to wait, so nobody learns it.
+  bool get stepNoShots => step == NightStep.vigilante && !stepRoleDead && shotsLeft <= 0;
+
+  /// True when this step may choose nobody (the Vigilante holding fire).
+  bool get stepCanPass => step == NightStep.vigilante && !stepRoleDead && shotsLeft > 0;
 
   /// True when this night step's role is dead: the narrator still calls it.
   bool get stepRoleDead {
@@ -151,8 +212,11 @@ class WerewolfGame {
     if (phase == WPhase.day) return living;
     if (phase != WPhase.night) return const [];
     return switch (step) {
-      NightStep.wolves => living.where((i) => players[i].role != Role.werewolf).toList(),
+      _ when stepNoShots => const [],
+      NightStep.wolves => living.where((i) => players[i].role.team != Team.wolves).toList(),
       NightStep.seer => living.where((i) => players[i].role != Role.seer).toList(),
+      NightStep.bodyguard => living.where((i) => players[i].role != Role.bodyguard).toList(),
+      NightStep.vigilante => living.where((i) => players[i].role != Role.vigilante).toList(),
       _ => living,
     };
   }
@@ -163,6 +227,10 @@ class WerewolfGame {
     step = steps.first;
     _wolfPick = null;
     _doctorPick = null;
+    _guardPick = null;
+    _silencePick = null;
+    _shotPick = null;
+    silenced = null;
     seerSawWolf = null;
   }
 
@@ -170,14 +238,26 @@ class WerewolfGame {
   /// is dead; other picks outside [choices] are ignored.
   void chooseNight(int? seat) {
     if (phase != WPhase.night) return;
-    if (seat == null ? !stepRoleDead : !choices.contains(seat)) return;
+    if (seat == null ? !(stepRoleDead || stepNoShots || stepCanPass) : !choices.contains(seat)) return;
     switch (step!) {
       case NightStep.wolves:
         _wolfPick = seat;
       case NightStep.doctor:
         _doctorPick = seat;
       case NightStep.seer:
-        if (seat != null) seerSawWolf = players[seat].role == Role.werewolf;
+        if (seat != null) {
+          final r = players[seat].role;
+          seerSawWolf = r.team == Team.wolves && r != Role.godfather;
+        }
+      case NightStep.silencer:
+        _silencePick = seat;
+      case NightStep.bodyguard:
+        _guardPick = seat;
+      case NightStep.vigilante:
+        if (seat != null) {
+          _shotPick = seat;
+          shotsLeft--;
+        }
     }
     var next = steps.indexOf(step!) + 1;
     while (next < steps.length && skipDeadRoles && _roleDead(steps[next])) {
@@ -192,11 +272,20 @@ class WerewolfGame {
 
   void _dawn() {
     step = null;
+    final deaths = <int>[];
     final pick = _wolfPick;
-    lastDeaths = pick != null && pick != _doctorPick ? [pick] : [];
+    if (pick != null && pick != _doctorPick) {
+      final guard = players.indexWhere((p) => p.role == Role.bodyguard && p.alive);
+      deaths.add(guard >= 0 && _guardPick == pick ? guard : pick);
+    }
+    final shot = _shotPick;
+    if (shot != null && shot != _doctorPick && !deaths.contains(shot)) deaths.add(shot);
+    lastDeaths = deaths;
     for (final i in lastDeaths) {
       players[i].alive = false;
     }
+    final quiet = _silencePick;
+    silenced = quiet != null && players[quiet].alive ? quiet : null;
     phase = WPhase.morning;
   }
 
@@ -252,8 +341,8 @@ class WerewolfGame {
   void _goTo(WPhase p) => p == WPhase.night ? _startNight() : phase = p;
 
   bool _checkWin() {
-    final wolves = players.where((p) => p.alive && p.role == Role.werewolf).length;
-    final others = players.where((p) => p.alive && p.role != Role.werewolf).length;
+    final wolves = players.where((p) => p.alive && p.role.team == Team.wolves).length;
+    final others = players.where((p) => p.alive && p.role.team != Team.wolves).length;
     if (wolves == 0) {
       winner = Winner.village;
     } else if (wolves >= others) {

@@ -25,6 +25,10 @@ String roleEmoji(Role r) => switch (r) {
   Role.hunter => '🏹',
   Role.villager => '🧑‍🌾',
   Role.tanner => '😵',
+  Role.godfather => '🎩',
+  Role.silencer => '🤐',
+  Role.vigilante => '🔫',
+  Role.bodyguard => '🛡️',
 };
 
 /// The role's card art (it has the role name printed on it).

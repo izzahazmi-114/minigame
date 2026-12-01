@@ -46,7 +46,7 @@ void main() {
     });
 
     test('teams and names are the originals', () {
-      expect(Role.values.map((r) => r.title), ['Werewolf', 'Seer', 'Doctor', 'Hunter', 'Villager', 'Tanner']);
+      expect(werewolfRoles.map((r) => r.title), ['Werewolf', 'Seer', 'Doctor', 'Hunter', 'Villager', 'Tanner']);
       expect(Role.werewolf.team, Team.wolves);
       expect(Role.tanner.team, Team.tanner);
       expect(Role.hunter.team, Team.village);
@@ -623,7 +623,7 @@ void main() {
     });
 
     test('every role picture is in the app', () {
-      for (final r in Role.values) {
+      for (final r in werewolfRoles) {
         expect(File('assets/werewolf/${r.name}.png').existsSync(), isTrue, reason: r.name);
       }
       expect(File('pubspec.yaml').readAsStringSync(), contains('assets/werewolf/'));

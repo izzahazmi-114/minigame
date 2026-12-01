@@ -218,12 +218,18 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     NightStep.wolves => 'Werewolves',
     NightStep.doctor => 'Doctor',
     NightStep.seer => 'Seer',
+    NightStep.silencer => 'Silencer',
+    NightStep.bodyguard => 'Bodyguard',
+    NightStep.vigilante => 'Vigilante',
   };
 
   String _stepLine(NightStep s) => switch (s) {
     NightStep.wolves => 'Werewolves, open your eyes. Choose someone to kill.',
     NightStep.doctor => 'Doctor, open your eyes. Choose someone to save.',
     NightStep.seer => 'Seer, open your eyes. Choose someone to check.',
+    NightStep.silencer => 'Silencer, open your eyes. Choose someone to silence tomorrow.',
+    NightStep.bodyguard => 'Bodyguard, open your eyes. Choose someone to guard.',
+    NightStep.vigilante => 'Vigilante, open your eyes. Do you want to shoot someone tonight?',
   };
 
   String _name(int seat) => g.players[seat].name;
