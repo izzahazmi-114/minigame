@@ -30,6 +30,41 @@ Color roleColor(IRole r) => switch (r) {
   IRole.blank => IColors.blank,
 };
 
+/// The character art for a role; the Blank has none and shows its icon.
+class RoleArt extends StatelessWidget {
+  const RoleArt({super.key, required this.role, this.height = 280, this.imageKey});
+
+  final IRole role;
+  final double height;
+  final Key? imageKey;
+
+  /// The art's width over its height.
+  static const double aspect = 420 / 643;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = SizedBox(
+      height: height,
+      width: height * aspect,
+      child: Icon(roleIcon(role), size: height * 0.5, color: roleColor(role)),
+    );
+    if (role == IRole.blank) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height * 0.06),
+      child: Image.asset(
+        'assets/imposter_word/${role.name}.png',
+        key: imageKey,
+        height: height,
+        width: height * aspect,
+        fit: BoxFit.cover,
+        semanticLabel: role.title,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => fallback,
+      ),
+    );
+  }
+}
+
 /// A teal background with soft speech bubbles behind [child].
 class IBackground extends StatelessWidget {
   const IBackground({super.key, required this.child});

@@ -407,6 +407,7 @@ void main() {
       await hold(t, () {
         expect(find.text('Nasi Kerabu'), findsOneWidget);
         expect(find.textContaining('Imposter'), findsNothing, reason: 'the imposter is not told');
+        expect(find.byKey(const Key('iw_art_imposter')), findsNothing, reason: 'no role art on the word card');
       });
       expect(find.text('Nasi Kerabu'), findsNothing, reason: 'hidden again after letting go');
       await t.tap(find.byKey(const Key('iw_got_it')));
@@ -559,6 +560,22 @@ void main() {
       await t.tap(find.byKey(const Key('iw_clue_next')));
       await t.pump();
       expect(g.clueIndex, 2);
+    });
+
+    testWidgets('role art shows when voted out and at the end, never during the reveal', (t) async {
+      final g = dealt(four);
+      await pumpPlay(t, g);
+      await toVote(t, g);
+      await tapKey(t, 'iw_pick_1');
+      expect(find.byKey(const Key('iw_art_civilian')), findsOneWidget);
+      await tapKey(t, 'iw_out_next');
+      await toVote(t, g);
+      await tapKey(t, 'iw_pick_0');
+      expect(find.byKey(const Key('iw_art_imposter')), findsOneWidget);
+      await tapKey(t, 'iw_out_next');
+      expect(find.text('Civilians win!'), findsOneWidget);
+      expect(find.byKey(const Key('iw_thumb_0')), findsOneWidget);
+      expect(find.byKey(const Key('iw_thumb_1')), findsOneWidget);
     });
 
     testWidgets('a tie goes to the next round', (t) async {

@@ -67,6 +67,7 @@ flutter:
     - assets/audio/
     - assets/words/
     - assets/werewolf/
+    - assets/imposter_word/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

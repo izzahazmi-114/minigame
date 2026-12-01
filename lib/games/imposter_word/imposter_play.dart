@@ -213,7 +213,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
       const SizedBox(height: 24),
       iTitle('${p.name} is out'),
       const SizedBox(height: 20),
-      Icon(roleIcon(p.role), size: 96, color: roleColor(p.role)),
+      Center(child: RoleArt(role: p.role, height: 280, imageKey: Key('iw_art_${p.role.name}'))),
       const SizedBox(height: 12),
       Text(
         line,
@@ -286,7 +286,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
             for (var i = 0; i < g.players.length; i++)
               ListTile(
                 dense: true,
-                leading: Icon(roleIcon(g.players[i].role), color: roleColor(g.players[i].role)),
+                leading: RoleArt(role: g.players[i].role, height: 48, imageKey: Key('iw_thumb_$i')),
                 title: Text(g.players[i].name, style: style),
                 subtitle: Text(
                   '${g.players[i].role.title} · ${g.wordOf(i) ?? 'no word'}',
