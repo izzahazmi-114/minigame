@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/imposter_word/imposter_play.dart';
 import 'package:minigame/games/imposter_word/imposter_reveal.dart';
 import 'package:minigame/games/imposter_word/imposter_screen.dart';
+import 'package:minigame/games/imposter_word/imposter_setup.dart';
 import 'package:minigame/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/imposter_word/imposter_logic.dart';
@@ -23,6 +24,19 @@ void main() {
             expect(p.a.toLowerCase() == p.b.toLowerCase(), isFalse, reason: '${p.a}/${p.b}');
           }
           expect(pairs.map((p) => p.a.toLowerCase()).toSet().length, 15, reason: '$lang $pack');
+        }
+      }
+    });
+
+    test('no pair is two names for the same thing', () {
+      const synonyms = [
+        {'rama-rama', 'kupu-kupu'},
+      ];
+      for (final lang in WordLang.values) {
+        for (final pack in Pack.values) {
+          for (final p in wordPairs[lang]![pack]!) {
+            expect(synonyms.any((x) => x.containsAll([p.a.toLowerCase(), p.b.toLowerCase()])), isFalse, reason: '$p');
+          }
         }
       }
     });
@@ -341,6 +355,20 @@ void main() {
       expect(t.widget<SwitchListTile>(find.byKey(const Key('iw_blank_toggle'))).value, isFalse);
     });
 
+    testWidgets('new players keep the last choices', (t) async {
+      SharedPreferences.setMockInitialValues({
+        'imposter_word_names': ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7'],
+      });
+      final setup = IpSetup()
+        ..blank = true
+        ..imposters = 1;
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: ImposterSetup(onStart: (_, _) {}, setup: setup))));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('7 players'), findsOneWidget);
+      expect(setup.blank, isTrue);
+      expect(setup.imposters, 1);
+    });
+
     testWidgets('the Friends tab lists Imposter Word', (t) async {
       await t.pumpWidget(const MiniGamesApp());
       await t.pump(const Duration(seconds: 1));
@@ -373,7 +401,7 @@ void main() {
       expect(find.text('Pass the phone to A'), findsOneWidget);
       expect(find.text('Nasi Kerabu'), findsNothing);
       await t.tap(find.byKey(const Key('iw_im')));
-      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Nasi Kerabu'), findsNothing);
       expect(find.byKey(const Key('iw_got_it')), findsNothing, reason: 'look first');
       await hold(t, () {
@@ -382,19 +410,38 @@ void main() {
       });
       expect(find.text('Nasi Kerabu'), findsNothing, reason: 'hidden again after letting go');
       await t.tap(find.byKey(const Key('iw_got_it')));
-      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
 
       for (final (name, word) in [('B', 'Nasi Lemak'), ('C', 'Nasi Lemak'), ('D', 'Nasi Lemak'), ('E', 'You have no word')]) {
         expect(find.text('Pass the phone to $name'), findsOneWidget);
         await t.tap(find.byKey(const Key('iw_im')));
-        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
         await hold(t, () => expect(find.text(word), findsOneWidget));
         await t.tap(find.byKey(const Key('iw_got_it')));
-        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
       }
       expect(done, isFalse);
       await t.tap(find.byKey(const Key('iw_to_middle')));
       expect(done, isTrue);
+    });
+  
+    testWidgets('a double tap on Got it does not confirm the next player', (t) async {
+      final g = ImposterGame.dealt(
+        const ['A', 'B', 'C'],
+        const [IRole.imposter, IRole.civilian, IRole.civilian],
+        civilianWord: 'Nasi Lemak',
+        imposterWord: 'Nasi Kerabu',
+      );
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: ImposterReveal(game: g, onDone: () {}))));
+      await t.tap(find.byKey(const Key('iw_im')));
+      await t.pump(const Duration(milliseconds: 500));
+      await hold(t, () {});
+      final at = t.getCenter(find.byKey(const Key('iw_got_it')));
+      await t.tapAt(at);
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tapAt(t.getCenter(find.byKey(const Key('iw_im'))));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.text('Pass the phone to B'), findsOneWidget, reason: 'B must confirm with their own tap');
     });
   });
 
@@ -402,7 +449,7 @@ void main() {
     const four = [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian];
     const five = [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian, IRole.blank];
     ImposterGame dealt(List<IRole> roles) => ImposterGame.dealt(
-      ['A', 'B', 'C', 'D', 'E'].sublist(0, roles.length),
+      ['A', 'B', 'C', 'D', 'E', 'F'].sublist(0, roles.length),
       roles,
       civilianWord: 'Nasi Lemak',
       imposterWord: 'Nasi Kerabu',
@@ -437,7 +484,7 @@ void main() {
         await t.pump(const Duration(seconds: 1));
       }
       await t.tap(f);
-      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 500));
     }
 
     Future<void> toVote(WidgetTester t, ImposterGame g) async {
@@ -484,10 +531,34 @@ void main() {
       expect(find.text('Blank!'), findsOneWidget);
       await tapKey(t, 'iw_out_next');
       expect(find.textContaining('Nasi'), findsNothing);
-      await tapKey(t, 'iw_guess_show');
-      expect(find.text('Nasi Lemak'), findsOneWidget);
       await tapKey(t, 'iw_guess_right');
       expect(find.text('E the Blank wins!'), findsOneWidget);
+    });
+
+    testWidgets('a wrong Blank guess never shows the word', (t) async {
+      final g = dealt([IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian, IRole.civilian, IRole.blank]);
+      await pumpPlay(t, g);
+      await toVote(t, g);
+      await tapKey(t, 'iw_pick_5');
+      await tapKey(t, 'iw_out_next');
+      expect(find.textContaining('Nasi'), findsNothing);
+      await tapKey(t, 'iw_guess_wrong');
+      expect(find.text('Round 2'), findsOneWidget);
+      expect(find.textContaining('Nasi'), findsNothing);
+    });
+
+    testWidgets('a quick double tap does not skip a clue', (t) async {
+      final g = dealt(four);
+      await pumpPlay(t, g);
+      await t.tap(find.byKey(const Key('iw_clue_next')));
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(find.byKey(const Key('iw_clue_next')));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(g.clueIndex, 1);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.byKey(const Key('iw_clue_next')));
+      await t.pump();
+      expect(g.clueIndex, 2);
     });
 
     testWidgets('a tie goes to the next round', (t) async {
@@ -507,7 +578,8 @@ void main() {
       expect(find.text('1:00'), findsOneWidget);
       await t.pump(const Duration(seconds: 10));
       expect(find.text('0:50'), findsOneWidget);
-      await tapKey(t, 'iw_more_time');
+      await t.tap(find.byKey(const Key('iw_more_time')));
+      await t.pump();
       expect(find.text('1:50'), findsOneWidget);
       await t.pump(const Duration(seconds: 111));
       expect(find.byKey(const Key('iw_tie')), findsOneWidget, reason: 'time up: vote');

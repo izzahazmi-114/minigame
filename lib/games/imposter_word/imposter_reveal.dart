@@ -26,6 +26,14 @@ class _ImposterRevealState extends State<ImposterReveal> {
   /// True once this player has looked at least once.
   bool _seen = false;
 
+  final TapGuard _guard = TapGuard();
+
+  @override
+  void dispose() {
+    _guard.dispose();
+    super.dispose();
+  }
+
   bool get _finished => _index >= widget.game.players.length;
 
   void _next() {
@@ -132,7 +140,7 @@ class _ImposterRevealState extends State<ImposterReveal> {
           IButton(
             key: const Key('iw_to_middle'),
             label: 'Start the clues',
-            onPressed: widget.onDone,
+            onPressed: () => _guard.run(widget.onDone),
             color: IColors.coral,
             icon: Icons.play_arrow_rounded,
           ),
@@ -155,7 +163,7 @@ class _ImposterRevealState extends State<ImposterReveal> {
             IButton(
               key: const Key('iw_im'),
               label: "I'm ${p.name}",
-              onPressed: () => setState(() => _confirmed = true),
+              onPressed: () => _guard.run(() => setState(() => _confirmed = true)),
               icon: Icons.person,
             ),
           ],
@@ -182,7 +190,7 @@ class _ImposterRevealState extends State<ImposterReveal> {
               IButton(
                 key: const Key('iw_got_it'),
                 label: _index + 1 < g.players.length ? 'Got it, pass it on' : 'Got it',
-                onPressed: _next,
+                onPressed: () => _guard.run(_next),
                 icon: Icons.check,
               ),
           ],

@@ -174,7 +174,7 @@ const Map<WordLang, Map<Pack, List<WordPair>>> wordPairs = {
       WordPair('Monyet', 'Orang Utan'),
       WordPair('Buaya', 'Biawak'),
       WordPair('Jerung', 'Ikan Lumba-lumba'),
-      WordPair('Rama-rama', 'Kupu-kupu'),
+      WordPair('Rama-rama', 'Pepatung'),
       WordPair('Nyamuk', 'Lalat'),
       WordPair('Gajah', 'Badak'),
       WordPair('Ular', 'Cacing'),

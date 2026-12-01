@@ -44,15 +44,17 @@ class _ImposterSetupState extends State<ImposterSetup> {
   final TextEditingController _field = TextEditingController();
   late final IpSetup _setup = widget.setup ?? IpSetup();
 
-  /// True once the group changes the imposter count here.
-  bool _impChosen = false;
+  /// True once the group has chosen the imposter count (here, or in the
+  /// last game's setup), so it stops following the group size.
+  late bool _impChosen = widget.setup != null;
   String? _problem;
   String? _nameProblem;
 
   @override
   void initState() {
     super.initState();
-    _fitToPlayers();
+    // Fitted only once the names are known, so the last game's choices
+    // aren't reset against an empty list.
     loadImposterNames().then((saved) {
       if (!mounted || _names.isNotEmpty) return;
       setState(() {

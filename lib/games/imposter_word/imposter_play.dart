@@ -37,15 +37,18 @@ class _ImposterPlayState extends State<ImposterPlay> {
   Timer? _timer;
   int _left = 0;
 
-  /// True once the Blank's guess has been shown to the group.
-  bool _guessShown = false;
   bool _scored = false;
+  final TapGuard _guard = TapGuard();
 
   @override
   void dispose() {
+    _guard.dispose();
     _timer?.cancel();
     super.dispose();
   }
+
+  /// A step from a player's tap; ignored if it follows another too quickly.
+  void _tap(void Function() step) => _guard.run(() => _act(step));
 
   /// Runs a game step, then starts the timer or adds the points as needed.
   void _act(void Function() step) {
@@ -90,7 +93,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
       key: Key('iw_pick_$seat'),
       label: g.players[seat].name,
       onPressed: () {
-        _act(() => g.vote(seat));
+        _tap(() => g.vote(seat));
         final role = g.players[seat].role;
         Sound.play(role == IRole.civilian ? Sfx.error : Sfx.success, volume: 0.7);
       },
@@ -131,8 +134,10 @@ class _ImposterPlayState extends State<ImposterPlay> {
         key: const Key('iw_clue_next'),
         label: g.clueIndex + 1 < order.length ? 'Next player' : 'Everyone has given a clue',
         onPressed: () {
-          Sound.play(Sfx.tap, volume: 0.5);
-          _act(g.nextClue);
+          _guard.run(() {
+            Sound.play(Sfx.tap, volume: 0.5);
+            _act(g.nextClue);
+          });
         },
         color: IColors.coral,
       ),
@@ -173,7 +178,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
           child: FilledButton.icon(
             key: const Key('iw_skip_talk'),
             style: FilledButton.styleFrom(backgroundColor: IColors.coral, minimumSize: const Size.fromHeight(54)),
-            onPressed: () => _act(g.startVote),
+            onPressed: () => _tap(g.startVote),
             icon: const Icon(Icons.how_to_vote),
             label: const Text('Vote now'),
           ),
@@ -191,7 +196,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
     const SizedBox(height: 6),
     TextButton.icon(
       key: const Key('iw_tie'),
-      onPressed: () => _act(() => g.vote(null)),
+      onPressed: () => _tap(() => g.vote(null)),
       icon: const Icon(Icons.balance, color: Colors.white70),
       label: const Text('Tie, no one is out', style: TextStyle(color: Colors.white70, fontSize: 16)),
     ),
@@ -219,7 +224,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
       IButton(
         key: const Key('iw_out_next'),
         label: p.role == IRole.blank ? 'Guess the word' : 'Next',
-        onPressed: () => _act(g.continueAfterVote),
+        onPressed: () => _tap(g.continueAfterVote),
         color: IColors.coral,
       ),
     ]);
@@ -231,37 +236,23 @@ class _ImposterPlayState extends State<ImposterPlay> {
       const SizedBox(height: 24),
       iTitle('$name, say your guess out loud'),
       const SizedBox(height: 8),
-      iHint('Guess the civilians\' word. Then show everyone.'),
+      iHint('Everyone who knows the word: decide together if the guess is right. The word stays secret.'),
       const SizedBox(height: 28),
-      if (!_guessShown)
-        IButton(
-          key: const Key('iw_guess_show'),
-          label: 'Show the word',
-          onPressed: () => setState(() => _guessShown = true),
-          color: IColors.coral,
-          icon: Icons.visibility,
-        )
-      else ...[
-        iHint('The word was'),
-        const SizedBox(height: 6),
-        iTitle(g.civilianWord, size: 38),
-        const SizedBox(height: 28),
-        IButton(
-          key: const Key('iw_guess_right'),
-          label: 'Guessed right',
-          onPressed: () => _act(() => g.blankGuess(true)),
-          color: IColors.civilian,
-          icon: Icons.check,
-        ),
-        const SizedBox(height: 10),
-        IButton(
-          key: const Key('iw_guess_wrong'),
-          label: 'Wrong',
-          onPressed: () => _act(() => g.blankGuess(false)),
-          color: IColors.imposter,
-          icon: Icons.close,
-        ),
-      ],
+      IButton(
+        key: const Key('iw_guess_right'),
+        label: 'Guessed right',
+        onPressed: () => _tap(() => g.blankGuess(true)),
+        color: IColors.civilian,
+        icon: Icons.check,
+      ),
+      const SizedBox(height: 10),
+      IButton(
+        key: const Key('iw_guess_wrong'),
+        label: 'Wrong',
+        onPressed: () => _tap(() => g.blankGuess(false)),
+        color: IColors.imposter,
+        icon: Icons.close,
+      ),
     ]);
   }
 
@@ -331,7 +322,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
       IButton(
         key: const Key('iw_play_again'),
         label: 'Play again',
-        onPressed: widget.onPlayAgain,
+        onPressed: () => _guard.run(widget.onPlayAgain),
         color: IColors.coral,
         icon: Icons.replay,
       ),
@@ -339,7 +330,7 @@ class _ImposterPlayState extends State<ImposterPlay> {
       IButton(
         key: const Key('iw_new_players'),
         label: 'New players',
-        onPressed: widget.onNewPlayers,
+        onPressed: () => _guard.run(widget.onNewPlayers),
         color: const Color(0x33FFFFFF),
         icon: Icons.group,
       ),

@@ -72,9 +72,10 @@ not repeated until the packs run out.
 
 **Voted out.** The phone shows only **"Imposter!"**, **"Blank!"** or **"Not
 the imposter"**, never the words.
-- If a **Blank** is voted out, they say a guess aloud, then the phone shows
-  the civilians' word and the group taps **Right** or **Wrong**. Right ends
-  the game: the Blank wins alone.
+- If a **Blank** is voted out, they say a guess aloud and the players who
+  know the word decide together, tapping **Right** or **Wrong**. The phone
+  does not show the word (if the game goes on, the imposter would learn
+  it). Right ends the game: the Blank wins alone.
 
 **Win check** after every vote:
 - Every imposter and Blank is out → **civilians win**.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'imposter_logic.dart';
@@ -115,6 +117,21 @@ class IButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ignores taps for a moment after each one, so a quick double tap can't
+/// skip a step or land on the next screen's button.
+class TapGuard {
+  Timer? _cool;
+
+  /// Runs [action] unless a tap was taken in the last 400 ms.
+  void run(VoidCallback action) {
+    if (_cool?.isActive ?? false) return;
+    _cool = Timer(const Duration(milliseconds: 400), () {});
+    action();
+  }
+
+  void dispose() => _cool?.cancel();
 }
 
 /// Big centred white heading.
