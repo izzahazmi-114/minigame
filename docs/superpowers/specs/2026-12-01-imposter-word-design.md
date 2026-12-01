@@ -53,7 +53,8 @@ plays and the phone runs the turns.
 - **Blank** (optional, off by default): sees "You have no word" and knows it.
 
 **Counts.** Imposters: 1 for 3–6 players; for 7–10 the setup can set 1 or 2
-(default 2). Blank toggle allowed from 4 players. Start is blocked unless
+(default 2). Blank toggle allowed from 5 players (with 4, civilians and
+hidden players would start even). Start is blocked unless
 civilians outnumber imposters + Blank.
 
 **Deal.** Pick a random pair from the chosen packs and language (Mixed draws
