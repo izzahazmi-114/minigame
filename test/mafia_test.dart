@@ -471,6 +471,25 @@ void main() {
       expect(find.textContaining('may not speak'), findsNothing);
     });
 
+    testWidgets("the host's notebook shows the Mafia cards", (t) async {
+      await pumpPlay(t, dealt([Role.godfather, Role.silencer, Role.vigilante, Role.bodyguard, Role.seer, Role.doctor, v, v]));
+      await tapKey(t, 'ww_notebook');
+      await t.pump(const Duration(milliseconds: 500));
+      final assets = t
+          .widgetList<Image>(find.byType(Image))
+          .map((i) => i.image)
+          .whereType<AssetImage>()
+          .map((a) => a.assetName)
+          .toSet();
+      expect(assets.where((a) => !a.startsWith('assets/mafia/')), isEmpty, reason: 'no Werewolf pictures');
+      expect(
+        assets,
+        containsAll(['assets/mafia/godfather.png', 'assets/mafia/silencer.png', 'assets/mafia/vigilante.png', 'assets/mafia/bodyguard.png']),
+      );
+      expect(find.text('Godfather'), findsOneWidget);
+      expect(find.text('Detective'), findsOneWidget);
+    });
+
     testWidgets('no Werewolf words in a Mafia game', (t) async {
       SharedPreferences.setMockInitialValues({'mafia_names': ['Ali', 'Bob', 'Cai', 'Dee', 'Eve']});
       void clean(String where) => expect(find.textContaining(werewolfWords), findsNothing, reason: where);

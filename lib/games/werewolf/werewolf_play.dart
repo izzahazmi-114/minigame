@@ -163,12 +163,16 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   /// Everyone's role and who is alive, for the narrator's eyes only.
   void _openNotebook() {
     Sound.play(Sfx.paper, volume: 0.6);
+    // The sheet opens above the game, outside its theme, so pass it on.
+    final theme = t;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF14183A),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => WThemeScope(
+        theme: theme,
+        child: SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
           child: ListView(
@@ -209,6 +213,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
