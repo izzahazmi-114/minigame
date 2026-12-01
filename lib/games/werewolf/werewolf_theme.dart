@@ -38,6 +38,7 @@ class WTheme {
     this.artAspect = 210 / 374,
     this.teamText = const {},
     this.sheet = const Color(0xFF14183A),
+    this.announceByDefault = false,
   });
 
   final String title;
@@ -94,6 +95,9 @@ class WTheme {
 
   /// The host's notebook background.
   final Color sheet;
+
+  /// Whether setup starts with "Announce roles at the start" on.
+  final bool announceByDefault;
 
   Color teamTextColor(Team t) => teamText[t] ?? teamColor(t);
 
@@ -231,6 +235,7 @@ class WTheme {
     artAspect: 0.5,
     teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8)},
     sheet: Color(0xFF1A1014),
+    announceByDefault: true,
     teams: {Team.village: 'Town team', Team.wolves: 'Mafia team', Team.tanner: 'On your own'},
     teamOne: 'Mafia member',
     teamMany: 'Mafia members',

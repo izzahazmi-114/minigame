@@ -10,6 +10,7 @@ import 'werewolf_theme.dart';
 
 /// What the narrator's screen is showing.
 enum _View {
+  announce,
   nightIntro,
   nightStep,
   seerAnswer,
@@ -20,6 +21,9 @@ enum _View {
   shot,
   talk,
   vote,
+  tiePick,
+  revote,
+  lastWords,
   voted,
   over,
 }
@@ -48,7 +52,14 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   /// How long the narrator pretends to wait for a dead role.
   static const int pretendSeconds = 8;
 
-  _View _view = _View.nightIntro;
+  late _View _view = widget.options.announceRoles ? _View.announce : _View.nightIntro;
+
+  /// Players the narrator marked as tied, before a re-vote.
+  final Set<int> _tied = {};
+
+  /// True when the day ended on a second tie.
+  bool _stillTie = false;
+  int _wordsLeft = 0;
 
   /// The day being played. The engine counts the next night as soon as a
   /// vote ends, so the "voted out" card keeps this number.
@@ -80,6 +91,18 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     setState(() => _view = v);
     if (v == _View.nightStep && (g.stepRoleDead || g.stepNoShots)) _startPretend();
     if (v == _View.talk) _startTalk();
+    if (v == _View.lastWords) _startWords();
+  }
+
+  void _startWords() {
+    _wordsLeft = widget.options.lastWords;
+    _tick(() {
+      if (_wordsLeft > 0) _wordsLeft--;
+      if (_wordsLeft == 0) {
+        _timer?.cancel();
+        _view = _View.voted;
+      }
+    });
   }
 
   void _tick(void Function() each) {
@@ -154,10 +177,79 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     _go(_View.shot);
   }
 
-  void _vote(int? seat) {
+  /// [stillTie] when a re-vote tied again.
+  void _vote(int? seat, {bool stillTie = false}) {
     g.vote(seat);
+    _stillTie = stillTie;
     Sound.play(seat == null ? Sfx.select : Sfx.gameover, volume: 0.7);
-    _go(_View.voted);
+    final out = seat != null && g.lastDeaths.isNotEmpty;
+    _go(out && widget.options.lastWords > 0 ? _View.lastWords : _View.voted);
+  }
+
+  /// "🎩 Godfather, 🔍 Detective and 2 🧑 Civilians": the roles in play,
+  /// the werewolf team first.
+  String _roleList() {
+    const order = [
+      Role.godfather,
+      Role.silencer,
+      Role.werewolf,
+      Role.seer,
+      Role.doctor,
+      Role.bodyguard,
+      Role.vigilante,
+      Role.hunter,
+      Role.mayor,
+      Role.tanner,
+      Role.villager,
+    ];
+    final items = <String>[];
+    for (final r in order) {
+      final n = g.players.where((p) => p.role == r).length;
+      if (n == 0) continue;
+      final e = t.roleEmoji(r);
+      items.add(switch (r) {
+        Role.werewolf => '$e ${t.teamCount(n)}',
+        Role.villager => '$n $e ${t.roleTitle(r)}${n > 1 ? 's' : ''}',
+        _ => '$e ${t.roleTitle(r)}',
+      });
+    }
+    if (items.length == 1) return items.first;
+    return '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
+  }
+
+  /// One line of the notebook's night log.
+  String _logLine(LogLine l) {
+    final who = l.seat == null ? '' : _name(l.seat!);
+    return switch (l.kind) {
+      LogKind.target => '${t.stepName(NightStep.wolves)} → $who',
+      LogKind.silence => '${t.stepName(NightStep.silencer)} → $who',
+      LogKind.guard => '${t.stepName(NightStep.bodyguard)} → $who',
+      LogKind.save => '${t.stepName(NightStep.doctor)} → $who',
+      LogKind.check => '${t.stepName(NightStep.seer)} → $who: ${l.sawWolf == true ? t.checkYes : t.checkNo}',
+      LogKind.shot => '${t.stepName(NightStep.vigilante)} shot $who (${l.shotsLeft} left)',
+      LogKind.pass => '${t.stepName(NightStep.vigilante)} passed (${l.shotsLeft} left)',
+      LogKind.died => '💀 $who died',
+      LogKind.nobodyDied => '🛡️ Nobody died',
+      LogKind.votedOut => '⚖️ $who was voted out',
+      LogKind.tie => '⚖️ Still a tie: nobody was voted out',
+      LogKind.skipped => '⚖️ Nobody was voted out',
+      LogKind.mayor => '${t.roleEmoji(Role.mayor)} $who revealed as ${t.roleTitle(Role.mayor)}',
+      LogKind.hunterShot => '${t.roleEmoji(Role.hunter)} $who was shot by the ${t.roleTitle(Role.hunter)}',
+    };
+  }
+
+  /// The silenced player's reminder, while they live.
+  Widget _silenceLine() {
+    final s = g.silenced;
+    if (s == null || !g.players[s].alive) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        '🤐 ${_name(s)} may not speak today.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: t.highlight, fontSize: 17, fontWeight: FontWeight.w800),
+      ),
+    );
   }
 
   /// Everyone's role and who is alive, for the narrator's eyes only.
@@ -210,6 +302,25 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                     ],
                   ),
                 ),
+              if (g.log.any((b) => b.lines.isNotEmpty)) ...[
+                const SizedBox(height: 14),
+                Text('Night log', key: const Key('ww_log'), style: TextStyle(color: theme.highlight, fontSize: 18, fontWeight: FontWeight.w900)),
+                for (final b in g.log.reversed)
+                  if (b.lines.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 4),
+                      child: Text(
+                        b.night ? 'Night ${b.number}' : 'Day ${b.number}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    for (final l in b.lines)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 10, bottom: 3),
+                        child: Text(_logLine(l), style: const TextStyle(color: Colors.white, fontSize: 15)),
+                      ),
+                  ],
+              ],
             ],
           ),
         ),
@@ -334,11 +445,34 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
           ),
         );
 
+  /// A quiet full-width text button.
+  Widget _quiet(String key, String label, VoidCallback onTap) => SizedBox(
+    width: double.infinity,
+    height: 52,
+    child: TextButton(
+      key: Key(key),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white70,
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
+      onPressed: onTap,
+      child: Text(label),
+    ),
+  );
+
   String _clock(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
   Widget _body() {
     switch (_view) {
+      case _View.announce:
+        return Column(
+          children: [
+            const Text('📜', style: TextStyle(fontSize: 64)),
+            _say('This game has: ${_roleList()}.', hint: 'Read this out before the first night.'),
+            _next(() => _go(_View.nightIntro)),
+          ],
+        );
       case _View.nightIntro:
         return Column(
           children: [
@@ -452,7 +586,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             _say(
               dead.isEmpty
                   ? 'Nobody died last night!'
-                  : 'Last night, ${dead.map(_name).join(' and ')} was killed.${dead.map(_withRole).join()}',
+                  : 'Last night, ${dead.map(_name).join(' and ')} ${dead.length > 1 ? 'were' : 'was'} killed.${dead.map(_withRole).join()}',
             ),
             if (g.silenced != null) ...[
               const SizedBox(height: 18),
@@ -490,6 +624,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               t.talkLine,
               hint: 'Day $_day. Everyone can talk now.',
             ),
+            _silenceLine(),
             if (g.revealedMayor != null) ...[
               const SizedBox(height: 14),
               _say('${_name(g.revealedMayor!)} is the Mayor!'),
@@ -542,8 +677,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
           children: [
             _say(
               'Raise your hands: who should be voted out?',
-              hint: 'Tap the player with the most hands. A tie means nobody.',
+              hint: 'Tap the player with the most hands.',
             ),
+            _silenceLine(),
             if (g.revealedMayor != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -555,21 +691,105 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               ),
             _mayorButton(),
             _picks(g.choices, _vote),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: TextButton(
-                key: const Key('ww_no_one'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.white70,
-                  textStyle: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+            _quiet('ww_tie', "It's a tie", () {
+              _tied.clear();
+              _go(_View.tiePick);
+            }),
+            _quiet('ww_no_one', 'Skip: nobody is out', () => _vote(null)),
+          ],
+        );
+      case _View.tiePick:
+        return Column(
+          children: [
+            _say('Who tied?', hint: 'Tap everyone who has the most hands.'),
+            const SizedBox(height: 16),
+            for (final s in g.choices)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    key: Key('ww_tied_$s'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: _tied.contains(s) ? t.accent.withValues(alpha: 0.35) : const Color(0x18FFFFFF),
+                      side: const BorderSide(color: Color(0x66FFFFFF)),
+                      textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    ),
+                    onPressed: () => setState(() => _tied.contains(s) ? _tied.remove(s) : _tied.add(s)),
+                    icon: Icon(_tied.contains(s) ? Icons.check_box : Icons.check_box_outline_blank),
+                    label: Text(_name(s)),
                   ),
                 ),
-                onPressed: () => _vote(null),
-                child: const Text('No one (tie or skip)'),
               ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: FilledButton.icon(
+                key: const Key('ww_revote'),
+                style: FilledButton.styleFrom(backgroundColor: t.accent),
+                onPressed: _tied.length >= 2
+                    ? () {
+                        g.startRevote(_tied.toList());
+                        _go(_View.revote);
+                      }
+                    : null,
+                icon: const Icon(Icons.how_to_vote),
+                label: const Text('Re-vote'),
+              ),
+            ),
+            _quiet('ww_no_one', 'Nobody is out', () => _vote(null)),
+          ],
+        );
+      case _View.revote:
+        return Column(
+          children: [
+            _say(
+              'Vote again: ${g.choices.map(_name).join(' or ')}?',
+              hint: 'Only the tied players. Tap who has the most hands.',
+            ),
+            _silenceLine(),
+            _picks(g.choices, _vote),
+            _quiet('ww_still_tie', 'Still a tie: nobody is out', () => _vote(null, stillTie: true)),
+          ],
+        );
+      case _View.lastWords:
+        final out = g.lastDeaths.first;
+        return Column(
+          children: [
+            const Text('🗣️', style: TextStyle(fontSize: 64)),
+            _say('${_name(out)}, any last words?', hint: 'Let them speak before their role is shown.'),
+            const SizedBox(height: 18),
+            Text(
+              _clock(_wordsLeft),
+              key: const Key('ww_words_timer'),
+              style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('ww_words_more'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 52)),
+                    onPressed: () => setState(() => _wordsLeft += 10),
+                    icon: const Icon(Icons.add),
+                    label: const Text('10 s'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const Key('ww_words_skip'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: t.accent),
+                    onPressed: () => _go(_View.voted),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Done'),
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -583,7 +803,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             ),
             _say(
               out.isEmpty
-                  ? 'Nobody was voted out today.'
+                  ? (_stillTie ? 'Still a tie, so nobody is voted out today.' : 'Nobody was voted out today.')
                   : '${_name(out.first)} was voted out.${_withRole(out.first)}',
             ),
             _next(_follow),
@@ -680,6 +900,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
         _View.talk,
         _View.vote,
         _View.voted,
+        _View.tiePick,
+        _View.revote,
+        _View.lastWords,
         _View.hunter,
         _View.shot,
       }.contains(_view) ||

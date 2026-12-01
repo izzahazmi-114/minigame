@@ -416,6 +416,7 @@ void main() {
       expect(find.byKey(const Key('ww_timer')), findsOneWidget);
       await tapKey(t, 'ww_skip_talk');
       await tapKey(t, 'ww_pick_0');
+      await tapKey(t, 'ww_words_skip'); // last words
       expect(find.textContaining('A was voted out'), findsOneWidget);
       await tapKey(t, 'ww_next');
       expect(find.text('The village wins!'), findsOneWidget);
@@ -669,7 +670,7 @@ void main() {
 
     testWidgets('the voted-out card still says it is day 1', (t) async {
       await pumpPlay(t, WerewolfGame.dealt(names, roles));
-      for (final k in ['ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_4', 'ww_next', 'ww_next', 'ww_next', 'ww_next', 'ww_skip_talk', 'ww_pick_4']) {
+      for (final k in ['ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_4', 'ww_next', 'ww_next', 'ww_next', 'ww_next', 'ww_skip_talk', 'ww_pick_4', 'ww_words_skip']) {
         await tapKey(t, k);
       }
       expect(find.textContaining('E was voted out'), findsOneWidget);

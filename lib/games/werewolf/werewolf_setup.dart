@@ -12,6 +12,14 @@ import 'werewolf_theme.dart';
 class WOptions {
   int talkMinutes = 3;
   bool revealOnDeath = true;
+
+  /// The narrator reads out which roles are in the game before night 1.
+  bool announceRoles = false;
+
+  /// Seconds for a voted-out player's last words; 0 is off.
+  int lastWords = 30;
+
+  static const List<int> lastWordsChoices = [0, 15, 30, 60];
 }
 
 Future<List<String>> loadWerewolfNames([String key = 'werewolf_names']) async {
@@ -57,7 +65,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
   final TextEditingController _field = TextEditingController();
   late final WTheme _theme = WThemeScope.read(context);
   late final RoleSetup _setup = widget.setup ?? _theme.newSetup();
-  late final WOptions _options = widget.options ?? WOptions();
+  late final WOptions _options = widget.options ?? (WOptions()..announceRoles = _theme.announceByDefault);
 
   /// True once the narrator changes the werewolf count here. Coming back
   /// for new players starts from the default again.
@@ -185,6 +193,14 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
         ),
       ],
     );
+  }
+
+  /// Moves last words one choice down or up, or null at the end.
+  VoidCallback? _wordsStep(int by) {
+    const c = WOptions.lastWordsChoices;
+    final i = c.indexOf(_options.lastWords) + by;
+    if (i < 0 || i >= c.length) return null;
+    return () => setState(() => _options.lastWords = c[i]);
   }
 
   bool _isOn(Role r) => switch (r) {
@@ -435,6 +451,28 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
                 fontWeight: FontWeight.w700,
               ),
             ),
+          ),
+          SwitchListTile(
+            key: const Key('ww_announce_toggle'),
+            contentPadding: EdgeInsets.zero,
+            value: _options.announceRoles,
+            onChanged: (v) => setState(() => _options.announceRoles = v),
+            title: const Text(
+              'Announce roles at the start',
+              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Read out which roles are in the game before the first night.',
+              style: TextStyle(color: Colors.white60, fontSize: 13),
+            ),
+          ),
+          _stepper(
+            '🗣️  Last words',
+            _options.lastWords == 0 ? 'Off' : '${_options.lastWords} s',
+            minus: const Key('ww_words_minus'),
+            plus: const Key('ww_words_plus'),
+            onMinus: _wordsStep(-1),
+            onPlus: _wordsStep(1),
           ),
         ]),
         if (_problem != null)

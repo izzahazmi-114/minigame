@@ -430,6 +430,7 @@ void main() {
       await tapKey(t, 'ww_next');
       await tapKey(t, 'ww_skip_talk');
       await tapKey(t, 'ww_pick_0');
+      await tapKey(t, 'ww_words_skip'); // last words
       await tapKey(t, 'ww_next');
       expect(find.text('The town wins!'), findsOneWidget);
       expect(find.text('Godfather'), findsOneWidget);
