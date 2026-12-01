@@ -1,7 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
+import 'package:minigame/games/werewolf/werewolf_play.dart';
+import 'package:minigame/games/werewolf/werewolf_save.dart';
+import 'package:minigame/games/werewolf/werewolf_setup.dart';
+import 'package:minigame/games/werewolf/werewolf_theme.dart';
 
 const v = Role.villager;
 
@@ -139,5 +144,154 @@ void main() {
 
   test('undone with no taps throws', () {
     expect(() => WerewolfGame.dealt(names, wolf).undone(), throwsStateError);
+  });
+
+  test('a host spot survives json', () {
+    const spots = [
+      HostSpot(view: HostView.tiePick, day: 2, tied: [1, 3]),
+      HostSpot(view: HostView.closeEyes, day: 1, closing: NightStep.doctor, tieEnd: 'still'),
+    ];
+    for (final s in spots) {
+      final back = HostSpot.fromJson(jsonDecode(jsonEncode(s.toJson())) as Map<String, Object?>);
+      expect(back.view, s.view);
+      expect(back.day, s.day);
+      expect(back.tied, s.tied);
+      expect(back.tieEnd, s.tieEnd);
+      expect(back.closing, s.closing);
+    }
+  });
+
+  group('Undo on the host screen', () {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const roles = [Role.werewolf, Role.seer, Role.doctor, v, v];
+    const w = WTheme.werewolf;
+    final wolvesLine = find.text('"${w.stepLine(NightStep.wolves)}"');
+    final undo = find.byKey(const Key('ww_undo'));
+
+    /// The game as the screen last reported it.
+    late WerewolfGame game;
+
+    Future<void> pumpPlay(WidgetTester t, {List<Role> roles = roles, void Function(WerewolfGame, List<HostSpot>)? report}) async {
+      game = WerewolfGame.dealt(names, roles);
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: WerewolfPlay(
+            game: game,
+            options: WOptions(),
+            onPlayAgain: () {},
+            onNewPlayers: () {},
+            onProgress: (g, spots, spot) {
+              game = g;
+              report?.call(g, spots);
+            },
+          ),
+        ),
+      ));
+      await t.pump();
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> tapAll(WidgetTester t, List<String> keys) async {
+      for (final k in keys) {
+        await tapKey(t, k);
+      }
+    }
+
+    /// Night 1 with nobody dying, then the morning news, to the day's talk.
+    const quietNight = ['ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_4', 'ww_next', 'ww_next', 'ww_next', 'ww_next'];
+
+    testWidgets('undo a wrong night pick', (t) async {
+      await pumpPlay(t);
+      await tapAll(t, ['ww_next', 'ww_pick_2']);
+      expect(find.text('↶ Undo: ${w.stepName(NightStep.wolves)} → C'), findsOneWidget);
+      await tapKey(t, 'ww_undo');
+      expect(wolvesLine, findsOneWidget);
+      expect(find.byKey(const Key('ww_pick_2')), findsOneWidget);
+      await tapKey(t, 'ww_pick_3');
+      final targets = [for (final b in game.log) for (final l in b.lines) if (l.kind == LogKind.target) l.seat];
+      expect(targets, [3]);
+    });
+
+    testWidgets('undo jumps over next-only screens', (t) async {
+      await pumpPlay(t);
+      await tapAll(t, ['ww_next', 'ww_pick_3', 'ww_next', 'ww_pick_2', 'ww_next']);
+      expect(find.text('"${w.stepLine(NightStep.seer)}"'), findsOneWidget);
+      await tapKey(t, 'ww_undo');
+      expect(find.text('"${w.stepLine(NightStep.doctor)}"'), findsOneWidget);
+      expect(game.step, NightStep.doctor);
+    });
+
+    testWidgets('undo all the way back', (t) async {
+      await pumpPlay(t);
+      expect(undo, findsNothing);
+      await tapAll(t, ['ww_next', 'ww_pick_2']);
+      await tapKey(t, 'ww_undo');
+      expect(undo, findsNothing);
+      expect(wolvesLine, findsOneWidget);
+      expect(game.taps, isEmpty);
+    });
+
+    testWidgets('undo a re-vote', (t) async {
+      await pumpPlay(t);
+      await tapAll(t, [...quietNight, 'ww_skip_talk', 'ww_tie', 'ww_tied_1', 'ww_tied_2', 'ww_revote']);
+      expect(find.text('↶ Undo: re-vote'), findsOneWidget);
+      await tapKey(t, 'ww_undo');
+      expect(find.byKey(const Key('ww_revote')), findsOneWidget);
+      for (final (s, ticked) in [(0, false), (1, true), (2, true), (3, false)]) {
+        expect(
+          find.descendant(of: find.byKey(Key('ww_tied_$s')), matching: find.byIcon(ticked ? Icons.check_box : Icons.check_box_outline_blank)),
+          findsOneWidget,
+          reason: 'seat $s',
+        );
+      }
+      expect(game.revote, isNull);
+    });
+
+    testWidgets('undo from game over', (t) async {
+      await pumpPlay(t);
+      await tapAll(t, [...quietNight, 'ww_skip_talk', 'ww_pick_0', 'ww_words_skip', 'ww_next']);
+      expect(find.byKey(const Key('ww_play_again')), findsOneWidget);
+      expect(game.winner, Winner.village);
+      await t.scrollUntilVisible(undo, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+      expect(find.text('↶ Undo: vote → A'), findsOneWidget);
+      expect(t.getTopLeft(undo).dy, greaterThan(t.getTopLeft(find.byKey(const Key('ww_new_players'))).dy));
+      await tapKey(t, 'ww_undo');
+      expect(find.byKey(const Key('ww_play_again')), findsNothing);
+      expect(find.text('"Raise your hands: who should be voted out?"'), findsOneWidget);
+      expect(game.winner, isNull);
+    });
+
+    testWidgets('undo a mayor reveal', (t) async {
+      await pumpPlay(t, roles: const [Role.werewolf, Role.seer, Role.doctor, Role.mayor, v]);
+      await tapAll(t, [...quietNight, 'ww_mayor']);
+      expect(find.byKey(const Key('ww_mayor')), findsNothing);
+      expect(find.text('↶ Undo: ${w.roleTitle(Role.mayor)} reveal'), findsOneWidget);
+      await tapKey(t, 'ww_undo');
+      expect(find.byKey(const Key('ww_mayor')), findsOneWidget);
+      expect(game.revealedMayor, isNull);
+    });
+
+    testWidgets('onProgress reports each tap', (t) async {
+      final taps = <int>[];
+      await pumpPlay(t, roles: const [Role.werewolf, Role.seer, Role.doctor, Role.mayor, v], report: (g, spots) {
+        expect(spots.length, g.taps.length);
+        taps.add(g.taps.length);
+      });
+      await tapAll(t, [...quietNight, 'ww_mayor', 'ww_skip_talk', 'ww_tie', 'ww_tied_1', 'ww_tied_2', 'ww_revote', 'ww_pick_1']);
+      // Night picks, morning, mayor, re-vote, vote.
+      expect(taps.toSet(), containsAll([1, 2, 3, 4, 5, 6, 7]));
+      expect(taps.last, 7);
+      await tapKey(t, 'ww_undo');
+      expect(taps.last, 6);
+    });
   });
 }

@@ -549,8 +549,10 @@ void main() {
       clean('back to host');
       await t.tap(find.byKey(const Key('ww_back_to_narrator')));
       await t.pump(const Duration(milliseconds: 300));
+      var undoSeen = false;
       for (var i = 0; i < 12 && find.byKey(const Key('ww_skip_talk')).evaluate().isEmpty; i++) {
         clean('night card $i');
+        undoSeen |= find.textContaining('↶ Undo: ').evaluate().isNotEmpty;
         final pick = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('ww_pick_'));
         if (find.byKey(const Key('ww_pretend')).evaluate().isNotEmpty) await t.pump(const Duration(seconds: 9));
         if (pick.evaluate().isNotEmpty) {
@@ -560,6 +562,7 @@ void main() {
         }
         await t.pump(const Duration(milliseconds: 300));
       }
+      expect(undoSeen, isTrue, reason: 'an undo label after a night pick');
       clean('day');
       await t.tap(find.byKey(const Key('ww_notebook')));
       await t.pump(const Duration(milliseconds: 500));
@@ -596,6 +599,7 @@ void main() {
         await t.ensureVisible(pick.first);
         await t.pump();
         await t.tap(pick.first);
+        await t.pump(const Duration(seconds: 1)); // let the list spring back to the shorter card
       } else {
         await t.tap(find.byKey(const Key('ww_next')));
       }
