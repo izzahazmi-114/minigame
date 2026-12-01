@@ -57,6 +57,21 @@ int maxWolves(int players) => (players - 1) ~/ 2;
 
 /// Which roles go in the game.
 class RoleSetup {
+  RoleSetup();
+
+  factory RoleSetup.fromJson(Map<String, Object?> j) => RoleSetup()
+    ..wolves = j['wolves'] as int
+    ..seer = j['seer'] as bool
+    ..doctor = j['doctor'] as bool
+    ..hunter = j['hunter'] as bool
+    ..tanner = j['tanner'] as bool
+    ..godfather = j['godfather'] as bool
+    ..silencer = j['silencer'] as bool
+    ..vigilante = j['vigilante'] as bool
+    ..bodyguard = j['bodyguard'] as bool
+    ..mayor = j['mayor'] as bool
+    ..vigilanteShots = j['vigilanteShots'] as int;
+
   int wolves = 1;
   bool seer = true;
   bool doctor = true;
@@ -70,6 +85,20 @@ class RoleSetup {
 
   /// Shots the Vigilante has for the whole game.
   int vigilanteShots = 1;
+
+  Map<String, Object?> toJson() => {
+    'wolves': wolves,
+    'seer': seer,
+    'doctor': doctor,
+    'hunter': hunter,
+    'tanner': tanner,
+    'godfather': godfather,
+    'silencer': silencer,
+    'vigilante': vigilante,
+    'bodyguard': bodyguard,
+    'mayor': mayor,
+    'vigilanteShots': vigilanteShots,
+  };
 
   /// Special roles on the werewolf (Mafia) team; they count among [wolves].
   List<Role> get wolfSpecials => [if (godfather) Role.godfather, if (silencer) Role.silencer];

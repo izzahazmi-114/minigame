@@ -11,6 +11,7 @@ class WTheme {
     required this.headerEmoji,
     required this.host,
     required this.namesKey,
+    required this.saveKey,
     required this.toggles,
     required this.newSetup,
     required this.titles,
@@ -47,6 +48,9 @@ class WTheme {
   /// The non-player who reads from the phone: 'narrator' or 'host'.
   final String host;
   final String namesKey;
+
+  /// Where an unfinished game is kept.
+  final String saveKey;
 
   /// The role switches shown in setup, in order.
   final List<Role> toggles;
@@ -120,6 +124,7 @@ class WTheme {
     headerEmoji: '🐺',
     host: 'narrator',
     namesKey: 'werewolf_names',
+    saveKey: 'werewolf_game',
     toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor],
     newSetup: _werewolfSetup,
     titles: {},
@@ -188,6 +193,7 @@ class WTheme {
     headerEmoji: '🕴️',
     host: 'host',
     namesKey: 'mafia_names',
+    saveKey: 'mafia_game',
     toggles: [Role.seer, Role.doctor, Role.godfather, Role.silencer, Role.vigilante, Role.bodyguard],
     newSetup: _mafiaSetup,
     titles: {

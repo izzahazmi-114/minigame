@@ -10,6 +10,14 @@ import 'werewolf_theme.dart';
 
 /// Game options that aren't roles.
 class WOptions {
+  WOptions();
+
+  factory WOptions.fromJson(Map<String, Object?> j) => WOptions()
+    ..talkMinutes = j['talkMinutes'] as int
+    ..revealOnDeath = j['revealOnDeath'] as bool
+    ..announceRoles = j['announceRoles'] as bool
+    ..lastWords = j['lastWords'] as int;
+
   int talkMinutes = 3;
   bool revealOnDeath = true;
 
@@ -20,6 +28,13 @@ class WOptions {
   int lastWords = 30;
 
   static const List<int> lastWordsChoices = [0, 15, 30, 60];
+
+  Map<String, Object?> toJson() => {
+    'talkMinutes': talkMinutes,
+    'revealOnDeath': revealOnDeath,
+    'announceRoles': announceRoles,
+    'lastWords': lastWords,
+  };
 }
 
 Future<List<String>> loadWerewolfNames([String key = 'werewolf_names']) async {

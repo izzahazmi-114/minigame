@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
 import 'package:minigame/games/werewolf/werewolf_play.dart';
 import 'package:minigame/games/werewolf/werewolf_save.dart';
@@ -139,6 +140,94 @@ void main() {
       expect(back.step, t.step);
       expect(back.seat, t.seat);
       expect(back.seats, t.seats);
+    }
+  });
+
+  test('setup and options survive json', () {
+    final setup = RoleSetup()
+      ..wolves = 2
+      ..seer = false
+      ..doctor = false
+      ..hunter = true
+      ..tanner = true
+      ..godfather = true
+      ..silencer = true
+      ..vigilante = true
+      ..bodyguard = true
+      ..mayor = true
+      ..vigilanteShots = 3;
+    final back = RoleSetup.fromJson(jsonDecode(jsonEncode(setup.toJson())) as Map<String, Object?>);
+    expect(back.toJson(), setup.toJson());
+    expect(back.wolves, 2);
+    expect(back.seer, isFalse);
+    expect(back.mayor, isTrue);
+    expect(back.vigilanteShots, 3);
+
+    final options = WOptions()
+      ..talkMinutes = 4
+      ..revealOnDeath = false
+      ..announceRoles = true
+      ..lastWords = 15;
+    final o = WOptions.fromJson(jsonDecode(jsonEncode(options.toJson())) as Map<String, Object?>);
+    expect([o.talkMinutes, o.revealOnDeath, o.announceRoles, o.lastWords], [4, false, true, 15]);
+  });
+
+  WSave saveOf(WerewolfGame g, {HostSpot? spot}) => WSave(
+    names: names,
+    roles: g.dealtRoles,
+    setup: RoleSetup()..vigilanteShots = 2,
+    options: WOptions()..revealOnDeath = false,
+    revealing: true,
+    revealIndex: 3,
+    taps: g.taps,
+    spots: const [HostSpot(view: HostView.nightStep, day: 1), HostSpot(view: HostView.closeEyes, day: 1, closing: NightStep.wolves)],
+    spot: spot,
+  );
+
+  test('a save survives storage', () async {
+    SharedPreferences.setMockInitialValues({});
+    final g = WerewolfGame.dealt(names, mafia, vigilanteShots: 2);
+    for (final t in _mafiaTaps.take(5)) {
+      g.apply(t);
+    }
+    const spot = HostSpot(view: HostView.tiePick, day: 2, tied: [1, 3]);
+    final s = saveOf(g, spot: spot);
+    s.setup.vigilanteShots = 2;
+    await saveWerewolfGame(WTheme.mafia.saveKey, s);
+    final loaded = (await loadWerewolfGame('mafia_game'))!;
+    expect(state(loaded.game()), state(s.game()));
+    expect(loaded.names, names);
+    expect(loaded.roles, g.dealtRoles);
+    expect(loaded.spots.map((x) => x.view), s.spots.map((x) => x.view));
+    expect(loaded.spots.last.closing, NightStep.wolves);
+    expect(loaded.spot!.view, HostView.tiePick);
+    expect(loaded.spot!.tied, [1, 3]);
+    expect(loaded.revealing, isTrue);
+    expect(loaded.revealIndex, 3);
+    expect(loaded.options.revealOnDeath, isFalse);
+    await clearWerewolfGame('mafia_game');
+    expect(await loadWerewolfGame('mafia_game'), isNull);
+  });
+
+  test('a save with no spot survives storage', () async {
+    SharedPreferences.setMockInitialValues({});
+    await saveWerewolfGame('werewolf_game', saveOf(WerewolfGame.dealt(names, wolf)));
+    expect((await loadWerewolfGame('werewolf_game'))!.spot, isNull);
+  });
+
+  test('the two games keep their saves apart', () {
+    expect(WTheme.werewolf.saveKey, 'werewolf_game');
+    expect(WTheme.mafia.saveKey, 'mafia_game');
+  });
+
+  test('a broken save is ignored and deleted', () async {
+    final valid = saveOf(WerewolfGame.dealt(names, wolf)).toJson();
+    // Well formed, but fewer roles than players, so the game can't be rebuilt.
+    final unreplayable = jsonEncode({...valid, 'roles': (valid['roles']! as List).take(3).toList()});
+    for (final text in ['not json', '{"version": 99}', unreplayable]) {
+      SharedPreferences.setMockInitialValues({'werewolf_game': text});
+      expect(await loadWerewolfGame('werewolf_game'), isNull, reason: text);
+      expect((await SharedPreferences.getInstance()).containsKey('werewolf_game'), isFalse, reason: text);
     }
   });
 
