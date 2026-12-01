@@ -83,6 +83,7 @@ import '../games/teh_tarik/teh_tarik_game.dart';
 import '../games/tile_rush/tile_rush_game.dart';
 import '../games/turf_grab/turf_grab_game.dart';
 import '../games/ultimate_ttt/ultimate_ttt_game.dart';
+import '../games/imposter_word/imposter_screen.dart';
 import '../games/werewolf/werewolf_screen.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
@@ -1778,6 +1779,21 @@ final List<_Entry> _passPhoneGames = [
       'The Tanner wins only if the village votes them out!',
     ],
     build: (e) => const WerewolfScreen(),
+  ),
+  _Entry(
+    title: 'Imposter Word',
+    subtitle: '3 to 10 players. Everyone gets a secret word, but the imposter\'s is a little different. Find them!',
+    icon: Icons.theater_comedy,
+    colors: const [Color(0xFF00897B), Color(0xFF263238)],
+    scoreKey: 'imposter_word',
+    howToPlay: 'Pass the phone so everyone sees their word, give one clue each, then vote',
+    tips: const [
+      'Hold to see your word, then let go before passing the phone.',
+      'The imposter isn\'t told. If the clues don\'t match your word, it might be you!',
+      'Give clues that are clear but not too obvious.',
+      'Vote someone out each round. Find every imposter to win.',
+    ],
+    build: (e) => const ImposterWordScreen(),
   ),
   _Entry(
     title: 'Kutip Kelapa',

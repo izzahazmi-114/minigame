@@ -13,6 +13,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Play Together'), findsOneWidget);
     expect(find.text('Pass the phone'), findsOneWidget);
+    expect(find.text('Imposter Word'), findsOneWidget);
     expect(find.text('Kutip Kelapa'), findsOneWidget);
     expect(find.text('Hot Potato'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();

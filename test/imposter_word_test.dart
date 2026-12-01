@@ -1,6 +1,10 @@
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/imposter_word/imposter_screen.dart';
+import 'package:minigame/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/imposter_word/imposter_logic.dart';
 import 'package:minigame/games/imposter_word/imposter_words.dart';
 
@@ -213,6 +217,134 @@ void main() {
       g.continueAfterVote();
       expect(g.winner, IWinner.imposters);
       expect(g.points(), {0: 2, 4: 2});
+    });
+  });
+
+  group('Imposter Word setup', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    /// The setup page's own scroll area (not the name box's).
+    final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+
+    Future<void> addName(WidgetTester t, String name) async {
+      if (find.byKey(const Key('iw_name_field')).hitTestable().evaluate().isEmpty) {
+        await t.fling(pageList, const Offset(0, 3000), 3000);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.enterText(find.byKey(const Key('iw_name_field')), name);
+      await t.tap(find.byKey(const Key('iw_add')));
+      await t.pump();
+    }
+
+    Future<void> pumpScreen(WidgetTester t) async {
+      await t.pumpWidget(const MaterialApp(home: ImposterWordScreen()));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      await t.scrollUntilVisible(find.byKey(Key(key)), 300, scrollable: pageList);
+      await t.ensureVisible(find.byKey(Key(key)));
+      await t.pump();
+      await t.tap(find.byKey(Key(key)));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('setup needs 3 to 10 unique names', (t) async {
+      await pumpScreen(t);
+      await addName(t, 'Ali');
+      await addName(t, 'Bob');
+      await tapKey(t, 'iw_start');
+      expect(find.byKey(const Key('iw_problem')), findsOneWidget);
+      expect(find.text('Pass the phone to Ali'), findsNothing);
+
+      await addName(t, '  ');
+      expect(find.text('2 players'), findsOneWidget);
+      await addName(t, ' ali ');
+      expect(find.text('2 players'), findsOneWidget);
+      expect(find.byKey(const Key('iw_name_problem')), findsOneWidget);
+
+      await addName(t, 'Cai');
+      expect(find.text('3 players'), findsOneWidget);
+      await tapKey(t, 'iw_start');
+      expect(find.text('Pass the phone to Ali'), findsOneWidget);
+    });
+
+    testWidgets('names are remembered', (t) async {
+      await pumpScreen(t);
+      for (final n in ['Ali', 'Bob', 'Cai', 'Dee']) {
+        await addName(t, n);
+      }
+      await t.tap(find.byKey(const Key('iw_remove_3')));
+      await t.pump();
+      await tapKey(t, 'iw_start');
+      await t.pumpWidget(Container());
+      await pumpScreen(t);
+      expect(find.text('Ali'), findsOneWidget);
+      expect(find.text('Cai'), findsOneWidget);
+      expect(find.text('Dee'), findsNothing);
+    });
+
+    testWidgets('the imposter count follows the group size', (t) async {
+      await pumpScreen(t);
+      for (final n in ['A1', 'B2', 'C3', 'D4', 'E5', 'F6']) {
+        await addName(t, n);
+      }
+      await t.scrollUntilVisible(find.byKey(const Key('iw_blank_toggle')), 300, scrollable: pageList);
+      expect(find.byKey(const Key('iw_imp_minus')), findsNothing, reason: 'only from 7 players');
+      await addName(t, 'G7');
+      await t.scrollUntilVisible(find.byKey(const Key('iw_imp_minus')), 300, scrollable: pageList);
+      expect(find.text('2 imposters'), findsOneWidget);
+      await tapKey(t, 'iw_imp_minus');
+      expect(find.text('1 imposter'), findsOneWidget);
+      await addName(t, 'H8');
+      await t.scrollUntilVisible(find.byKey(const Key('iw_imp_minus')), 300, scrollable: pageList);
+      expect(find.text('1 imposter'), findsOneWidget, reason: 'the group chose');
+      await tapKey(t, 'iw_imp_plus');
+      expect(find.text('2 imposters'), findsOneWidget);
+
+      await t.fling(pageList, const Offset(0, 3000), 3000);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byKey(const Key('iw_remove_7')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('iw_remove_6')));
+      await t.pump();
+      await t.scrollUntilVisible(find.byKey(const Key('iw_blank_toggle')), 300, scrollable: pageList);
+      expect(find.byKey(const Key('iw_imp_minus')), findsNothing);
+      await tapKey(t, 'iw_start');
+      expect(find.byKey(const Key('iw_problem')), findsNothing);
+      expect(find.text('Pass the phone to A1'), findsOneWidget);
+    });
+
+    testWidgets('the Blank needs 5 players', (t) async {
+      await pumpScreen(t);
+      for (final n in ['A1', 'B2', 'C3', 'D4']) {
+        await addName(t, n);
+      }
+      await t.scrollUntilVisible(find.byKey(const Key('iw_blank_toggle')), 300, scrollable: pageList);
+      expect(t.widget<SwitchListTile>(find.byKey(const Key('iw_blank_toggle'))).onChanged, isNull);
+      await addName(t, 'E5');
+      await t.scrollUntilVisible(find.byKey(const Key('iw_blank_toggle')), 300, scrollable: pageList);
+      expect(t.widget<SwitchListTile>(find.byKey(const Key('iw_blank_toggle'))).onChanged, isNotNull);
+      await t.ensureVisible(find.byKey(const Key('iw_blank_toggle')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('iw_blank_toggle')));
+      await t.pump();
+      expect(t.widget<SwitchListTile>(find.byKey(const Key('iw_blank_toggle'))).value, isTrue);
+
+      await t.fling(pageList, const Offset(0, 3000), 3000);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byKey(const Key('iw_remove_4')));
+      await t.pump();
+      await t.scrollUntilVisible(find.byKey(const Key('iw_blank_toggle')), 300, scrollable: pageList);
+      expect(t.widget<SwitchListTile>(find.byKey(const Key('iw_blank_toggle'))).value, isFalse);
+    });
+
+    testWidgets('the Friends tab lists Imposter Word', (t) async {
+      await t.pumpWidget(const MiniGamesApp());
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Friends'));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Imposter Word'), findsOneWidget);
     });
   });
 }
