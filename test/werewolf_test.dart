@@ -234,6 +234,8 @@ void main() {
 
     Future<void> tapStart(WidgetTester t) async {
       await t.scrollUntilVisible(find.byKey(const Key('ww_start')), 300, scrollable: pageList);
+      await t.ensureVisible(find.byKey(const Key('ww_start')));
+      await t.pump();
       await t.tap(find.byKey(const Key('ww_start')));
       await t.pump(const Duration(milliseconds: 300));
     }
@@ -496,6 +498,8 @@ void main() {
     Future<void> startGame(WidgetTester t) async {
       final start = find.byKey(const Key('ww_start'));
       await t.scrollUntilVisible(start, 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+      await t.ensureVisible(start);
+      await t.pump();
       await t.tap(start);
       await t.pump(const Duration(milliseconds: 300));
     }
@@ -604,6 +608,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       final start = find.byKey(const Key('ww_start'));
       await t.scrollUntilVisible(start, 300, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+      await t.ensureVisible(start);
+      await t.pump();
       await t.tap(start);
       await t.pump(const Duration(milliseconds: 300));
       final reveal = t.widget<WerewolfReveal>(find.byType(WerewolfReveal));

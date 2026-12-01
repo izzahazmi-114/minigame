@@ -1,8 +1,9 @@
 import 'dart:math';
 
 /// The roles, with their original names.
-/// The roles. The last four are used only by Mafia.
-enum Role { werewolf, seer, doctor, hunter, villager, tanner, godfather, silencer, vigilante, bodyguard }
+/// The roles. Godfather, Silencer, Vigilante and Bodyguard are Mafia's;
+/// the Mayor is Werewolf's.
+enum Role { werewolf, seer, doctor, hunter, villager, tanner, godfather, silencer, vigilante, bodyguard, mayor }
 
 enum Team { village, wolves, tanner }
 
@@ -18,6 +19,7 @@ extension RoleInfo on Role {
     Role.silencer => 'Silencer',
     Role.vigilante => 'Vigilante',
     Role.bodyguard => 'Bodyguard',
+    Role.mayor => 'Mayor',
   };
 
   /// What the role does, in one line.
@@ -32,6 +34,7 @@ extension RoleInfo on Role {
     Role.silencer => 'You kill with your team. Each night, choose someone who may not speak the next day.',
     Role.vigilante => 'Each night you may shoot one player. Your shots are limited.',
     Role.bodyguard => 'Each night, guard one player. If they are attacked, you die instead.',
+    Role.mayor => 'Any day, you may reveal yourself. From then on your vote counts as two.',
   };
 
   Team get team => switch (this) {
@@ -63,6 +66,7 @@ class RoleSetup {
   bool silencer = false;
   bool vigilante = false;
   bool bodyguard = false;
+  bool mayor = false;
 
   /// Shots the Vigilante has for the whole game.
   int vigilanteShots = 1;
@@ -78,6 +82,7 @@ class RoleSetup {
     if (tanner) Role.tanner,
     if (vigilante) Role.vigilante,
     if (bodyguard) Role.bodyguard,
+    if (mayor) Role.mayor,
   ];
 
   /// Every role for [players] players: the werewolf team (its specials
@@ -175,6 +180,24 @@ class WerewolfGame {
   int? hunter;
   WPhase _afterHunter = WPhase.day;
   Winner? winner;
+
+  /// The Mayor's seat once they have revealed themselves.
+  int? _mayor;
+
+  /// True when the narrator may reveal the Mayor: by day, alive, not yet.
+  bool get canRevealMayor =>
+      phase == WPhase.day && _mayor == null && players.any((p) => p.role == Role.mayor && p.alive);
+
+  void revealMayor() {
+    if (!canRevealMayor) return;
+    _mayor = players.indexWhere((p) => p.role == Role.mayor);
+  }
+
+  /// The revealed Mayor's seat while they live; their hand counts as two.
+  int? get revealedMayor {
+    final m = _mayor;
+    return m != null && players[m].alive ? m : null;
+  }
 
   /// Every seat on the werewolf (Mafia) team.
   List<int> get wolfSeats => [for (var i = 0; i < players.length; i++) if (players[i].role.team == Team.wolves) i];

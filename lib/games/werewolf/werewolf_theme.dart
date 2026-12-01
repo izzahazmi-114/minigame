@@ -116,7 +116,7 @@ class WTheme {
     headerEmoji: '🐺',
     host: 'narrator',
     namesKey: 'werewolf_names',
-    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner],
+    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor],
     newSetup: _werewolfSetup,
     titles: {},
     powers: {},
@@ -131,6 +131,7 @@ class WTheme {
       Role.silencer: '🤐',
       Role.vigilante: '🔫',
       Role.bodyguard: '🛡️',
+      Role.mayor: '👑',
     },
     art: {
       Role.werewolf: 'assets/werewolf/werewolf.png',

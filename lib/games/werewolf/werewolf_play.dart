@@ -309,6 +309,31 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     ),
   );
 
+  /// The Mayor reveal button, while the Mayor may still reveal.
+  Widget _mayorButton() => !g.canRevealMayor
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton(
+              key: const Key('ww_mayor'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: BorderSide(color: t.highlight.withValues(alpha: 0.7)),
+                textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              onPressed: () {
+                g.revealMayor();
+                Sound.play(Sfx.levelup, volume: 0.6);
+                setState(() {});
+              },
+              child: Text('${t.roleEmoji(Role.mayor)} Mayor reveals'),
+            ),
+          ),
+        );
+
   String _clock(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
@@ -465,6 +490,10 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               t.talkLine,
               hint: 'Day $_day. Everyone can talk now.',
             ),
+            if (g.revealedMayor != null) ...[
+              const SizedBox(height: 14),
+              _say('${_name(g.revealedMayor!)} is the Mayor!'),
+            ],
             const SizedBox(height: 18),
             Text(
               _clock(_talkLeft),
@@ -505,6 +534,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                 ),
               ],
             ),
+            _mayorButton(),
           ],
         );
       case _View.vote:
@@ -514,6 +544,16 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               'Raise your hands: who should be voted out?',
               hint: 'Tap the player with the most hands. A tie means nobody.',
             ),
+            if (g.revealedMayor != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '${t.roleEmoji(Role.mayor)} ${_name(g.revealedMayor!)} is the Mayor: their hand counts as two.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.highlight, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
+            _mayorButton(),
             _picks(g.choices, _vote),
             SizedBox(
               width: double.infinity,
