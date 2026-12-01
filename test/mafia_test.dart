@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
@@ -549,6 +550,23 @@ void main() {
       }
       await t.pump(const Duration(milliseconds: 200));
       expect(t.takeException(), isNull, reason: 'night card $i');
+    }
+  });
+
+  testWidgets('every Mafia card fills its frame with no see-through edges', (t) async {
+    for (final f in Directory('assets/mafia').listSync().whereType<File>()) {
+      final ok = await t.runAsync(() async {
+        final codec = await ui.instantiateImageCodec(f.readAsBytesSync());
+        final img = (await codec.getNextFrame()).image;
+        final data = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        int alpha(int x, int y) => data.getUint8((y * img.width + x) * 4 + 3);
+        final edges = [
+          for (var x = 0; x < img.width; x += 8) ...[alpha(x, 0), alpha(x, img.height - 1)],
+          for (var y = 0; y < img.height; y += 8) ...[alpha(0, y), alpha(img.width - 1, y)],
+        ];
+        return img.width * 2 == img.height && edges.every((a) => a == 255);
+      });
+      expect(ok, isTrue, reason: f.path);
     }
   });
 }
