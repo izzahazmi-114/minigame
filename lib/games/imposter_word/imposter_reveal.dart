@@ -61,8 +61,8 @@ class _ImposterRevealState extends State<ImposterReveal> {
   Widget _wordCard(String? word) {
     return Container(
       width: 280,
-      height: 300,
-      padding: const EdgeInsets.all(20),
+      height: word == null ? null : 300,
+      padding: EdgeInsets.all(word == null ? 16 : 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         gradient: const LinearGradient(
@@ -75,12 +75,16 @@ class _ImposterRevealState extends State<ImposterReveal> {
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            word == null ? '🤫' : 'Your word',
-            style: TextStyle(color: Colors.white70, fontSize: word == null ? 56 : 18, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 14),
+          if (word == null)
+            const RoleArt(role: IRole.blank, height: 220, imageKey: Key('iw_art_blank'))
+          else
+            const Text(
+              'Your word',
+              style: TextStyle(color: Colors.white70, fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          SizedBox(height: word == null ? 10 : 14),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(

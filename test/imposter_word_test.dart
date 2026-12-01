@@ -431,7 +431,10 @@ void main() {
         expect(find.text('Pass the phone to $name'), findsOneWidget);
         await t.tap(find.byKey(const Key('iw_im')));
         await t.pump(const Duration(milliseconds: 500));
-        await hold(t, () => expect(find.text(word), findsOneWidget));
+        await hold(t, () {
+          expect(find.text(word), findsOneWidget);
+          expect(find.byKey(const Key('iw_art_blank')), name == 'E' ? findsOneWidget : findsNothing);
+        });
         await t.tap(find.byKey(const Key('iw_got_it')));
         await t.pump(const Duration(milliseconds: 500));
       }
@@ -571,6 +574,7 @@ void main() {
       await toVote(t, g);
       await tapKey(t, 'iw_pick_4');
       expect(find.text('Blank!'), findsOneWidget);
+      expect(find.byKey(const Key('iw_art_blank')), findsOneWidget);
       await tapKey(t, 'iw_out_next');
       expect(find.textContaining('Nasi'), findsNothing);
       await tapKey(t, 'iw_guess_right');

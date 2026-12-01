@@ -30,7 +30,7 @@ Color roleColor(IRole r) => switch (r) {
   IRole.blank => IColors.blank,
 };
 
-/// The character art for a role; the Blank has none and shows its icon.
+/// The character card for a role (falls back to its icon if missing).
 class RoleArt extends StatelessWidget {
   const RoleArt({super.key, required this.role, this.height = 280, this.imageKey});
 
@@ -39,7 +39,7 @@ class RoleArt extends StatelessWidget {
   final Key? imageKey;
 
   /// The art's width over its height.
-  static const double aspect = 420 / 643;
+  static const double aspect = 420 / 775;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +48,6 @@ class RoleArt extends StatelessWidget {
       width: height * aspect,
       child: Icon(roleIcon(role), size: height * 0.5, color: roleColor(role)),
     );
-    if (role == IRole.blank) return fallback;
     return ClipRRect(
       borderRadius: BorderRadius.circular(height * 0.06),
       child: Image.asset(
