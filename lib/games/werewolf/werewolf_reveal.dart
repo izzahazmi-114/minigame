@@ -8,17 +8,23 @@ import 'werewolf_theme.dart';
 /// The phone goes round once: each player sees their role in secret, only
 /// while pressing and holding.
 class WerewolfReveal extends StatefulWidget {
-  const WerewolfReveal({super.key, required this.game, required this.onDone});
+  const WerewolfReveal({super.key, required this.game, required this.onDone, this.startIndex = 0, this.onProgress});
 
   final WerewolfGame game;
   final VoidCallback onDone;
+
+  /// The player whose turn it is first.
+  final int startIndex;
+
+  /// Called with the next player's index each time one is done.
+  final ValueChanged<int>? onProgress;
 
   @override
   State<WerewolfReveal> createState() => _WerewolfRevealState();
 }
 
 class _WerewolfRevealState extends State<WerewolfReveal> {
-  int _index = 0;
+  late int _index = widget.startIndex;
 
   /// True once the right player has said it's them.
   bool _confirmed = false;
@@ -36,6 +42,7 @@ class _WerewolfRevealState extends State<WerewolfReveal> {
       _holding = false;
       _seen = false;
     });
+    widget.onProgress?.call(_index);
     Sound.play(Sfx.whoosh, volume: 0.5);
   }
 

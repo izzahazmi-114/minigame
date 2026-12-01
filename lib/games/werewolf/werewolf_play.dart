@@ -74,6 +74,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   @override
   void initState() {
     super.initState();
+    assert(widget.spots.length == widget.game.taps.length);
     _restore(widget.spot ?? HostSpot(view: widget.options.announceRoles ? HostView.announce : HostView.nightIntro, day: 1));
     _startTimers();
     Sound.play(Sfx.wind, volume: 0.5);
@@ -148,16 +149,18 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       if (_wordsLeft == 0) {
         _timer?.cancel();
         _view = HostView.voted;
-        _progress();
       }
     });
   }
 
+  /// Runs [each] every second; reports progress when it changes the view.
   void _tick(void Function() each) {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
+      final view = _view;
       setState(each);
+      if (_view != view) _progress();
     });
   }
 
@@ -177,7 +180,6 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
         _timer?.cancel();
         Sound.play(Sfx.ding);
         _view = HostView.vote;
-        _progress();
       }
     });
   }
@@ -965,20 +967,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     );
   }
 
-  bool get _isDay =>
-      const {
-        HostView.wake,
-        HostView.news,
-        HostView.talk,
-        HostView.vote,
-        HostView.voted,
-        HostView.tiePick,
-        HostView.revote,
-        HostView.lastWords,
-        HostView.hunter,
-        HostView.shot,
-      }.contains(_view) ||
-      (_view == HostView.over);
+  bool get _isDay => _view.isDay;
 
   @override
   Widget build(BuildContext context) {

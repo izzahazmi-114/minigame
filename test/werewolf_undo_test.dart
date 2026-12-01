@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
 import 'package:minigame/games/werewolf/werewolf_play.dart';
 import 'package:minigame/games/werewolf/werewolf_save.dart';
+import 'package:minigame/games/werewolf/werewolf_screen.dart';
 import 'package:minigame/games/werewolf/werewolf_setup.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 
@@ -393,6 +394,231 @@ void main() {
       expect(taps.last, 7);
       await tapKey(t, 'ww_undo');
       expect(taps.last, 6);
+    });
+
+    testWidgets('undo a mayor reveal restarts the talk timer', (t) async {
+      await pumpPlay(t, roles: const [Role.werewolf, Role.seer, Role.doctor, Role.mayor, v]);
+      await tapAll(t, quietNight);
+      final timer = find.byKey(const Key('ww_timer'));
+      await t.pump(const Duration(seconds: 5));
+      await tapKey(t, 'ww_mayor');
+      await t.pump(const Duration(seconds: 5));
+      expect(t.widget<Text>(timer).data, '2:50');
+      await tapKey(t, 'ww_undo');
+      expect(t.widget<Text>(timer).data, '3:00');
+    });
+  });
+
+  group('Resume on the game screen', () {
+    setUp(() => SharedPreferences.setMockInitialValues({'werewolf_names': ['Ali', 'Bob', 'Cai', 'Dee', 'Eve']}));
+
+    const w = WTheme.werewolf;
+    final resume = find.byKey(const Key('ww_resume'));
+    final undo = find.byKey(const Key('ww_undo'));
+    final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+
+    Future<void> pumpScreen(WidgetTester t, {WTheme theme = w}) async {
+      await t.pumpWidget(MaterialApp(home: WerewolfScreen(theme: theme)));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    /// Closes the app and opens the game again.
+    Future<void> reopen(WidgetTester t) async {
+      await t.pumpWidget(Container());
+      await pumpScreen(t);
+    }
+
+    /// Opens the game as its own page, so Quit can leave it.
+    Future<void> openPage(WidgetTester t) async {
+      await t.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (ctx) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const WerewolfScreen())),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> pressBack(WidgetTester t) async {
+      await t.binding.handlePopRoute();
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: pageList);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> tapStart(WidgetTester t) async {
+      await t.scrollUntilVisible(find.byKey(const Key('ww_start')), 300, scrollable: pageList);
+      await tapKey(t, 'ww_start');
+    }
+
+    /// The first [count] players look at their roles.
+    Future<void> reveal(WidgetTester t, int count) async {
+      for (var i = 0; i < count; i++) {
+        await t.tap(find.byKey(const Key('ww_im')));
+        await t.pump();
+        final g = await t.startGesture(t.getCenter(find.byKey(const Key('ww_hold'))));
+        await t.pump();
+        await g.up();
+        await t.pump();
+        await t.tap(find.byKey(const Key('ww_got_it')));
+        await t.pump();
+      }
+    }
+
+    /// Starts a game and hands the phone back to the narrator.
+    Future<void> startPlaying(WidgetTester t) async {
+      await tapStart(t);
+      await reveal(t, 5);
+      await tapKey(t, 'ww_back_to_narrator');
+    }
+
+    /// The game as dealt (the roles never change).
+    WerewolfGame dealt(WidgetTester t) => t.widget<WerewolfPlay>(find.byType(WerewolfPlay)).game;
+
+    /// Plays on, every night pick on the same villager so nobody dies, until
+    /// [done] or [picks] picks.
+    Future<void> playUntil(WidgetTester t, {Finder? done, int? picks}) async {
+      final x = dealt(t).players.indexWhere((p) => p.role == Role.villager);
+      var n = 0;
+      while (n != picks && (done == null || done.evaluate().isEmpty)) {
+        if (find.byKey(Key('ww_pick_$x')).evaluate().isNotEmpty) {
+          await tapKey(t, 'ww_pick_$x');
+          n++;
+        } else {
+          await tapKey(t, 'ww_next');
+        }
+      }
+    }
+
+    /// What the narrator's screen says.
+    List<String?> screen(WidgetTester t) =>
+        [for (final x in t.widgetList<Text>(find.descendant(of: find.byType(WerewolfPlay), matching: find.byType(Text)))) x.data];
+
+    testWidgets('resume where the host left off', (t) async {
+      await pumpScreen(t);
+      expect(resume, findsNothing);
+      await startPlaying(t);
+      await playUntil(t, picks: 2);
+      final before = screen(t);
+      await reopen(t);
+      expect(find.text('Unfinished game · Night 1 · 5 players'), findsOneWidget);
+      await tapKey(t, 'ww_continue');
+      expect(screen(t), before);
+      expect(undo, findsOneWidget);
+      await tapKey(t, 'ww_undo');
+      expect(screen(t), isNot(before));
+      expect(find.byKey(Key('ww_pick_${dealt(t).players.indexWhere((p) => p.role == Role.villager)}')), findsOneWidget);
+    });
+
+    testWidgets('resume in the middle of the reveal', (t) async {
+      await pumpScreen(t);
+      await tapStart(t);
+      await reveal(t, 2);
+      await reopen(t);
+      expect(find.text('Unfinished game · Roles being dealt · 5 players'), findsOneWidget);
+      await tapKey(t, 'ww_continue');
+      expect(find.text('Pass the phone to Cai'), findsOneWidget);
+    });
+
+    testWidgets('resume on the talk screen restarts the timer', (t) async {
+      await pumpScreen(t);
+      await startPlaying(t);
+      final timer = find.byKey(const Key('ww_timer'));
+      await playUntil(t, done: timer);
+      await t.pump(const Duration(seconds: 10));
+      expect(t.widget<Text>(timer).data, '2:50');
+      await reopen(t);
+      expect(find.text('Unfinished game · Day 1 · 5 players'), findsOneWidget);
+      await tapKey(t, 'ww_continue');
+      expect(t.widget<Text>(timer).data, '3:00');
+    });
+
+    testWidgets('undo keeps the place inside the full screen', (t) async {
+      await pumpScreen(t);
+      await startPlaying(t);
+      await playUntil(t, picks: 1);
+      await tapKey(t, 'ww_next');
+      expect(find.text('"${w.stepLine(NightStep.wolves)}"'), findsNothing);
+      await tapKey(t, 'ww_undo');
+      expect(find.text('"${w.stepLine(NightStep.wolves)}"'), findsOneWidget);
+    });
+
+    testWidgets('undo from game over makes back ask again', (t) async {
+      await pumpScreen(t);
+      await startPlaying(t);
+      final wolf = dealt(t).players.indexWhere((p) => p.role == Role.werewolf);
+      await playUntil(t, done: find.byKey(const Key('ww_skip_talk')));
+      for (final k in ['ww_skip_talk', 'ww_pick_$wolf', 'ww_words_skip', 'ww_next']) {
+        await tapKey(t, k);
+      }
+      expect(find.byKey(const Key('ww_play_again')), findsOneWidget);
+      await tapKey(t, 'ww_undo');
+      await pressBack(t);
+      expect(find.text('Quit this game?'), findsOneWidget);
+    });
+
+    testWidgets('leaving a finished game deletes the save', (t) async {
+      await openPage(t);
+      await startPlaying(t);
+      final wolf = dealt(t).players.indexWhere((p) => p.role == Role.werewolf);
+      await playUntil(t, done: find.byKey(const Key('ww_skip_talk')));
+      for (final k in ['ww_skip_talk', 'ww_pick_$wolf', 'ww_words_skip', 'ww_next']) {
+        await tapKey(t, k);
+      }
+      await pressBack(t);
+      await t.pumpAndSettle();
+      expect(find.byType(WerewolfScreen), findsNothing);
+      await reopen(t);
+      expect(resume, findsNothing);
+    });
+
+    testWidgets('quit deletes the save', (t) async {
+      await openPage(t);
+      await tapStart(t);
+      await reveal(t, 1);
+      await pressBack(t);
+      expect(find.text("Everyone will lose their roles and the game can't be continued."), findsOneWidget);
+      await t.tap(find.text('Quit'));
+      await t.pumpAndSettle();
+      expect(find.byType(WerewolfScreen), findsNothing);
+      await reopen(t);
+      expect(resume, findsNothing);
+    });
+
+    testWidgets('start new deletes the save', (t) async {
+      await pumpScreen(t);
+      await tapStart(t);
+      await reveal(t, 1);
+      await reopen(t);
+      expect(resume, findsOneWidget);
+      await tapKey(t, 'ww_start_new');
+      expect(resume, findsNothing);
+      expect(find.byType(WerewolfSetup), findsOneWidget);
+      await reopen(t);
+      expect(resume, findsNothing);
+    });
+
+    testWidgets('Mafia has its own save', (t) async {
+      await pumpScreen(t);
+      await tapStart(t);
+      await t.pumpWidget(Container());
+      await pumpScreen(t, theme: WTheme.mafia);
+      expect(resume, findsNothing);
+      await reopen(t);
+      expect(resume, findsOneWidget);
     });
   });
 }

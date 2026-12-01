@@ -22,7 +22,22 @@ enum HostView {
   revote,
   lastWords,
   voted,
-  over,
+  over;
+
+  /// Shown in daylight.
+  bool get isDay => const {
+    wake,
+    news,
+    talk,
+    vote,
+    voted,
+    tiePick,
+    revote,
+    lastWords,
+    hunter,
+    shot,
+    over,
+  }.contains(this);
 }
 
 /// Everything the host's screen needs, besides the game, to show a screen
