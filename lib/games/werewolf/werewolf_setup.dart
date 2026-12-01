@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -83,9 +85,12 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     super.dispose();
   }
 
+  /// Until the host picks a count, it follows the group size, leaving room
+  /// for the werewolf team's special roles.
   void _followWolves() {
     if (_wolvesChosen) return;
-    _setup.wolves = defaultWolves(_names.length.clamp(minPlayers, maxPlayers));
+    final n = _names.length.clamp(minPlayers, maxPlayers);
+    _setup.wolves = max(defaultWolves(n), _setup.wolfSpecials.length).clamp(1, maxWolves(n));
   }
 
   void _add() {
@@ -119,7 +124,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
   }
 
   void _start() {
-    final problem = _setup.problem(_names.length);
+    final problem = _setup.problem(_names.length, one: _theme.teamOne, many: _theme.teamMany);
     if (problem != null) {
       setState(() => _problem = problem);
       Sound.play(Sfx.error, volume: 0.6);
@@ -199,8 +204,10 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
         _setup.tanner = on;
       case Role.godfather:
         _setup.godfather = on;
+        _followWolves();
       case Role.silencer:
         _setup.silencer = on;
+        _followWolves();
       case Role.vigilante:
         _setup.vigilante = on;
       case Role.bodyguard:

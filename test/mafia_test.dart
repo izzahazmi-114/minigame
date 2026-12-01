@@ -277,6 +277,62 @@ void main() {
       expect(prefs.getStringList('werewolf_names'), isNull);
     });
 
+    Future<void> addNames(WidgetTester t, List<String> names) async {
+      for (final n in names) {
+        if (find.byKey(const Key('ww_name_field')).hitTestable().evaluate().isEmpty) {
+          await t.fling(pageList, const Offset(0, 3000), 3000);
+          await t.pump(const Duration(seconds: 1));
+        }
+        await t.enterText(find.byKey(const Key('ww_name_field')), n);
+        await t.tap(find.byKey(const Key('ww_add')));
+        await t.pump();
+      }
+    }
+
+    testWidgets('setup problems use Mafia words', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      await addNames(t, ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7']);
+      await show(t, 'ww_wolves_plus');
+      await t.tap(find.byKey(const Key('ww_wolves_plus')));
+      await t.pump();
+      expect(find.text('3 Mafia members'), findsOneWidget);
+      await t.fling(pageList, const Offset(0, 3000), 3000);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byKey(const Key('ww_remove_6')));
+      await t.pump();
+      await show(t, 'ww_start');
+      await t.tap(find.byKey(const Key('ww_start')));
+      await t.pump();
+      final problem = t.widget<Text>(find.byKey(const Key('ww_problem'))).data!;
+      expect(problem, contains('Mafia'));
+      expect(problem.toLowerCase(), isNot(contains('wolf')));
+    });
+
+    testWidgets('the Mafia count keeps room for the Godfather and Silencer', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      await addNames(t, ['A1', 'B2', 'C3', 'D4', 'E5', 'F6']);
+      for (final k in ['ww_toggle_godfather', 'ww_toggle_silencer']) {
+        await show(t, k);
+        await t.tap(find.byKey(Key(k)));
+        await t.pump();
+      }
+      await show(t, 'ww_wolves_plus');
+      expect(find.text('2 Mafia members'), findsOneWidget, reason: 'room for both specials');
+      await addNames(t, ['G7']);
+      await t.fling(pageList, const Offset(0, 3000), 3000);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byKey(const Key('ww_remove_6')));
+      await t.pump();
+      await show(t, 'ww_wolves_plus');
+      expect(find.text('2 Mafia members'), findsOneWidget);
+      await show(t, 'ww_start');
+      await t.tap(find.byKey(const Key('ww_start')));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('ww_problem')), findsNothing);
+    });
+
     test('the mafia theme uses Mafia words and the Civilian card', () {
       const m = WTheme.mafia;
       expect(m.title, 'Mafia');

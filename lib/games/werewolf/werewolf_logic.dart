@@ -90,12 +90,14 @@ class RoleSetup {
   ];
 
   /// Why these roles can't be played with [players] players, or null.
-  String? problem(int players) {
+  /// [one] and [many] name the werewolf team in the game's own words.
+  String? problem(int players, {String one = 'werewolf', String many = 'werewolves'}) {
     if (players < minPlayers) return 'You need at least $minPlayers players.';
     if (players > maxPlayers) return 'At most $maxPlayers players can play.';
-    if (wolves < 1) return 'There must be at least 1 werewolf.';
-    if (wolves > maxWolves(players)) return 'Too many werewolves: at most ${maxWolves(players)} for $players players.';
-    if (wolfSpecials.length > wolves) return 'The Mafia team is too small for the roles switched on.';
+    if (wolves < 1) return 'There must be at least 1 $one.';
+    final most = maxWolves(players);
+    if (wolves > most) return 'Too many $many: at most $most for $players players.';
+    if (wolfSpecials.length > wolves) return 'Too few $many for the roles switched on.';
     if (wolves + specials.length > players) return 'Too many roles for $players players. Switch some off.';
     return null;
   }
