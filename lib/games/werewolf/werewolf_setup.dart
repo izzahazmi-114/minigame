@@ -85,12 +85,19 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     super.dispose();
   }
 
-  /// Until the host picks a count, it follows the group size, leaving room
-  /// for the werewolf team's special roles.
-  void _followWolves() {
-    if (_wolvesChosen) return;
+  /// The smallest werewolf team: room for its special roles plus one plain
+  /// member (Mafia), as long as the team stays under half the players.
+  int get _fewestWolves {
     final n = _names.length.clamp(minPlayers, maxPlayers);
-    _setup.wolves = max(defaultWolves(n), _setup.wolfSpecials.length).clamp(1, maxWolves(n));
+    return min(_setup.wolfSpecials.length + 1, maxWolves(n));
+  }
+
+  /// Until the host picks a count, it follows the group size; it never drops
+  /// below [_fewestWolves].
+  void _followWolves() {
+    final n = _names.length.clamp(minPlayers, maxPlayers);
+    if (!_wolvesChosen) _setup.wolves = defaultWolves(n);
+    _setup.wolves = max(_setup.wolves, _fewestWolves).clamp(1, maxWolves(n));
   }
 
   void _add() {
@@ -369,7 +376,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
             _theme.teamCount(wolves),
             minus: const Key('ww_wolves_minus'),
             plus: const Key('ww_wolves_plus'),
-            onMinus: wolves > 1
+            onMinus: wolves > _fewestWolves
                 ? () => setState(() {
                     _setup.wolves--;
                     _wolvesChosen = true;

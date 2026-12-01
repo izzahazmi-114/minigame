@@ -51,6 +51,10 @@ Civilians. The host may add the Godfather, Silencer, Vigilante and Bodyguard.
 **Counts.** Mafia team size follows Werewolf's default (1 for 5–6, 2 for
 7–9, 3 for 10–12; host can change it, fewer than half the players). The
 Godfather and Silencer are part of that count; the rest are plain Mafia.
+Switching on the Godfather or Silencer always leaves room for at least one
+plain Mafia (user's choice), as long as the team stays under half the
+players; the count never drops below that, and it shrinks to fit when
+players are removed.
 Town specials fill seats, everyone else is a Civilian. Start is blocked if
 the roles don't fit.
 

@@ -304,10 +304,9 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       await t.tap(find.byKey(const Key('ww_remove_6')));
       await t.pump();
-      await show(t, 'ww_start');
-      await t.tap(find.byKey(const Key('ww_start')));
-      await t.pump();
-      final problem = t.widget<Text>(find.byKey(const Key('ww_problem'))).data!;
+      await show(t, 'ww_wolves_minus');
+      expect(find.text('2 Mafia members'), findsOneWidget, reason: 'kept under half the players');
+      final problem = (RoleSetup()..wolves = 3).problem(6, one: WTheme.mafia.teamOne, many: WTheme.mafia.teamMany)!;
       expect(problem, contains('Mafia'));
       expect(problem.toLowerCase(), isNot(contains('wolf')));
     });
@@ -334,6 +333,37 @@ void main() {
       await t.tap(find.byKey(const Key('ww_start')));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('ww_problem')), findsNothing);
+    });
+
+    testWidgets('special Mafia roles always leave room for a plain Mafia', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      await addNames(t, ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'H8', 'I9']);
+      for (final k in ['ww_toggle_godfather', 'ww_toggle_silencer', 'ww_toggle_vigilante', 'ww_toggle_bodyguard']) {
+        await show(t, k);
+        await t.tap(find.byKey(Key(k)));
+        await t.pump();
+      }
+      await show(t, 'ww_wolves_minus');
+      expect(find.text('3 Mafia members'), findsOneWidget);
+      expect(t.widget<IconButton>(find.byKey(const Key('ww_wolves_minus'))).onPressed, isNull, reason: 'cannot squeeze out the plain Mafia');
+      await t.tap(find.byKey(const Key('ww_toggle_silencer')));
+      await t.pump();
+      await show(t, 'ww_wolves_minus');
+      expect(find.text('2 Mafia members'), findsOneWidget, reason: 'Godfather + Mafia');
+    });
+
+    testWidgets('a small group still fits both Mafia specials', (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      await addNames(t, ['A1', 'B2', 'C3', 'D4', 'E5']);
+      for (final k in ['ww_toggle_godfather', 'ww_toggle_silencer']) {
+        await show(t, k);
+        await t.tap(find.byKey(Key(k)));
+        await t.pump();
+      }
+      await show(t, 'ww_wolves_minus');
+      expect(find.text('2 Mafia members'), findsOneWidget, reason: 'fewer than half of 5');
     });
 
     test('the mafia theme uses Mafia words and the Civilian card', () {
