@@ -7,9 +7,12 @@ import 'imposter_style.dart';
 /// The phone goes round once: each player sees their word in secret, only
 /// while pressing and holding. Nobody is told their role.
 class ImposterReveal extends StatefulWidget {
-  const ImposterReveal({super.key, required this.game, required this.onDone});
+  const ImposterReveal({super.key, required this.game, required this.onDone, this.showRoles = false});
 
   final ImposterGame game;
+
+  /// Also shows each player their role card (the "Imposter knows" option).
+  final bool showRoles;
   final VoidCallback onDone;
 
   @override
@@ -99,6 +102,49 @@ class _ImposterRevealState extends State<ImposterReveal> {
     );
   }
 
+  /// The role card with the word under it, for the "Imposter knows" option.
+  Widget _roleCard(IRole role, String word) {
+    final c = roleColor(role);
+    return Container(
+      width: 280,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c, Color.lerp(c, Colors.black, 0.55)!],
+        ),
+        border: Border.all(color: IColors.cream, width: 3),
+        boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 24, offset: Offset(0, 10))],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RoleArt(role: role, height: 220, imageKey: Key('iw_art_${role.name}')),
+          const SizedBox(height: 10),
+          Text(
+            role == IRole.imposter ? 'You are the imposter' : 'You are a civilian',
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            role == IRole.imposter ? 'Your word is a little different. Blend in!' : 'Your word',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              word,
+              style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _cover() => Container(
     width: 260,
     height: 300,
@@ -182,7 +228,13 @@ class _ImposterRevealState extends State<ImposterReveal> {
               onPointerCancel: (_) => _hold(false),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 340, minWidth: double.infinity),
-                child: Center(child: _holding ? _wordCard(g.wordOf(_index)) : _cover()),
+                child: Center(
+                  child: !_holding
+                      ? _cover()
+                      : widget.showRoles && g.players[_index].role != IRole.blank
+                      ? _roleCard(g.players[_index].role, g.wordOf(_index)!)
+                      : _wordCard(g.wordOf(_index)),
+                ),
               ),
             ),
             const SizedBox(height: 14),

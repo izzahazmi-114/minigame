@@ -1789,7 +1789,7 @@ final List<_Entry> _passPhoneGames = [
     howToPlay: 'Pass the phone so everyone sees their word, give one clue each, then vote',
     tips: const [
       'Hold to see your word, then let go before passing the phone.',
-      'The imposter isn\'t told. If the clues don\'t match your word, it might be you!',
+      'The imposter isn\'t told (unless you switch on Imposter knows). If the clues don\'t match your word, it might be you!',
       'Give clues that are clear but not too obvious.',
       'Vote someone out each round. Find every imposter to win.',
     ],

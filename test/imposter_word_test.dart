@@ -369,6 +369,20 @@ void main() {
       expect(setup.imposters, 1);
     });
 
+    testWidgets('Imposter knows is off until switched on', (t) async {
+      final setup = IpSetup();
+      expect(setup.imposterKnows, isFalse);
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: ImposterSetup(onStart: (_, _) {}, setup: setup))));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.scrollUntilVisible(find.byKey(const Key('iw_knows_toggle')), 300, scrollable: pageList);
+      await t.ensureVisible(find.byKey(const Key('iw_knows_toggle')));
+      await t.pump();
+      expect(t.widget<SwitchListTile>(find.byKey(const Key('iw_knows_toggle'))).value, isFalse);
+      await t.tap(find.byKey(const Key('iw_knows_toggle')));
+      await t.pump();
+      expect(setup.imposterKnows, isTrue);
+    });
+
     testWidgets('the Friends tab lists Imposter Word', (t) async {
       await t.pumpWidget(const MiniGamesApp());
       await t.pump(const Duration(seconds: 1));
@@ -426,6 +440,33 @@ void main() {
       expect(done, isTrue);
     });
   
+    testWidgets('with Imposter knows on, players see their role card with their word', (t) async {
+      final g = ImposterGame.dealt(
+        const ['A', 'B', 'C'],
+        const [IRole.imposter, IRole.civilian, IRole.civilian],
+        civilianWord: 'Nasi Lemak',
+        imposterWord: 'Nasi Kerabu',
+      );
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: ImposterReveal(game: g, showRoles: true, onDone: () {}))));
+      await t.tap(find.byKey(const Key('iw_im')));
+      await t.pump(const Duration(milliseconds: 500));
+      await hold(t, () {
+        expect(find.byKey(const Key('iw_art_imposter')), findsOneWidget);
+        expect(find.text('You are the imposter'), findsOneWidget);
+        expect(find.text('Nasi Kerabu'), findsOneWidget);
+      });
+      expect(find.byKey(const Key('iw_art_imposter')), findsNothing, reason: 'hidden after letting go');
+      await t.tap(find.byKey(const Key('iw_got_it')));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.byKey(const Key('iw_im')));
+      await t.pump(const Duration(milliseconds: 500));
+      await hold(t, () {
+        expect(find.byKey(const Key('iw_art_civilian')), findsOneWidget);
+        expect(find.text('You are a civilian'), findsOneWidget);
+        expect(find.text('Nasi Lemak'), findsOneWidget);
+      });
+    });
+
     testWidgets('a double tap on Got it does not confirm the next player', (t) async {
       final g = ImposterGame.dealt(
         const ['A', 'B', 'C'],
@@ -652,6 +693,16 @@ void main() {
     await t.pump();
     expect(t.takeException(), isNull);
     await gesture.up();
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: ImposterReveal(key: UniqueKey(), game: g, showRoles: true, onDone: () {})),
+    ));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byKey(const Key('iw_im')));
+    await t.pump(const Duration(milliseconds: 500));
+    final roleHold = await t.startGesture(t.getCenter(find.byKey(const Key('iw_hold'))));
+    await t.pump();
+    expect(t.takeException(), isNull, reason: 'role card');
+    await roleHold.up();
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
         body: ImposterPlay(game: g, setup: IpSetup(), scores: {}, onPlayAgain: () {}, onNewPlayers: () {}),

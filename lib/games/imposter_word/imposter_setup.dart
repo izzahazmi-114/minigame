@@ -312,6 +312,17 @@ class _ImposterSetupState extends State<ImposterSetup> {
               style: const TextStyle(color: Colors.white70, fontSize: 15),
             ),
           SwitchListTile(
+            key: const Key('iw_knows_toggle'),
+            contentPadding: EdgeInsets.zero,
+            value: _setup.imposterKnows,
+            onChanged: (v) => setState(() => _setup.imposterKnows = v),
+            title: Text('Imposter knows', style: white),
+            subtitle: const Text(
+              'Everyone sees if they are a civilian or the imposter. The imposter still gets the other word.',
+              style: TextStyle(color: Colors.white60, fontSize: 13),
+            ),
+          ),
+          SwitchListTile(
             key: const Key('iw_blank_toggle'),
             contentPadding: EdgeInsets.zero,
             value: _setup.blank,

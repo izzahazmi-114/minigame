@@ -71,6 +71,7 @@ class _ImposterWordScreenState extends State<ImposterWordScreen> {
       _Stage.reveal => ImposterReveal(
         key: ObjectKey(_game),
         game: _game!,
+        showRoles: _setup!.imposterKnows,
         onDone: () => setState(() => _stage = _Stage.play),
       ),
       _Stage.play => ImposterPlay(

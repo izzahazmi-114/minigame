@@ -51,6 +51,9 @@ plays and the phone runs the turns.
 - **Imposter**: gets the other word of the pair. Not told they are the
   imposter. With 2 imposters, both get the same imposter word.
 - **Blank** (optional, off by default): sees "You have no word" and knows it.
+- **Imposter knows** (setup option, off by default): each player also sees
+  their role card (Civilian or Imposter art) with their word. The imposter
+  still gets the other word; two imposters are not told about each other.
 
 **Counts.** Imposters: 1 for 3–6 players; for 7–10 the setup can set 1 or 2
 (default 2). Blank toggle allowed from 5 players (with 4, civilians and

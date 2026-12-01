@@ -33,6 +33,9 @@ class IpSetup {
   Set<Pack> packs = {...Pack.values};
   int talkMinutes = 2;
 
+  /// When on, each player is told their role along with their word.
+  bool imposterKnows = false;
+
   /// Why this setup can't be played with [players] players, or null.
   String? problem(int players) {
     if (players < minPlayers) return 'You need at least $minPlayers players.';
