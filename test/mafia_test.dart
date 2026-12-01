@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -616,6 +617,28 @@ void main() {
         return img.width * 2 == img.height && edges.every((a) => a == 255);
       });
       expect(ok, isTrue, reason: f.path);
+    }
+  });
+
+  test('Mafia text is readable on every background', () {
+    double lum(Color c) {
+      double ch(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+      return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+    }
+
+    double contrast(Color a, Color b) {
+      final x = lum(a), y = lum(b);
+      return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+    }
+
+    const m = WTheme.mafia;
+    for (final bg in [...m.daySky, ...m.nightSky]) {
+      expect(contrast(Colors.white, bg), greaterThanOrEqualTo(4.5), reason: 'white on $bg');
+    }
+    for (final team in [Team.wolves, Team.village]) {
+      for (final bg in [m.sheet, m.nightSky.last, m.daySky.first]) {
+        expect(contrast(m.teamTextColor(team), bg), greaterThanOrEqualTo(4.5), reason: '$team on $bg');
+      }
     }
   });
 }

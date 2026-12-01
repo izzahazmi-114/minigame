@@ -14,7 +14,7 @@ second text colour scheme across every shared screen.
 
 **Changes (Mafia theme only):**
 - Day sky `#37474F → #263238 → #15191C`.
-- Team text colours: Mafia team `#FF8A80`, town `#A5D6A7` (Werewolf keeps
+- Team text colours: Mafia team `#FFABA5`, town `#A5D6A7` (Werewolf keeps
   its current team colours).
 - Notebook sheet background from the theme: Mafia `#1A1014`, Werewolf
   keeps `#14183A`.

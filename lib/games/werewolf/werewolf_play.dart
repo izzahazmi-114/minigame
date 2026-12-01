@@ -168,7 +168,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF14183A),
+      backgroundColor: theme.sheet,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => WThemeScope(
         theme: theme,
@@ -198,7 +198,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(p.name, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, decoration: p.alive ? null : TextDecoration.lineThrough)),
-                            Text(t.roleTitle(p.role), style: TextStyle(color: teamColor(p.role.team), fontSize: 15, fontWeight: FontWeight.w800)),
+                            Text(t.roleTitle(p.role), style: TextStyle(color: t.teamTextColor(p.role.team), fontSize: 15, fontWeight: FontWeight.w800)),
                           ],
                         ),
                       ),
@@ -381,7 +381,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             Text(
               wolf ? t.checkYes : t.checkNo,
               style: TextStyle(
-                color: wolf ? t.accent : WColors.village,
+                color: wolf ? (t.teamText[Team.wolves] ?? t.accent) : t.teamTextColor(Team.village),
                 fontSize: 28,
                 fontWeight: FontWeight.w900,
               ),
@@ -558,8 +558,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     final w = g.winner!;
     final tanner = g.players.where((p) => p.role == Role.tanner).firstOrNull;
     final (emoji, line, color) = switch (w) {
-      Winner.village => ('🎉', t.winVillage, WColors.village),
-      Winner.wolves => (t.roleEmoji(Role.werewolf), t.winWolves, t.accent),
+      Winner.village => ('🎉', t.winVillage, t.teamTextColor(Team.village)),
+      Winner.wolves => (t.roleEmoji(Role.werewolf), t.winWolves, t.teamText[Team.wolves] ?? t.accent),
       Winner.tanner => (
         '😵',
         '${tanner?.name ?? 'The Tanner'} the Tanner wins!',
@@ -605,7 +605,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                 Text(
                   t.roleTitle(p.role),
                   style: TextStyle(
-                    color: teamColor(p.role.team),
+                    color: t.teamTextColor(p.role.team),
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),

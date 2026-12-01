@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'werewolf_logic.dart';
+import 'werewolf_style.dart';
 
 /// Every word, picture and colour a hidden-role game shows, so the same
 /// engine and screens can be Werewolf or Mafia.
@@ -35,6 +36,8 @@ class WTheme {
     required this.accent,
     required this.city,
     this.artAspect = 210 / 374,
+    this.teamText = const {},
+    this.sheet = const Color(0xFF14183A),
   });
 
   final String title;
@@ -85,6 +88,14 @@ class WTheme {
 
   /// The card pictures' width over their height.
   final double artAspect;
+
+  /// Team colours for text; a team not listed uses its card colour.
+  final Map<Team, Color> teamText;
+
+  /// The host's notebook background.
+  final Color sheet;
+
+  Color teamTextColor(Team t) => teamText[t] ?? teamColor(t);
 
   String get hostTitle => host[0].toUpperCase() + host.substring(1);
 
@@ -215,6 +226,8 @@ class WTheme {
       Role.villager: 'assets/mafia/villager.png',
     },
     artAspect: 0.5,
+    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7)},
+    sheet: Color(0xFF1A1014),
     teams: {Team.village: 'Town team', Team.wolves: 'Mafia team', Team.tanner: 'On your own'},
     teamOne: 'Mafia member',
     teamMany: 'Mafia members',
@@ -243,7 +256,7 @@ class WTheme {
     packIntro: 'Your Mafia family: ',
     packAlone: 'You are the only Mafia member.',
     nightSky: [Color(0xFF0B0B0F), Color(0xFF1A1014), Color(0xFF3A0F14)],
-    daySky: [Color(0xFFB0BEC5), Color(0xFF78909C), Color(0xFF37474F)],
+    daySky: [Color(0xFF37474F), Color(0xFF263238), Color(0xFF15191C)],
     highlight: Color(0xFFFFD54F),
     accent: Color(0xFFC62828),
     city: true,
