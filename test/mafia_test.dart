@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
 import 'package:minigame/games/werewolf/werewolf_play.dart';
@@ -340,8 +342,13 @@ void main() {
         [Role.werewolf, Role.godfather, Role.silencer, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard, Role.villager].map(m.roleTitle),
         ['Mafia', 'Godfather', 'Silencer', 'Detective', 'Doctor', 'Vigilante', 'Bodyguard', 'Civilian'],
       );
-      expect(m.roleArt(Role.villager), 'assets/imposter_word/civilian.png');
-      expect(m.roleArt(Role.werewolf), isNull);
+      for (final r in m.toggles.followedBy(const [Role.werewolf, Role.villager])) {
+        final art = m.roleArt(r);
+        expect(art, 'assets/mafia/${r.name}.png');
+        expect(File(art!).existsSync(), isTrue, reason: art);
+      }
+      expect(m.artAspect, 0.5);
+      expect(File('pubspec.yaml').readAsStringSync(), contains('assets/mafia/'));
       expect(m.teamCount(2), '2 Mafia members');
       final setup = m.newSetup();
       expect([setup.seer, setup.doctor, setup.godfather, setup.silencer, setup.vigilante, setup.bodyguard], [true, true, false, false, false, false]);

@@ -34,6 +34,7 @@ class WTheme {
     required this.highlight,
     required this.accent,
     required this.city,
+    this.artAspect = 210 / 374,
   });
 
   final String title;
@@ -81,6 +82,9 @@ class WTheme {
 
   /// True for a city skyline at night; false for Werewolf's moon and pines.
   final bool city;
+
+  /// The card pictures' width over their height.
+  final double artAspect;
 
   String get hostTitle => host[0].toUpperCase() + host.substring(1);
 
@@ -200,7 +204,17 @@ class WTheme {
       Role.hunter: '🏹',
       Role.tanner: '😵',
     },
-    art: {Role.villager: 'assets/imposter_word/civilian.png'},
+    art: {
+      Role.werewolf: 'assets/mafia/werewolf.png',
+      Role.godfather: 'assets/mafia/godfather.png',
+      Role.silencer: 'assets/mafia/silencer.png',
+      Role.seer: 'assets/mafia/seer.png',
+      Role.doctor: 'assets/mafia/doctor.png',
+      Role.vigilante: 'assets/mafia/vigilante.png',
+      Role.bodyguard: 'assets/mafia/bodyguard.png',
+      Role.villager: 'assets/mafia/villager.png',
+    },
+    artAspect: 0.5,
     teams: {Team.village: 'Town team', Team.wolves: 'Mafia team', Team.tanner: 'On your own'},
     teamOne: 'Mafia member',
     teamMany: 'Mafia members',

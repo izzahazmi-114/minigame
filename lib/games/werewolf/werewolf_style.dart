@@ -42,7 +42,7 @@ class RolePicture extends StatelessWidget {
     final emoji = SizedBox(
       key: art == null ? imageKey : null,
       height: height,
-      width: height * aspect,
+      width: height * theme.artAspect,
       child: Center(
         child: Text(
           theme.roleEmoji(role),
@@ -57,7 +57,7 @@ class RolePicture extends StatelessWidget {
         art,
         key: imageKey,
         height: height,
-        width: height * aspect,
+        width: height * theme.artAspect,
         fit: BoxFit.cover,
         semanticLabel: theme.roleTitle(role),
         filterQuality: FilterQuality.medium,

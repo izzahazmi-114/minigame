@@ -101,9 +101,9 @@ As Werewolf's (setup, role reveal, host script, day timer, game over), with:
 
 - Dark red and charcoal colours, a city skyline at night instead of the moon
   and pines.
-- Pictures: Civilian uses the Imposter Word Civilian card. Every other role
-  shows a big emoji until the user sends pictures: 🕴️ Mafia, 🎩 Godfather,
-  🤐 Silencer, 🔍 Detective, 🩺 Doctor, 🔫 Vigilante, 🛡️ Bodyguard.
+- Pictures: every role has its own card from the user's art, in
+  `assets/mafia/` (Mafia, Godfather, Silencer, Detective, Doctor, Vigilante,
+  Bodyguard, Civilian), shown at a 1:2 shape.
 
 ## Fit with the app
 
