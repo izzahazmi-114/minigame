@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/sound.dart';
 import 'imposter_logic.dart';
+import 'imposter_play.dart';
 import 'imposter_reveal.dart';
 import 'imposter_setup.dart';
 import 'imposter_style.dart';
@@ -72,7 +73,17 @@ class _ImposterWordScreenState extends State<ImposterWordScreen> {
         game: _game!,
         onDone: () => setState(() => _stage = _Stage.play),
       ),
-      _Stage.play => Center(child: iTitle('Round ${_game!.round}')),
+      _Stage.play => ImposterPlay(
+        key: ObjectKey(_game),
+        game: _game!,
+        setup: _setup!,
+        scores: _scores,
+        onPlayAgain: () => _start(_names, _setup!),
+        onNewPlayers: () => setState(() {
+          _scores.clear();
+          _stage = _Stage.setup;
+        }),
+      ),
     };
     return PopScope(
       canPop: _stage == _Stage.setup,

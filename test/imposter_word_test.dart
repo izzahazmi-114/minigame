@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/imposter_word/imposter_play.dart';
 import 'package:minigame/games/imposter_word/imposter_reveal.dart';
 import 'package:minigame/games/imposter_word/imposter_screen.dart';
 import 'package:minigame/main.dart';
@@ -395,5 +396,202 @@ void main() {
       await t.tap(find.byKey(const Key('iw_to_middle')));
       expect(done, isTrue);
     });
+  });
+
+  group('Imposter Word play', () {
+    const four = [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian];
+    const five = [IRole.imposter, IRole.civilian, IRole.civilian, IRole.civilian, IRole.blank];
+    ImposterGame dealt(List<IRole> roles) => ImposterGame.dealt(
+      ['A', 'B', 'C', 'D', 'E'].sublist(0, roles.length),
+      roles,
+      civilianWord: 'Nasi Lemak',
+      imposterWord: 'Nasi Kerabu',
+      rng: Random(0),
+    );
+
+    Future<void> pumpPlay(
+      WidgetTester t,
+      ImposterGame g, {
+      IpSetup? setup,
+      Map<String, int>? scores,
+      VoidCallback? onPlayAgain,
+    }) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ImposterPlay(
+            game: g,
+            setup: setup ?? IpSetup(),
+            scores: scores ?? {},
+            onPlayAgain: onPlayAgain ?? () {},
+            onNewPlayers: () {},
+          ),
+        ),
+      ));
+      await t.pump();
+    }
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> toVote(WidgetTester t, ImposterGame g) async {
+      while (g.phase == IPhase.clues) {
+        await tapKey(t, 'iw_clue_next');
+      }
+      await tapKey(t, 'iw_skip_talk');
+    }
+
+    testWidgets('a whole game plays through to civilians winning', (t) async {
+      final g = dealt(four);
+      final scores = <String, int>{};
+      var again = false;
+      await pumpPlay(t, g, scores: scores, onPlayAgain: () => again = true);
+      expect(find.text('Round 1'), findsOneWidget);
+      expect(find.text('${g.players[g.clueSeat].name}, give your clue'), findsOneWidget);
+      await toVote(t, g);
+      await tapKey(t, 'iw_pick_0');
+      expect(find.text('Imposter!'), findsOneWidget);
+      await tapKey(t, 'iw_out_next');
+      expect(find.text('Civilians win!'), findsOneWidget);
+      expect(find.textContaining('Nasi Kerabu'), findsWidgets);
+      expect(find.textContaining('Nasi Lemak'), findsWidgets);
+      expect(scores, {'B': 1, 'C': 1, 'D': 1});
+      await tapKey(t, 'iw_play_again');
+      expect(again, isTrue);
+      expect(scores, {'B': 1, 'C': 1, 'D': 1}, reason: 'points are added once');
+    });
+
+    testWidgets('the voted-out screen never shows a word', (t) async {
+      final g = dealt(four);
+      await pumpPlay(t, g);
+      await toVote(t, g);
+      await tapKey(t, 'iw_pick_1');
+      expect(find.text('Not the imposter'), findsOneWidget);
+      expect(find.textContaining('Nasi'), findsNothing);
+    });
+
+    testWidgets('a voted-out Blank can guess the word', (t) async {
+      final g = dealt(five);
+      await pumpPlay(t, g);
+      await toVote(t, g);
+      await tapKey(t, 'iw_pick_4');
+      expect(find.text('Blank!'), findsOneWidget);
+      await tapKey(t, 'iw_out_next');
+      expect(find.textContaining('Nasi'), findsNothing);
+      await tapKey(t, 'iw_guess_show');
+      expect(find.text('Nasi Lemak'), findsOneWidget);
+      await tapKey(t, 'iw_guess_right');
+      expect(find.text('E the Blank wins!'), findsOneWidget);
+    });
+
+    testWidgets('a tie goes to the next round', (t) async {
+      final g = dealt(four);
+      await pumpPlay(t, g);
+      await toVote(t, g);
+      await tapKey(t, 'iw_tie');
+      expect(find.text('Round 2'), findsOneWidget);
+    });
+
+    testWidgets('the timer counts down and can be extended', (t) async {
+      final g = dealt(four);
+      await pumpPlay(t, g, setup: IpSetup()..talkMinutes = 1);
+      while (g.phase == IPhase.clues) {
+        await tapKey(t, 'iw_clue_next');
+      }
+      expect(find.text('1:00'), findsOneWidget);
+      await t.pump(const Duration(seconds: 10));
+      expect(find.text('0:50'), findsOneWidget);
+      await tapKey(t, 'iw_more_time');
+      expect(find.text('1:50'), findsOneWidget);
+      await t.pump(const Duration(seconds: 111));
+      expect(find.byKey(const Key('iw_tie')), findsOneWidget, reason: 'time up: vote');
+    });
+
+    testWidgets('leaving mid-game asks first', (t) async {
+      SharedPreferences.setMockInitialValues({'imposter_word_names': ['Ali', 'Bob', 'Cai']});
+      await t.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (ctx) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => const ImposterWordScreen())),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(find.byKey(const Key('iw_start')), 300, scrollable: pageList);
+      await t.tap(find.byKey(const Key('iw_start')));
+      await t.pumpAndSettle();
+      expect(find.text('Pass the phone to Ali'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('Quit this game?'), findsOneWidget);
+      await t.tap(find.text('Quit'));
+      await t.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Imposter Word screens fit a small phone with 10 players', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final names = [for (var i = 1; i <= 10; i++) 'Player$i'];
+    final g = ImposterGame.dealt(
+      names,
+      [IRole.imposter, IRole.imposter, IRole.blank, for (var i = 0; i < 7; i++) IRole.civilian],
+      civilianWord: 'Lapangan Terbang',
+      imposterWord: 'Stesen Kereta Api',
+    );
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: ImposterReveal(game: g, onDone: () {})),
+    ));
+    await t.tap(find.byKey(const Key('iw_im')));
+    await t.pump();
+    final gesture = await t.startGesture(t.getCenter(find.byKey(const Key('iw_hold'))));
+    await t.pump();
+    expect(t.takeException(), isNull);
+    await gesture.up();
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ImposterPlay(game: g, setup: IpSetup(), scores: {}, onPlayAgain: () {}, onNewPlayers: () {}),
+      ),
+    ));
+    expect(t.takeException(), isNull, reason: 'clues');
+    while (g.phase == IPhase.clues) {
+      g.nextClue();
+    }
+    g.startVote();
+    await t.pump();
+    expect(t.takeException(), isNull, reason: 'vote list');
+    g.vote(3);
+    g.continueAfterVote();
+    g.startVote();
+    for (final s in [0, 1, 2]) {
+      while (g.phase == IPhase.clues) {
+        g.nextClue();
+      }
+      g.startVote();
+      g.vote(s);
+      g.continueAfterVote();
+      if (g.phase == IPhase.blankGuess) g.blankGuess(false);
+    }
+    expect(g.phase, IPhase.over);
+    await t.pump();
+    expect(t.takeException(), isNull, reason: 'game over');
+    await t.pumpWidget(const MaterialApp(home: ImposterWordScreen()));
+    await t.pump();
+    expect(t.takeException(), isNull, reason: 'setup');
   });
 }
