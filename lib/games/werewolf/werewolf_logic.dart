@@ -127,6 +127,52 @@ enum Winner { village, wolves, tanner }
 /// What happened, for the narrator's notebook.
 enum LogKind { target, silence, guard, save, check, shot, pass, died, nobodyDied, votedOut, revote, tie, skipped, mayor, hunterShot }
 
+/// The kinds of host tap that move the game.
+enum TapKind { night, morning, hunter, vote, revote, tie, mayor }
+
+/// One host tap, kept so a game can be rebuilt by replaying them.
+class Tap {
+  const Tap.night(NightStep this.step, this.seat) : kind = TapKind.night, seats = const [];
+  const Tap.morning() : kind = TapKind.morning, step = null, seat = null, seats = const [];
+  const Tap.hunter(int this.seat) : kind = TapKind.hunter, step = null, seats = const [];
+  const Tap.vote(this.seat) : kind = TapKind.vote, step = null, seats = const [];
+  const Tap.revote(this.seats) : kind = TapKind.revote, step = null, seat = null;
+  const Tap.tie() : kind = TapKind.tie, step = null, seat = null, seats = const [];
+  const Tap.mayor() : kind = TapKind.mayor, step = null, seat = null, seats = const [];
+
+  factory Tap.fromJson(Map<String, Object?> j) {
+    final kind = TapKind.values.byName(j['k'] as String);
+    final seat = j['s'] as int?;
+    return switch (kind) {
+      TapKind.night => Tap.night(NightStep.values.byName(j['n'] as String), seat),
+      TapKind.morning => const Tap.morning(),
+      TapKind.hunter => Tap.hunter(seat!),
+      TapKind.vote => Tap.vote(seat),
+      TapKind.revote => Tap.revote([for (final i in j['t'] as List) i as int]),
+      TapKind.tie => const Tap.tie(),
+      TapKind.mayor => const Tap.mayor(),
+    };
+  }
+
+  final TapKind kind;
+
+  /// The night step picked for, for [TapKind.night].
+  final NightStep? step;
+
+  /// The seat picked; null for a night step with nobody, or for nobody voted out.
+  final int? seat;
+
+  /// The tied players, for [TapKind.revote].
+  final List<int> seats;
+
+  Map<String, Object?> toJson() => {
+    'k': kind.name,
+    if (step != null) 'n': step!.name,
+    if (seat != null) 's': seat,
+    if (kind == TapKind.revote) 't': seats,
+  };
+}
+
 class LogLine {
   const LogLine(this.kind, {this.seat, this.sawWolf, this.shotsLeft, this.seats = const []});
 
@@ -167,6 +213,8 @@ class WerewolfGame {
   /// Gives [roles] to [names] in order (for tests).
   WerewolfGame.dealt(List<String> names, List<Role> roles, {this.skipDeadRoles = false, int vigilanteShots = 1})
     : players = [for (var i = 0; i < names.length; i++) WPlayer(names[i], roles[i])],
+      dealtRoles = List.unmodifiable(roles),
+      startingShots = vigilanteShots,
       shotsLeft = vigilanteShots {
     steps = [
       for (final s in NightStep.values)
@@ -176,6 +224,59 @@ class WerewolfGame {
   }
 
   final List<WPlayer> players;
+
+  /// The roles as dealt, in seat order.
+  final List<Role> dealtRoles;
+
+  /// The Vigilante's shots at the start of the game.
+  final int startingShots;
+
+  final List<Tap> _taps = [];
+
+  /// The host taps that changed the game, oldest first.
+  List<Tap> get taps => List.unmodifiable(_taps);
+
+  /// Runs [tap]; returns true and records it only if the game changed.
+  bool apply(Tap tap) {
+    final changed = switch (tap.kind) {
+      TapKind.night => tap.step == step && chooseNight(tap.seat),
+      TapKind.morning => finishMorning(),
+      TapKind.hunter => hunterShoot(tap.seat!),
+      TapKind.vote => vote(tap.seat),
+      TapKind.revote => startRevote(tap.seats),
+      TapKind.tie => this.tie(),
+      TapKind.mayor => revealMayor(),
+    };
+    if (changed) _taps.add(tap);
+    return changed;
+  }
+
+  /// A game dealt the same way, with [taps] applied in order.
+  static WerewolfGame replay(
+    List<String> names,
+    List<Role> roles,
+    List<Tap> taps, {
+    bool skipDeadRoles = false,
+    int vigilanteShots = 1,
+  }) {
+    final game = WerewolfGame.dealt(names, roles, skipDeadRoles: skipDeadRoles, vigilanteShots: vigilanteShots);
+    for (final t in taps) {
+      game.apply(t);
+    }
+    return game;
+  }
+
+  /// A new game one tap earlier. Throws [StateError] with no taps.
+  WerewolfGame undone() {
+    if (_taps.isEmpty) throw StateError('Nothing to undo');
+    return replay(
+      [for (final p in players) p.name],
+      dealtRoles,
+      _taps.sublist(0, _taps.length - 1),
+      skipDeadRoles: skipDeadRoles,
+      vigilanteShots: startingShots,
+    );
+  }
 
   /// When roles are revealed on death, everyone knows who is dead, so dead
   /// roles are not called at night. When roles are secret they still are,
@@ -220,20 +321,22 @@ class WerewolfGame {
   List<int>? revote;
 
   /// Starts a re-vote between [tied] (at least two living players).
-  void startRevote(List<int> tied) {
+  bool startRevote(List<int> tied) {
     final seats = tied.toSet().where(_alive).toList()..sort();
-    if (phase != WPhase.day || revote != null || seats.length < 2) return;
+    if (phase != WPhase.day || revote != null || seats.length < 2) return false;
     revote = seats;
     _note(LogKind.revote, seats: seats);
+    return true;
   }
 
   /// A tie the group settles with nobody out, without a re-vote.
-  void tie() {
-    if (phase != WPhase.day) return;
+  bool tie() {
+    if (phase != WPhase.day) return false;
     revote = null;
     _note(LogKind.tie);
     lastDeaths = [];
     _startNight();
+    return true;
   }
 
   /// Nobody is voted out today, without a tie.
@@ -252,10 +355,11 @@ class WerewolfGame {
   bool get canRevealMayor =>
       phase == WPhase.day && _mayor == null && players.any((p) => p.role == Role.mayor && p.alive);
 
-  void revealMayor() {
-    if (!canRevealMayor) return;
+  bool revealMayor() {
+    if (!canRevealMayor) return false;
     _mayor = players.indexWhere((p) => p.role == Role.mayor);
     _note(LogKind.mayor, seat: _mayor);
+    return true;
   }
 
   /// The revealed Mayor's seat while they live; their hand counts as two.
@@ -328,9 +432,9 @@ class WerewolfGame {
 
   /// The pick for this night step. [seat] is null only when the step's role
   /// is dead; other picks outside [choices] are ignored.
-  void chooseNight(int? seat) {
-    if (phase != WPhase.night) return;
-    if (seat == null ? !(stepRoleDead || stepNoShots || stepCanPass) : !choices.contains(seat)) return;
+  bool chooseNight(int? seat) {
+    if (phase != WPhase.night) return false;
+    if (seat == null ? !(stepRoleDead || stepNoShots || stepCanPass) : !choices.contains(seat)) return false;
     switch (step!) {
       case NightStep.wolves:
         _wolfPick = seat;
@@ -368,6 +472,7 @@ class WerewolfGame {
     } else {
       _dawn();
     }
+    return true;
   }
 
   void _dawn() {
@@ -392,33 +497,34 @@ class WerewolfGame {
   }
 
   /// After the morning news: the Hunter shoots if they died, then the day.
-  void finishMorning() {
-    if (phase != WPhase.morning) return;
+  bool finishMorning() {
+    if (phase != WPhase.morning) return false;
     log.add(LogBlock(night: false, number: night));
     _afterDeaths(then: WPhase.day);
+    return true;
   }
 
   /// A dead Hunter's last shot.
-  void hunterShoot(int seat) {
-    if (phase != WPhase.hunter || !choices.contains(seat)) return;
+  bool hunterShoot(int seat) {
+    if (phase != WPhase.hunter || !choices.contains(seat)) return false;
     players[seat].alive = false;
     lastDeaths = [seat];
     hunter = null;
     _note(LogKind.hunterShot, seat: seat);
-    if (_checkWin()) return;
-    _goTo(_afterHunter);
+    if (!_checkWin()) _goTo(_afterHunter);
+    return true;
   }
 
   /// The day vote: [seat] is voted out, or nobody when null.
-  void vote(int? seat) {
-    if (phase != WPhase.day) return;
+  bool vote(int? seat) {
+    if (phase != WPhase.day) return false;
     if (seat == null) {
       _note(revote == null ? LogKind.skipped : LogKind.tie);
       lastDeaths = [];
       _startNight();
-      return;
+      return true;
     }
-    if (!choices.contains(seat)) return;
+    if (!choices.contains(seat)) return false;
     revote = null;
     players[seat].alive = false;
     lastDeaths = [seat];
@@ -426,9 +532,10 @@ class WerewolfGame {
     if (players[seat].role == Role.tanner) {
       winner = Winner.tanner;
       phase = WPhase.over;
-      return;
+      return true;
     }
     _afterDeaths(then: WPhase.night);
+    return true;
   }
 
   /// A Hunter among [lastDeaths] shoots first; then check for a win, then
