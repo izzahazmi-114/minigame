@@ -103,7 +103,7 @@ void main() {
       expect(g.players.every((p) => p.alive), isTrue);
       expect(g.phase, WPhase.night);
       final day = g.log.firstWhere((b) => !b.night);
-      expect(day.lines.map((l) => l.kind), [LogKind.tie]);
+      expect(day.lines.map((l) => l.kind), [LogKind.revote, LogKind.tie]);
     });
 
     test('a re-vote needs two tied players', () {
@@ -112,6 +112,20 @@ void main() {
       expect(g.revote, isNull);
       g.startRevote([2, 2]);
       expect(g.revote, isNull);
+    });
+
+    test('the re-vote and a tie without one are logged', () {
+      final g = atDay();
+      g.startRevote([2, 4]);
+      g.vote(4);
+      final day = g.log.firstWhere((b) => !b.night);
+      expect(day.lines.map((l) => l.kind), [LogKind.revote, LogKind.votedOut]);
+      expect(day.lines.first.seats, [2, 4]);
+
+      final h = atDay();
+      h.tie();
+      expect(h.phase, WPhase.night);
+      expect(h.log.firstWhere((b) => !b.night).lines.map((l) => l.kind), [LogKind.tie]);
     });
 
     test('skipping the vote is logged', () {
@@ -214,6 +228,31 @@ void main() {
       await quietNightToTalk(t);
       await taps(t, ['ww_skip_talk', 'ww_tie', 'ww_tied_2']);
       expect(t.widget<ButtonStyleButton>(find.byKey(const Key('ww_revote'))).onPressed, isNull);
+    });
+
+    testWidgets('the re-vote shows the Mayor', (t) async {
+      await pumpPlay(t, const [Role.werewolf, Role.doctor, Role.mayor, v, v, v]);
+      await quietNightToTalk(t);
+      await taps(t, ['ww_skip_talk', 'ww_tie', 'ww_tied_2', 'ww_tied_4', 'ww_revote']);
+      expect(find.byKey(const Key('ww_mayor')), findsOneWidget, reason: 'can still reveal');
+      await tapKey(t, 'ww_mayor');
+      expect(find.text('👑 C is the Mayor: their hand counts as two.'), findsOneWidget);
+    });
+
+    testWidgets('a tie tapped by mistake can go back to the vote', (t) async {
+      await pumpPlay(t, const [Role.werewolf, Role.doctor, v, v, v, v]);
+      await quietNightToTalk(t);
+      await taps(t, ['ww_skip_talk', 'ww_tie', 'ww_tied_2', 'ww_tie_back']);
+      expect(find.byKey(const Key('ww_tie')), findsOneWidget);
+      await tapKey(t, 'ww_tie');
+      expect(t.widget<ButtonStyleButton>(find.byKey(const Key('ww_revote'))).onPressed, isNull, reason: 'picks cleared');
+    });
+
+    testWidgets('nobody out from the tie picker is a tie', (t) async {
+      await pumpPlay(t, const [Role.werewolf, Role.doctor, v, v, v, v]);
+      await quietNightToTalk(t);
+      await taps(t, ['ww_skip_talk', 'ww_tie', 'ww_no_one']);
+      expect(find.text('"It\'s a tie, so nobody is voted out today."'), findsOneWidget);
     });
 
     testWidgets('last words come before the role, and can be skipped', (t) async {

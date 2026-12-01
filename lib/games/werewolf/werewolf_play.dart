@@ -57,8 +57,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   /// Players the narrator marked as tied, before a re-vote.
   final Set<int> _tied = {};
 
-  /// True when the day ended on a second tie.
-  bool _stillTie = false;
+  /// How the day ended with nobody out: null (skipped), 'tie' or 'still'.
+  String? _tieEnd;
   int _wordsLeft = 0;
 
   /// The day being played. The engine counts the next night as soon as a
@@ -180,7 +180,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   /// [stillTie] when a re-vote tied again.
   void _vote(int? seat, {bool stillTie = false}) {
     g.vote(seat);
-    _stillTie = stillTie;
+    _tieEnd = stillTie ? 'still' : null;
     Sound.play(seat == null ? Sfx.select : Sfx.gameover, volume: 0.7);
     final out = seat != null && g.lastDeaths.isNotEmpty;
     _go(out && widget.options.lastWords > 0 ? _View.lastWords : _View.voted);
@@ -231,11 +231,26 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       LogKind.died => '💀 $who died',
       LogKind.nobodyDied => '🛡️ Nobody died',
       LogKind.votedOut => '⚖️ $who was voted out',
-      LogKind.tie => '⚖️ Still a tie: nobody was voted out',
+      LogKind.revote => '⚖️ Tie: re-vote between ${l.seats.map(_name).join(' and ')}',
+      LogKind.tie => '⚖️ Tie: nobody was voted out',
       LogKind.skipped => '⚖️ Nobody was voted out',
       LogKind.mayor => '${t.roleEmoji(Role.mayor)} $who revealed as ${t.roleTitle(Role.mayor)}',
       LogKind.hunterShot => '${t.roleEmoji(Role.hunter)} $who was shot by the ${t.roleTitle(Role.hunter)}',
     };
+  }
+
+  /// The revealed Mayor's reminder, while they live.
+  Widget _mayorLine() {
+    final m = g.revealedMayor;
+    if (m == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        '${t.roleEmoji(Role.mayor)} ${_name(m)} is the Mayor: their hand counts as two.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: t.highlight, fontSize: 17, fontWeight: FontWeight.w800),
+      ),
+    );
   }
 
   /// The silenced player's reminder, while they live.
@@ -680,15 +695,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               hint: 'Tap the player with the most hands.',
             ),
             _silenceLine(),
-            if (g.revealedMayor != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  '${t.roleEmoji(Role.mayor)} ${_name(g.revealedMayor!)} is the Mayor: their hand counts as two.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: t.highlight, fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-              ),
+            _mayorLine(),
             _mayorButton(),
             _picks(g.choices, _vote),
             _quiet('ww_tie', "It's a tie", () {
@@ -740,7 +747,16 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                 label: const Text('Re-vote'),
               ),
             ),
-            _quiet('ww_no_one', 'Nobody is out', () => _vote(null)),
+            _quiet('ww_no_one', 'Nobody is out', () {
+              g.tie();
+              _tieEnd = 'tie';
+              Sound.play(Sfx.select, volume: 0.7);
+              _go(_View.voted);
+            }),
+            _quiet('ww_tie_back', 'Back to the vote', () {
+              _tied.clear();
+              _go(_View.vote);
+            }),
           ],
         );
       case _View.revote:
@@ -751,6 +767,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               hint: 'Only the tied players. Tap who has the most hands.',
             ),
             _silenceLine(),
+            _mayorLine(),
+            _mayorButton(),
             _picks(g.choices, _vote),
             _quiet('ww_still_tie', 'Still a tie: nobody is out', () => _vote(null, stillTie: true)),
           ],
@@ -803,7 +821,11 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
             ),
             _say(
               out.isEmpty
-                  ? (_stillTie ? 'Still a tie, so nobody is voted out today.' : 'Nobody was voted out today.')
+                  ? switch (_tieEnd) {
+                      'still' => 'Still a tie, so nobody is voted out today.',
+                      'tie' => "It's a tie, so nobody is voted out today.",
+                      _ => 'Nobody was voted out today.',
+                    }
                   : '${_name(out.first)} was voted out.${_withRole(out.first)}',
             ),
             _next(_follow),

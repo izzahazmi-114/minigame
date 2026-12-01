@@ -125,13 +125,16 @@ enum NightStep { wolves, silencer, bodyguard, doctor, seer, vigilante }
 enum Winner { village, wolves, tanner }
 
 /// What happened, for the narrator's notebook.
-enum LogKind { target, silence, guard, save, check, shot, pass, died, nobodyDied, votedOut, tie, skipped, mayor, hunterShot }
+enum LogKind { target, silence, guard, save, check, shot, pass, died, nobodyDied, votedOut, revote, tie, skipped, mayor, hunterShot }
 
 class LogLine {
-  const LogLine(this.kind, {this.seat, this.sawWolf, this.shotsLeft});
+  const LogLine(this.kind, {this.seat, this.sawWolf, this.shotsLeft, this.seats = const []});
 
   final LogKind kind;
   final int? seat;
+
+  /// The tied players, for [LogKind.revote].
+  final List<int> seats;
 
   /// The Seer's (Detective's) answer, for [LogKind.check].
   final bool? sawWolf;
@@ -209,8 +212,8 @@ class WerewolfGame {
   /// Every night and day so far, oldest first.
   final List<LogBlock> log = [];
 
-  void _note(LogKind kind, {int? seat, bool? sawWolf, int? shotsLeft}) {
-    if (log.isNotEmpty) log.last.lines.add(LogLine(kind, seat: seat, sawWolf: sawWolf, shotsLeft: shotsLeft));
+  void _note(LogKind kind, {int? seat, bool? sawWolf, int? shotsLeft, List<int> seats = const []}) {
+    if (log.isNotEmpty) log.last.lines.add(LogLine(kind, seat: seat, sawWolf: sawWolf, shotsLeft: shotsLeft, seats: seats));
   }
 
   /// The tied players being voted on again, during a re-vote.
@@ -221,6 +224,16 @@ class WerewolfGame {
     final seats = tied.toSet().where(_alive).toList()..sort();
     if (phase != WPhase.day || revote != null || seats.length < 2) return;
     revote = seats;
+    _note(LogKind.revote, seats: seats);
+  }
+
+  /// A tie the group settles with nobody out, without a re-vote.
+  void tie() {
+    if (phase != WPhase.day) return;
+    revote = null;
+    _note(LogKind.tie);
+    lastDeaths = [];
+    _startNight();
   }
 
   /// Nobody is voted out today, without a tie.
