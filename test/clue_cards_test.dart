@@ -17,6 +17,22 @@ void main() {
       }
     });
 
+    test('no card is hidden inside another card of the same language', () {
+      List<String> tokens(String w) => w.toLowerCase().split(RegExp(r'[\s-]+'));
+      bool inside(String a, String b) => tokens(a).every(
+        (ta) => tokens(b).any((tb) => tb == ta || (ta.length >= 4 && tb.startsWith(ta))),
+      );
+      for (final l in CardLang.values) {
+        final words = {for (final c in ClueCategory.values) ...clueWords[l]![c]!};
+        final clashes = [
+          for (final a in words)
+            for (final b in words)
+              if (a != b && inside(a, b)) '$a / $b',
+        ];
+        expect(clashes, isEmpty, reason: '$l');
+      }
+    });
+
     test('the deck does not repeat until the category runs out, then reshuffles', () {
       final deck = ClueDeck(rng: Random(1));
       final all = clueWords[CardLang.english]![ClueCategory.animals]!;
@@ -156,7 +172,7 @@ void main() {
         seen.add(shownWord(t));
         await tapText(t, 'Next card');
       }
-      expect(seen, containsAll(['Alat Kawalan Jauh', 'Pengawal Keselamatan', 'Pusat Membeli-belah']));
+      expect(seen, containsAll(['Stesen Kereta Api', 'Pengawal Keselamatan', 'Pusat Membeli-belah']));
     });
   });
 }
