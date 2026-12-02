@@ -83,6 +83,7 @@ import '../games/teh_tarik/teh_tarik_game.dart';
 import '../games/tile_rush/tile_rush_game.dart';
 import '../games/turf_grab/turf_grab_game.dart';
 import '../games/ultimate_ttt/ultimate_ttt_game.dart';
+import '../games/clue_cards/clue_cards_screen.dart';
 import '../games/imposter_word/imposter_screen.dart';
 import '../games/werewolf/werewolf_screen.dart';
 import '../games/werewolf/werewolf_theme.dart';
@@ -1795,6 +1796,21 @@ final List<_Entry> _passPhoneGames = [
       'Vote someone out each round. Find every imposter to win.',
     ],
     build: (e) => const ImposterWordScreen(),
+  ),
+  _Entry(
+    title: 'Clue Cards',
+    subtitle: '4 or more players. Give clues, take turns, guess the word first!',
+    icon: Icons.style,
+    colors: const [Color(0xFF00897B), Color(0xFF0F2A2E)],
+    scoreKey: 'clue_cards',
+    howToPlay: 'Pick a category. Two clue-givers see the word, then take turns giving clues to their partners',
+    tips: const [
+      'Guessers, look away until the word is hidden.',
+      'Clue-givers take turns, one clue each. Never say the word!',
+      'The first pair to guess wins the card.',
+      'Swap who gives clues, or let others play, whenever you like.',
+    ],
+    build: (e) => const ClueCardsScreen(),
   ),
   _Entry(
     title: 'Mafia',
