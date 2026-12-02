@@ -19,9 +19,8 @@ void main() {
 
     test('no card is hidden inside another card of the same language', () {
       List<String> tokens(String w) => w.toLowerCase().split(RegExp(r'[\s-]+'));
-      bool inside(String a, String b) => tokens(a).every(
-        (ta) => tokens(b).any((tb) => tb == ta || (ta.length >= 4 && tb.startsWith(ta))),
-      );
+      bool inside(String a, String b) =>
+          tokens(a).every((ta) => tokens(b).any((tb) => tb == ta || (ta.length >= 4 && tb.startsWith(ta))));
       for (final l in CardLang.values) {
         final words = {for (final c in ClueCategory.values) ...clueWords[l]![c]!};
         final clashes = [
@@ -65,6 +64,20 @@ void main() {
         cats.add(card.category);
       }
       expect(cats, ClueCategory.values.toSet());
+    });
+
+    test('a card put back can be drawn again before the reshuffle', () {
+      final deck = ClueDeck(rng: Random(4));
+      final all = clueWords[CardLang.english]![ClueCategory.animals]!;
+      final drawn = [
+        for (var i = 0; i < all.length - 1; i++) deck.next(LangPick.english, {ClueCategory.animals}),
+      ];
+      final last = all.toSet().difference({for (final c in drawn) c.word}).single;
+      deck.putBack(drawn.last);
+      final nextTwo = {
+        for (var i = 0; i < 2; i++) deck.next(LangPick.english, {ClueCategory.animals}).word,
+      };
+      expect(nextTwo, {last, drawn.last.word});
     });
   });
 
@@ -112,6 +125,41 @@ void main() {
       expect(find.byKey(const ValueKey('clue-word')), findsNothing);
       await tapText(t, 'Tap to show');
       expect(shownWord(t), isNot(w1));
+    });
+
+    Future<List<String>> revealAll(WidgetTester t, int count) async {
+      await tapText(t, 'Animals');
+      final words = <String>[];
+      for (var i = 0; i < count; i++) {
+        await tapText(t, 'Tap to show');
+        words.add(shownWord(t));
+        await tapText(t, 'Next card');
+      }
+      return words;
+    }
+
+    testWidgets('backing out before Tap to show does not use up the card', (t) async {
+      await open(t);
+      final n = clueWords[CardLang.english]![ClueCategory.animals]!.length;
+      for (var i = 0; i < n - 1; i++) {
+        await tapText(t, 'Animals');
+        await t.tap(find.byTooltip('Back'));
+        await t.pumpAndSettle();
+      }
+      final words = await revealAll(t, n);
+      expect(words.toSet().length, n);
+    });
+
+    testWidgets('backing out after seeing the word still uses up the card', (t) async {
+      await open(t);
+      await tapText(t, 'Animals');
+      await tapText(t, 'Tap to show');
+      final seen = shownWord(t);
+      await tapText(t, 'Hide');
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      final n = clueWords[CardLang.english]![ClueCategory.animals]!.length;
+      expect(await revealAll(t, n - 1), isNot(contains(seen)));
     });
 
     testWidgets('Malay and back to another category draws from the new list', (t) async {

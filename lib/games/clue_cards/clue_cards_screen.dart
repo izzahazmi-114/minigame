@@ -25,18 +25,24 @@ class _ClueCardsScreenState extends State<ClueCardsScreen> {
   ClueCard? _card;
   bool _showing = false;
 
+  /// Whether the current card has been shown at least once.
+  bool _seen = false;
+
   void _pick(Set<ClueCategory> cats) => setState(() {
     _cats = cats;
     _card = _deck.next(_lang, cats);
     _showing = false;
+    _seen = false;
   });
 
   void _next() => setState(() {
     _card = _deck.next(_lang, _cats!);
     _showing = false;
+    _seen = false;
   });
 
   void _backToCategories() => setState(() {
+    if (_card != null && !_seen) _deck.putBack(_card!);
     _cats = null;
     _card = null;
     _showing = false;
@@ -160,7 +166,7 @@ class _ClueCardsScreenState extends State<ClueCardsScreen> {
         const SizedBox(height: 32),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: CColors.teal, padding: const EdgeInsets.all(18)),
-          onPressed: () => setState(() => _showing = true),
+          onPressed: () => setState(() => _showing = _seen = true),
           child: const Text('Tap to show', style: TextStyle(fontSize: 20)),
         ),
       ],

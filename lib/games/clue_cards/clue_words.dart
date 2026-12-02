@@ -498,4 +498,7 @@ class ClueDeck {
     _used.add(pick);
     return pick;
   }
+
+  /// Returns a card nobody saw, so it can be drawn again before the reshuffle.
+  void putBack(ClueCard card) => _used.remove(card);
 }
