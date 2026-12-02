@@ -20,7 +20,9 @@ void main() {
     test('the deck does not repeat until the category runs out, then reshuffles', () {
       final deck = ClueDeck(rng: Random(1));
       final all = clueWords[CardLang.english]![ClueCategory.animals]!;
-      final seen = {for (var i = 0; i < all.length; i++) deck.next(LangPick.english, {ClueCategory.animals}).word};
+      final seen = {
+        for (var i = 0; i < all.length; i++) deck.next(LangPick.english, {ClueCategory.animals}).word,
+      };
       expect(seen, all.toSet());
       expect(all, contains(deck.next(LangPick.english, {ClueCategory.animals}).word));
     });
@@ -28,9 +30,12 @@ void main() {
     test('mixed draws from both languages without showing a shared word twice', () {
       final deck = ClueDeck(rng: Random(2));
       final all = {
-        for (final l in CardLang.values) ...clueWords[l]![ClueCategory.food]!.map((w) => ClueCard(w, ClueCategory.food)),
+        for (final l in CardLang.values)
+          ...clueWords[l]![ClueCategory.food]!.map((w) => ClueCard(w, ClueCategory.food)),
       };
-      final got = [for (var i = 0; i < all.length; i++) deck.next(LangPick.mixed, {ClueCategory.food})];
+      final got = [
+        for (var i = 0; i < all.length; i++) deck.next(LangPick.mixed, {ClueCategory.food}),
+      ];
       expect(got.toSet(), all);
       expect(got.length, got.toSet().length);
     });
@@ -105,6 +110,32 @@ void main() {
       await tapText(t, 'Tap to show');
       expect(clueWords[CardLang.malay]![ClueCategory.places], contains(shownWord(t)));
     });
+
+    for (final (name, size, scale) in [
+      ('a phone turned sideways', const Size(760, 360), 1.0),
+      ('a small landscape phone', const Size(640, 320), 1.0),
+      ('large system text', const Size(320, 568), 2.0),
+    ]) {
+      testWidgets('the hide and card views fit $name', (t) async {
+        t.view.physicalSize = size;
+        t.view.devicePixelRatio = 1;
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.view.reset);
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(t);
+        await t.scrollUntilVisible(find.text('Things at Home'), 100, scrollable: find.byType(Scrollable).first);
+        await tapText(t, 'Things at Home');
+        expect(t.takeException(), isNull);
+        await t.ensureVisible(find.text('Tap to show'));
+        await tapText(t, 'Tap to show');
+        expect(t.takeException(), isNull);
+        expect(find.byKey(const ValueKey('clue-word')), findsOneWidget);
+        await t.ensureVisible(find.text('Next card'));
+        await tapText(t, 'Next card');
+        expect(t.takeException(), isNull);
+        expect(find.text('Clue-givers only!'), findsOneWidget);
+      });
+    }
 
     testWidgets('every word fits a small phone', (t) async {
       t.view.physicalSize = const Size(360, 760);

@@ -138,7 +138,7 @@ class _ClueCardsScreenState extends State<ClueCardsScreen> {
     );
   }
 
-  Widget _hideView() => Padding(
+  Widget _hideView() => _fitOrScroll(
     padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -167,7 +167,7 @@ class _ClueCardsScreenState extends State<ClueCardsScreen> {
     ),
   );
 
-  Widget _cardView(ClueCard card) => Padding(
+  Widget _cardView(ClueCard card) => _fitOrScroll(
     padding: const EdgeInsets.all(24),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,6 +220,19 @@ class _ClueCardsScreenState extends State<ClueCardsScreen> {
           ],
         ),
       ],
+    ),
+  );
+
+  /// Fills the screen when there is room, and scrolls when the screen is too
+  /// short (a phone turned sideways, or large system text).
+  Widget _fitOrScroll({required EdgeInsetsGeometry padding, required Widget child}) => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box.maxHeight),
+        child: IntrinsicHeight(
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
     ),
   );
 }
