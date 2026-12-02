@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/clue_cards/clue_cards_screen.dart';
 import 'package:minigame/games/clue_cards/clue_words.dart';
 
 void main() {
@@ -42,6 +44,88 @@ void main() {
         cats.add(card.category);
       }
       expect(cats, ClueCategory.values.toSet());
+    });
+  });
+
+  group('Clue Cards screen', () {
+    Future<void> open(WidgetTester t) async {
+      await t.pumpWidget(MaterialApp(home: ClueCardsScreen(rng: Random(5))));
+      await t.pumpAndSettle();
+    }
+
+    String shownWord(WidgetTester t) => t.widget<Text>(find.byKey(const ValueKey('clue-word'))).data!;
+
+    Future<void> tapText(WidgetTester t, String text) async {
+      await t.tap(find.text(text));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('picking a category shows the hide screen, then the word', (t) async {
+      await open(t);
+      await tapText(t, 'Animals');
+      expect(find.text('Clue-givers only!'), findsOneWidget);
+      expect(find.byKey(const ValueKey('clue-word')), findsNothing);
+      await tapText(t, 'Tap to show');
+      expect(clueWords[CardLang.english]![ClueCategory.animals], contains(shownWord(t)));
+    });
+
+    testWidgets('Hide keeps the same word', (t) async {
+      await open(t);
+      await tapText(t, 'Animals');
+      await tapText(t, 'Tap to show');
+      final w = shownWord(t);
+      await tapText(t, 'Hide');
+      expect(find.text('Clue-givers only!'), findsOneWidget);
+      expect(find.byKey(const ValueKey('clue-word')), findsNothing);
+      await tapText(t, 'Tap to show');
+      expect(shownWord(t), w);
+    });
+
+    testWidgets('Next card hides the new word until Tap to show', (t) async {
+      await open(t);
+      await tapText(t, 'Animals');
+      await tapText(t, 'Tap to show');
+      final w1 = shownWord(t);
+      await tapText(t, 'Next card');
+      expect(find.text('Clue-givers only!'), findsOneWidget);
+      expect(find.byKey(const ValueKey('clue-word')), findsNothing);
+      await tapText(t, 'Tap to show');
+      expect(shownWord(t), isNot(w1));
+    });
+
+    testWidgets('Malay and back to another category draws from the new list', (t) async {
+      await open(t);
+      await tapText(t, 'Malay');
+      await tapText(t, 'Food');
+      await tapText(t, 'Tap to show');
+      expect(clueWords[CardLang.malay]![ClueCategory.food], contains(shownWord(t)));
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await tapText(t, 'Places');
+      await tapText(t, 'Tap to show');
+      expect(clueWords[CardLang.malay]![ClueCategory.places], contains(shownWord(t)));
+    });
+
+    testWidgets('every word fits a small phone', (t) async {
+      t.view.physicalSize = const Size(360, 760);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await open(t);
+      await tapText(t, 'Mixed');
+      expect(t.takeException(), isNull);
+      await tapText(t, 'All mixed');
+      final all = {
+        for (final l in CardLang.values)
+          for (final c in ClueCategory.values) ...clueWords[l]![c]!.map((w) => ClueCard(w, c)),
+      };
+      final seen = <String>{};
+      for (var i = 0; i < all.length; i++) {
+        await tapText(t, 'Tap to show');
+        expect(t.takeException(), isNull);
+        seen.add(shownWord(t));
+        await tapText(t, 'Next card');
+      }
+      expect(seen, containsAll(['Alat Kawalan Jauh', 'Pengawal Keselamatan', 'Pusat Membeli-belah']));
     });
   });
 }
