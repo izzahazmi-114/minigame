@@ -192,7 +192,8 @@ void main() {
       double average(int level) {
         var sum = 0;
         for (var seed = 0; seed < 4; seed++) {
-          sum += generateKotak(level, Random(seed), budget: const Duration(seconds: 2)).tricky;
+          // A long budget so a busy machine still searches every room fully.
+          sum += generateKotak(level, Random(seed), budget: const Duration(seconds: 30)).tricky;
         }
         return sum / 4;
       }

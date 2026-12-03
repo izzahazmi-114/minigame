@@ -582,6 +582,8 @@ KotakLevel? _tryRoom(
 
   KotakLevel? best;
   for (final e in candidates) {
+    // Scoring takes time too; on the web it shares the screen's thread.
+    if (best != null && timeUp()) break;
     final (area, crates) = _unkey(e.key, n);
     final board = KotakBoard(room, crates.toSet(), area);
     final score = trickScore(trickiness(board, dist, complete: search.complete));
