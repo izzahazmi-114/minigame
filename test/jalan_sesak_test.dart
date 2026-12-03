@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flame_test/flame_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/jalan_sesak/jalan_sesak_game.dart';
 import 'package:minigame/games/jalan_sesak/jam_logic.dart';
 
 // Your car at (2,0) and a vertical lorry at col 3 rows 1-3 blocking it.
@@ -113,6 +116,102 @@ void main() {
       final l = generateLevel(20, Random(1), budget: Duration.zero);
       expect(solve(l.board)!.length, l.fewest);
       expect(l.fewest, greaterThan(0));
+    });
+  });
+
+  group('Jalan Sesak game', () {
+    JamLevel fixed(int _) => JamLevel(blocked(), 2);
+    JalanSesakGame make() => JalanSesakGame(makeLevel: (l) async => fixed(l));
+
+    testWithGame<JalanSesakGame>('starts level 1 with the status pill', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.level, 1);
+      expect(g.status.value, 'Level 1 · Moves 0 · Target 2');
+    });
+
+    testWithGame<JalanSesakGame>('drag past a blocker stops at it; no-move drags are not counted', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.dragVehicle(0, 4);
+      expect(g.current!.board.vehicles[0].col, 1);
+      expect(g.current!.board.moves, 1);
+      g.dragVehicle(0, 0);
+      g.dragVehicle(0, 5); // already against the lorry: nothing happens
+      g.dragVehicle(0, -1);
+      g.dragVehicle(0, -1); // against the wall
+      expect(g.current!.board.vehicles[0].col, 0);
+      expect(g.current!.board.moves, 2);
+      expect(g.status.value, 'Level 1 · Moves 2 · Target 2');
+    });
+
+    testWithGame<JalanSesakGame>('solving scores 3 stars and moves on', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.dragVehicle(1, 2);
+      g.dragVehicle(0, 4);
+      expect(g.score.value, 10 * 1 + 10 * 3);
+      expect(g.busy, isTrue);
+      g.undo();
+      g.restartLevel();
+      g.showHint();
+      expect(g.current!.board.isSolved, isTrue);
+      expect(g.hintUsed, isFalse);
+      g.update(2);
+      await g.loadLevel();
+      expect(g.level, 2);
+      expect(g.busy, isFalse);
+    });
+
+    testWithGame<JalanSesakGame>('undo and restart put vehicles back', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.dragVehicle(1, 2);
+      g.undo();
+      expect(g.current!.board.moves, 0);
+      g.dragVehicle(1, 2);
+      g.dragVehicle(1, -3);
+      g.restartLevel();
+      expect(g.current!.board.vehicles[1].row, 1);
+    });
+
+    testWithGame<JalanSesakGame>('hint points at a first move and caps stars', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.showHint();
+      expect(g.hint, (vehicle: 1, delta: 2));
+      g.dragVehicle(1, 2);
+      g.dragVehicle(0, 4);
+      expect(g.score.value, 10 * 1 + 10 * 1);
+    });
+
+    testWithGame<JalanSesakGame>('a hint with no answer shows nothing but still caps stars', () {
+      return JalanSesakGame(makeLevel: (l) async => JamLevel(JamBoard([
+        const Vehicle(row: 2, col: 0, length: 2, horizontal: true),
+        const Vehicle(row: 0, col: 3, length: 3, horizontal: false),
+        const Vehicle(row: 3, col: 3, length: 3, horizontal: false),
+      ]), 1));
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.showHint();
+      expect(g.hint, isNull);
+      expect(g.hintUsed, isTrue);
+    });
+
+    final gate = Completer<JamLevel>();
+    testWithGame<JalanSesakGame>('a stale level result is dropped', () {
+      var calls = 0;
+      return JalanSesakGame(makeLevel: (l) => ++calls == 1 ? gate.future : Future.value(fixed(l)));
+    }, (g) async {
+      await g.ready();
+      g.resetGame();
+      await g.loadLevel();
+      // The first request (from loading the game) finishes last.
+      gate.complete(JamLevel(JamBoard([const Vehicle(row: 2, col: 3, length: 2, horizontal: true)]), 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current!.fewest, 2);
+      expect(g.busy, isFalse);
     });
   });
 }
