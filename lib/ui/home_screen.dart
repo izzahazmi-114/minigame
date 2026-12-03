@@ -67,6 +67,7 @@ import '../games/paper_plane/paper_plane_game.dart';
 import '../games/pasar_malam/pasar_malam_game.dart';
 import '../games/picture_logic/picture_logic_game.dart';
 import '../games/pipe_flow/pipe_flow_game.dart';
+import '../games/jalan_sesak/jalan_sesak_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
 import '../games/reaction_duel/reaction_duel_game.dart';
 import '../games/reversi/reversi_game.dart';
@@ -231,6 +232,19 @@ final List<_Entry> _games = [
     tips: const ['Pour onto the same color or into an empty bottle.', 'Each bottle holds 4 layers.', 'Every level can be solved.'],
     build: (e) {
       final game = PotionSortGame();
+      return e.screen(game, hud: StatusPill(game.status));
+    },
+  ),
+  _Entry(
+    title: 'Jalan Sesak',
+    subtitle: 'The car park is jammed! Slide cars and lorries aside to drive your red car out.',
+    icon: Icons.directions_car,
+    colors: const [Color(0xFFE5404F), Color(0xFF2E3440)],
+    scoreKey: 'jalan_sesak',
+    howToPlay: 'Drag a car or lorry along its lane',
+    tips: const ['Cars only slide forward or back.', 'Solve in the fewest moves for 3 stars.', 'A hint costs your stars for that level.'],
+    build: (e) {
+      final game = JalanSesakGame();
       return e.screen(game, hud: StatusPill(game.status));
     },
   ),

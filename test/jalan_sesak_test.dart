@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flame_test/flame_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/jalan_sesak/jalan_sesak_game.dart';
 import 'package:minigame/games/jalan_sesak/jam_logic.dart';
+import 'package:minigame/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Your car at (2,0) and a vertical lorry at col 3 rows 1-3 blocking it.
 JamBoard blocked() => JamBoard([
@@ -91,7 +94,8 @@ void main() {
     test('generated levels are valid, unsolved and their fewest moves are right', () {
       final rng = Random(7);
       for (final level in [1, 4, 9]) {
-        final l = generateLevel(level, rng);
+        // A long budget so a busy machine still reaches the band.
+        final l = generateLevel(level, rng, budget: const Duration(seconds: 30));
         final b = l.board;
         expect(b.isSolved, isFalse);
         final car = b.vehicles.first;
@@ -213,5 +217,12 @@ void main() {
       expect(g.current!.fewest, 2);
       expect(g.busy, isFalse);
     });
+  });
+
+  testWidgets('Jalan Sesak is on the Games tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MiniGamesApp());
+    await tester.scrollUntilVisible(find.text('Jalan Sesak'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Jalan Sesak'), findsOneWidget);
   });
 }

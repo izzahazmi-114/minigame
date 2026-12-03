@@ -251,11 +251,11 @@ JamLevel generateLevel(int level, Random rng, {Duration budget = const Duration(
 }
 
 /// Top-level wrapper so `compute` can run [generateLevel] off the main thread.
-/// Hard levels get longer, since the game makes them while the player is
-/// still busy with the level before.
+/// Generous budgets: the game makes each level while the player is still
+/// busy with the one before, and slow phones need the time to reach the band.
 JamLevel generateLevelIsolate((int, int) args) {
   final (level, seed) = args;
-  return generateLevel(level, Random(seed), budget: Duration(milliseconds: level >= 16 ? 4000 : 1500));
+  return generateLevel(level, Random(seed), budget: Duration(milliseconds: level >= 16 ? 6000 : 3000));
 }
 
 Vehicle _randomCar(Random rng) =>
