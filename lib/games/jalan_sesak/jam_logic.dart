@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math';
 
 /// The rules of Jalan Sesak, with no drawing code. A 6×6 car park full of
 /// cars and lorries. Each one slides only along its own direction. Slide them
@@ -179,4 +180,174 @@ int starsFor(int moves, int fewest, {required bool hintUsed}) {
   if (moves <= fewest) return 3;
   if (moves <= fewest + 3) return 2;
   return 1;
+}
+
+/// The fewest-moves range a level of this number should need.
+(int, int) targetBand(int level) {
+  if (level <= 3) return (3, 6);
+  if (level <= 8) return (7, 11);
+  if (level <= 15) return (12, 17);
+  return (18, 60);
+}
+
+class JamLevel {
+  const JamLevel(this.board, this.fewest);
+
+  final JamBoard board;
+
+  /// The fewest moves that solve [board].
+  final int fewest;
+}
+
+/// Makes a level whose fewest moves fall in [targetBand], or the hardest one
+/// found before [budget] runs out.
+///
+/// Instead of solving random starts, it explores every position reachable
+/// from a layout. Moves can be undone, so each position's distance to the
+/// nearest solved one is its fewest-moves count, and any position in the band
+/// is a good level. Random layouts are rarely deep, so it climbs: keep the
+/// hardest layout so far, tweak it (take out or add vehicles), and keep the
+/// tweak when it is at least as hard. Start afresh when it stops improving.
+JamLevel generateLevel(int level, Random rng, {Duration budget = const Duration(milliseconds: 1500)}) {
+  final clock = Stopwatch()..start();
+  final (lo, hi) = targetBand(level);
+  final count = min(6 + level ~/ 3, 13);
+  JamLevel? hardest;
+  List<Vehicle>? current;
+  var currentDist = 0;
+  var stale = 0;
+  while (true) {
+    final List<Vehicle> layout;
+    if (current == null || stale > 40) {
+      layout = _fill([_randomCar(rng)], count, rng);
+      stale = 0;
+      currentDist = 0;
+    } else {
+      final tweaked = [...current];
+      final removals = rng.nextInt(3);
+      for (var r = 0; r < removals && tweaked.length > 1; r++) {
+        tweaked.removeAt(1 + rng.nextInt(tweaked.length - 1));
+      }
+      layout = _fill(tweaked, min(13, tweaked.length + 1 + rng.nextInt(2)), rng);
+    }
+    final found = _pickFromComponent(layout, lo, hi, rng);
+    if (found != null) {
+      final (vs, dist) = found;
+      final candidate = JamLevel(JamBoard(vs), dist);
+      if (dist >= lo && dist <= hi) return candidate;
+      if (hardest == null || dist > hardest.fewest) hardest = candidate;
+      if (dist >= currentDist) {
+        stale = dist > currentDist ? 0 : stale + 1;
+        current = vs;
+        currentDist = dist;
+      } else {
+        stale++;
+      }
+    } else {
+      stale++;
+    }
+    if (hardest != null && clock.elapsed >= budget) return hardest;
+  }
+}
+
+/// Top-level wrapper so `compute` can run [generateLevel] off the main thread.
+/// Hard levels get longer, since the game makes them while the player is
+/// still busy with the level before.
+JamLevel generateLevelIsolate((int, int) args) {
+  final (level, seed) = args;
+  return generateLevel(level, Random(seed), budget: Duration(milliseconds: level >= 16 ? 4000 : 1500));
+}
+
+Vehicle _randomCar(Random rng) =>
+    Vehicle(row: JamBoard.exitRow, col: rng.nextInt(JamBoard.size - 2), length: 2, horizontal: true);
+
+/// Adds random vehicles to [start] until it has [count] or no more fit.
+List<Vehicle> _fill(List<Vehicle> start, int count, Random rng) {
+  const n = JamBoard.size;
+  final vs = [...start];
+  bool fits(Vehicle v) {
+    for (var k = 0; k < v.length; k++) {
+      final r = v.horizontal ? v.row : v.row + k;
+      final c = v.horizontal ? v.col + k : v.col;
+      if (r >= n || c >= n) return false;
+      if (vs.any((o) => o.covers(r, c))) return false;
+    }
+    // A sideways vehicle in front of your car on the exit row can never move
+    // out of the way.
+    if (v.horizontal && v.row == JamBoard.exitRow) return false;
+    return true;
+  }
+
+  var tries = 0;
+  while (vs.length < count && tries < 200) {
+    tries++;
+    final length = rng.nextInt(4) == 0 ? 3 : 2;
+    final horizontal = rng.nextBool();
+    final v = Vehicle(
+      row: rng.nextInt(horizontal ? n : n - length + 1),
+      col: rng.nextInt(horizontal ? n - length + 1 : n),
+      length: length,
+      horizontal: horizontal,
+    );
+    if (fits(v)) vs.add(v);
+  }
+  return vs;
+}
+
+/// Explores every position reachable from [layout]. Returns a random
+/// position whose distance to a solved one is in [lo]..[hi], or else the
+/// farthest one. Null when no solved position is reachable or the search
+/// grows too large.
+(List<Vehicle>, int)? _pickFromComponent(List<Vehicle> layout, int lo, int hi, Random rng, {int maxStates = 100000}) {
+  List<Vehicle> decode(int key) {
+    final pos = List.filled(layout.length, 0);
+    for (var i = layout.length - 1; i >= 0; i--) {
+      pos[i] = key % JamBoard.size;
+      key ~/= JamBoard.size;
+    }
+    return [for (var i = 0; i < layout.length; i++) layout[i].at(pos[i])];
+  }
+
+  // 1. Every reachable position.
+  final startKey = stateKey(layout);
+  final seen = <int>{startKey};
+  final solved = <int>[];
+  final queue = Queue<int>()..add(startKey);
+  while (queue.isNotEmpty) {
+    final key = queue.removeFirst();
+    final vs = decode(key);
+    if (isSolvedState(vs)) solved.add(key);
+    for (final (_, next) in neighbours(vs)) {
+      final nk = stateKey(next);
+      if (seen.add(nk)) {
+        if (seen.length > maxStates) return null;
+        queue.add(nk);
+      }
+    }
+  }
+  if (solved.isEmpty) return null;
+
+  // 2. Distance from the nearest solved position, outward.
+  final dist = <int, int>{for (final k in solved) k: 0};
+  queue.addAll(solved);
+  while (queue.isNotEmpty) {
+    final key = queue.removeFirst();
+    final d = dist[key]!;
+    for (final (_, next) in neighbours(decode(key))) {
+      final nk = stateKey(next);
+      if (!dist.containsKey(nk)) {
+        dist[nk] = d + 1;
+        queue.add(nk);
+      }
+    }
+  }
+
+  final inBand = [for (final e in dist.entries) if (e.value >= lo && e.value <= hi) e.key];
+  if (inBand.isNotEmpty) {
+    final key = inBand[rng.nextInt(inBand.length)];
+    return (decode(key), dist[key]!);
+  }
+  final far = dist.entries.reduce((a, b) => b.value > a.value ? b : a);
+  if (far.value == 0) return null;
+  return (decode(far.key), far.value);
 }

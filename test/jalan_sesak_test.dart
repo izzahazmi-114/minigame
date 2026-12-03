@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/jalan_sesak/jam_logic.dart';
 
@@ -70,6 +72,47 @@ void main() {
       expect(starsFor(10, 7, hintUsed: false), 2);
       expect(starsFor(11, 7, hintUsed: false), 1);
       expect(starsFor(7, 7, hintUsed: true), 1);
+    });
+  });
+
+  group('Jalan Sesak levels', () {
+    test('target bands', () {
+      expect(targetBand(1), (3, 6));
+      expect(targetBand(3), (3, 6));
+      expect(targetBand(4), (7, 11));
+      expect(targetBand(9), (12, 17));
+      expect(targetBand(16), (18, 60));
+      expect(targetBand(40), (18, 60));
+    });
+
+    test('generated levels are valid, unsolved and their fewest moves are right', () {
+      final rng = Random(7);
+      for (final level in [1, 4, 9]) {
+        final l = generateLevel(level, rng);
+        final b = l.board;
+        expect(b.isSolved, isFalse);
+        final car = b.vehicles.first;
+        expect(car.row, JamBoard.exitRow);
+        expect(car.horizontal, isTrue);
+        expect(car.length, 2);
+        final cells = <(int, int)>{};
+        for (final v in b.vehicles) {
+          for (var k = 0; k < v.length; k++) {
+            final c = v.horizontal ? (v.row, v.col + k) : (v.row + k, v.col);
+            expect(c.$1 >= 0 && c.$1 < 6 && c.$2 >= 0 && c.$2 < 6, isTrue);
+            expect(cells.add(c), isTrue);
+          }
+        }
+        expect(solve(b)!.length, l.fewest);
+        final (lo, hi) = targetBand(level);
+        expect(l.fewest, inInclusiveRange(lo, hi), reason: 'level $level');
+      }
+    });
+
+    test('a tiny budget still returns a solvable level', () {
+      final l = generateLevel(20, Random(1), budget: Duration.zero);
+      expect(solve(l.board)!.length, l.fewest);
+      expect(l.fewest, greaterThan(0));
     });
   });
 }
