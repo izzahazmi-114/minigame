@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math';
 
 /// The rules of Tolak Kotak, with no drawing code. A porter walks around a
 /// storeroom and pushes crates onto goal spots. Crates can be pushed one at
@@ -199,4 +200,264 @@ class KotakBoard {
     }
     return false;
   }
+}
+
+// ---- Solving and making levels ---------------------------------------------
+
+typedef KotakPush = ({int crate, Dir dir});
+
+/// Every cell the porter can walk to from [from] without moving a crate.
+List<bool> _reach(KotakRoom room, Set<int> crates, int from) {
+  final seen = List.filled(room.cellCount, false);
+  seen[from] = true;
+  final stack = [from];
+  while (stack.isNotEmpty) {
+    final at = stack.removeLast();
+    for (final d in Dir.values) {
+      final n = room.neighbour(at, d);
+      if (n == null || seen[n] || room.isWall(n) || crates.contains(n)) continue;
+      seen[n] = true;
+      stack.add(n);
+    }
+  }
+  return seen;
+}
+
+/// One position: the crates, plus the smallest cell the porter can reach
+/// (any cell in the same open area is the same position for pushing).
+/// Packed base 128 with arithmetic only, so it stays exact on the web.
+int _key(int playerArea, Iterable<int> crates) {
+  var key = playerArea;
+  for (final c in crates.toList()..sort()) {
+    key = key * 128 + c;
+  }
+  return key;
+}
+
+(int, List<int>) _unkey(int key, int crateCount) {
+  final crates = List.filled(crateCount, 0);
+  for (var i = crateCount - 1; i >= 0; i--) {
+    crates[i] = key % 128;
+    key ~/= 128;
+  }
+  return (key, crates);
+}
+
+int _area(List<bool> reach) => reach.indexOf(true);
+
+/// Fewest pushes that solve [board] from where it is now. Empty when solved;
+/// null when it can't be solved or the search visits more than [maxStates]
+/// positions.
+List<KotakPush>? solveKotak(KotakBoard board, {int maxStates = 200000}) {
+  final room = board.room;
+  if (board.isSolved) return [];
+  final n = board.crates.length;
+  final startReach = _reach(room, board.crates, board.player);
+  final startKey = _key(_area(startReach), board.crates);
+  final parent = <int, (int, KotakPush)>{startKey: (startKey, (crate: -1, dir: Dir.up))};
+  final queue = Queue<int>()..add(startKey);
+  while (queue.isNotEmpty) {
+    final key = queue.removeFirst();
+    final (area, list) = _unkey(key, n);
+    final crates = list.toSet();
+    final reach = _reach(room, crates, area);
+    for (final c in list) {
+      for (final d in Dir.values) {
+        final behind = room.neighbour(c, d.opposite);
+        final ahead = room.neighbour(c, d);
+        if (behind == null || !reach[behind]) continue;
+        if (ahead == null || room.isWall(ahead) || crates.contains(ahead)) continue;
+        final moved = {...crates}
+          ..remove(c)
+          ..add(ahead);
+        final nk = _key(_area(_reach(room, moved, c)), moved);
+        if (parent.containsKey(nk)) continue;
+        if (parent.length >= maxStates) return null;
+        parent[nk] = (key, (crate: c, dir: d));
+        if (moved.every(room.goals.contains)) {
+          final path = <KotakPush>[];
+          var k = nk;
+          while (k != startKey) {
+            final (prev, push) = parent[k]!;
+            path.add(push);
+            k = prev;
+          }
+          return path.reversed.toList();
+        }
+        queue.add(nk);
+      }
+    }
+  }
+  return null;
+}
+
+/// Room size inside the walls, crate count and fewest-pushes band per level.
+({int size, int crates, int lo, int hi}) kotakSpec(int level) {
+  if (level <= 3) return (size: 6, crates: 2, lo: 4, hi: 8);
+  if (level <= 8) return (size: 7, crates: level.isEven ? 3 : 2, lo: 9, hi: 15);
+  if (level <= 15) return (size: 8, crates: 3, lo: 16, hi: 25);
+  // Four crates in a 9×9 room is too many positions to search in time.
+  return (size: 9, crates: 3, lo: 26, hi: 80);
+}
+
+/// How long the level maker may search. On phones it runs in the background
+/// while the player is busy with the level before; on the web it shares the
+/// screen's thread, so it stays short.
+Duration kotakBudget(int level, {required bool web}) {
+  if (web) return const Duration(milliseconds: 300);
+  return Duration(milliseconds: level >= 16 ? 6000 : 3000);
+}
+
+class KotakLevel {
+  const KotakLevel(this.board, this.fewest, [this.distances = const {}]);
+
+  final KotakBoard board;
+
+  /// The fewest pushes that solve [board].
+  final int fewest;
+
+  /// Fewest pushes left from positions near the solution path, found while
+  /// making the level. Lets [hintFor] answer instantly.
+  final Map<int, int> distances;
+}
+
+/// The key of [board]'s current position, as used in [KotakLevel.distances].
+int positionKey(KotakBoard board) =>
+    _key(_area(_reach(board.room, board.crates, board.player)), board.crates);
+
+/// The next push on a shortest way to the solution, or null when there is
+/// none. Uses [distances] when the position is in it, else a short search.
+KotakPush? hintFor(KotakBoard board, Map<int, int> distances) {
+  if (board.isSolved) return null;
+  final here = distances[positionKey(board)];
+  if (here != null) {
+    final room = board.room;
+    final crates = board.crates.toSet();
+    final reach = _reach(room, crates, board.player);
+    for (final c in crates) {
+      for (final d in Dir.values) {
+        final behind = room.neighbour(c, d.opposite);
+        final ahead = room.neighbour(c, d);
+        if (behind == null || !reach[behind]) continue;
+        if (ahead == null || room.isWall(ahead) || crates.contains(ahead)) continue;
+        final moved = {...crates}
+          ..remove(c)
+          ..add(ahead);
+        final nk = _key(_area(_reach(room, moved, c)), moved);
+        if (distances[nk] == here - 1) return (crate: c, dir: d);
+      }
+    }
+  }
+  final path = solveKotak(board, maxStates: 20000);
+  return path == null || path.isEmpty ? null : path.first;
+}
+
+/// Top-level wrapper so `compute` can run [generateKotak] off the main thread.
+KotakLevel generateKotakIsolate((int, int, bool) args) {
+  final (level, seed, web) = args;
+  return generateKotak(level, Random(seed), budget: kotakBudget(level, web: web));
+}
+
+/// Makes a level whose fewest pushes fall in the level's band, or the
+/// hardest one found before [budget] runs out.
+///
+/// Works backwards: start with every crate on its goal, then search with
+/// pulls (the reverse of a push). The number of pulls to reach a position is
+/// the fewest pushes to solve it, and every position found can be solved.
+KotakLevel generateKotak(int level, Random rng, {Duration budget = const Duration(milliseconds: 3000)}) {
+  final clock = Stopwatch()..start();
+  final spec = kotakSpec(level);
+  KotakLevel? hardest;
+  while (true) {
+    final found = _tryRoom(spec, rng);
+    if (found != null) {
+      if (found.fewest >= spec.lo && found.fewest <= spec.hi) return found;
+      if (hardest == null || found.fewest > hardest.fewest) hardest = found;
+    }
+    if (hardest != null && clock.elapsed >= budget) return hardest;
+  }
+}
+
+KotakRoom _randomRoom(int size, Random rng, Set<int> goals) {
+  final width = size + 2;
+  final walls = <int>{
+    for (var i = 0; i < width; i++) ...[i, (width - 1) * width + i, i * width, i * width + width - 1],
+  };
+  final inner = size * size ~/ 8;
+  var tries = 0;
+  while (walls.length < 4 * (width - 1) + inner && tries < inner * 6) {
+    tries++;
+    final cell = (1 + rng.nextInt(size)) * width + 1 + rng.nextInt(size);
+    if (walls.contains(cell)) continue;
+    walls.add(cell);
+    // Keep every floor square connected.
+    final floor = [for (var i = 0; i < width * width; i++) if (!walls.contains(i)) i];
+    final room = KotakRoom(width: width, height: width, walls: walls, goals: goals);
+    if (_reach(room, const {}, floor.first).where((x) => x).length != floor.length) walls.remove(cell);
+  }
+  return KotakRoom(width: width, height: width, walls: walls, goals: goals);
+}
+
+KotakLevel? _tryRoom(({int size, int crates, int lo, int hi}) spec, Random rng, {int maxStates = 150000}) {
+  final goals = <int>{};
+  final room = _randomRoom(spec.size, rng, goals);
+  final floor = [for (var i = 0; i < room.cellCount; i++) if (!room.isWall(i)) i]..shuffle(rng);
+  if (floor.length < spec.crates + 3) return null;
+  goals.addAll(floor.take(spec.crates));
+  final n = spec.crates;
+
+  // Every solved position: crates on the goals, porter in each open area.
+  final dist = <int, int>{};
+  final queue = Queue<int>();
+  final covered = <int>{...goals};
+  for (final cell in floor) {
+    if (covered.contains(cell)) continue;
+    final reach = _reach(room, goals, cell);
+    for (var i = 0; i < reach.length; i++) {
+      if (reach[i]) covered.add(i);
+    }
+    final key = _key(_area(reach), goals);
+    dist[key] = 0;
+    queue.add(key);
+  }
+
+  // Search outward with pulls. Breadth-first, so each distance is exact
+  // even if the search stops early.
+  while (queue.isNotEmpty && dist.length < maxStates) {
+    final key = queue.removeFirst();
+    final d0 = dist[key]!;
+    final (area, list) = _unkey(key, n);
+    final crates = list.toSet();
+    final reach = _reach(room, crates, area);
+    for (final c in list) {
+      for (final d in Dir.values) {
+        final q = room.neighbour(c, d);
+        if (q == null || !reach[q]) continue;
+        final q2 = room.neighbour(q, d);
+        if (q2 == null || room.isWall(q2) || crates.contains(q2)) continue;
+        final moved = {...crates}
+          ..remove(c)
+          ..add(q);
+        final nk = _key(_area(_reach(room, moved, q2)), moved);
+        if (dist.containsKey(nk)) continue;
+        dist[nk] = d0 + 1;
+        queue.add(nk);
+      }
+    }
+  }
+
+  final inBand = [for (final e in dist.entries) if (e.value >= spec.lo && e.value <= spec.hi) e.key];
+  final int key;
+  if (inBand.isNotEmpty) {
+    key = inBand[rng.nextInt(inBand.length)];
+  } else {
+    final far = dist.entries.reduce((a, b) => b.value > a.value ? b : a);
+    if (far.value == 0) return null;
+    key = far.key;
+  }
+  final (area, crates) = _unkey(key, n);
+  final fewest = dist[key]!;
+  // Keep only what hints can use, so the table is small to hand back.
+  dist.removeWhere((_, v) => v > fewest + 4);
+  return KotakLevel(KotakBoard(room, crates.toSet(), area), fewest, dist);
 }
