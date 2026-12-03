@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flame/events.dart';
 import 'package:flame/extensions.dart';
+import 'package:flame/game.dart';
 import 'package:flame_test/flame_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,19 @@ KotakBoard small() => KotakBoard.parse([
   '#   . #',
   '#######',
 ]);
+
+Future<void> pumpUntilLoaded(WidgetTester tester, TolakKotakGame g) async {
+  SharedPreferences.setMockInitialValues({});
+  await tester.pumpWidget(MaterialApp(home: GameWidget(game: g)));
+  for (var i = 0; i < 50 && g.current == null; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  expect(g.current, isNotNull);
+  // A few more frames so the game widget attaches its tap and drag handlers.
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
 
 void main() {
   group('Tolak Kotak rules', () {
@@ -353,6 +367,42 @@ void main() {
       g.onDragEnd(DragEndEvent(1, DragEndDetails()));
       g.onDragEnd(DragEndEvent(2, DragEndDetails()));
     });
+  });
+
+  testWidgets('a real swipe that starts on the floor pushes from where the porter stands', (tester) async {
+    final g = TolakKotakGame(makeLevel: (l) async => KotakLevel(KotakBoard.parse(['#####', '#@\$.#', '#   #', '#####']), 1));
+    await pumpUntilLoaded(tester, g);
+    // Start the swipe on floor square 11, away from the porter on 6.
+    final start = g.camera.localToGlobal(g.cellCenter(11)).toOffset();
+    await tester.dragFrom(start, const Offset(80, 0));
+    // Let the tap recogniser's long-press timer run out.
+    await tester.pump(const Duration(seconds: 1));
+    expect(g.current!.board.isSolved, isTrue);
+  });
+
+  testWidgets('a real tap on the floor still walks there', (tester) async {
+    final g = TolakKotakGame(makeLevel: (l) async => KotakLevel(KotakBoard.parse(['#####', '#@\$.#', '#   #', '#####']), 1));
+    await pumpUntilLoaded(tester, g);
+    await tester.tapAt(g.camera.localToGlobal(g.cellCenter(13)).toOffset());
+    // Let the tap recogniser's long-press timer run out.
+    await tester.pump(const Duration(seconds: 1));
+    expect(g.current!.board.player, 13);
+  });
+
+  test('a level maker past its deadline stops searching each room early', () {
+    final l = generateKotak(16, Random(1), budget: Duration.zero, elapsed: () => const Duration(hours: 1));
+    expect(l.fewest, greaterThan(0));
+    expect(l.distances.length, lessThan(5000));
+  });
+
+  testWithGame<TolakKotakGame>('a hint with no answer does not cost stars', () {
+    return TolakKotakGame(makeLevel: (l) async => KotakLevel(KotakBoard.parse(['#####', '#\$ .#', '#@  #', '#####']), 1));
+  }, (g) async {
+    await g.ready();
+    await g.loadLevel();
+    g.showHint();
+    expect(g.hint, isNull);
+    expect(g.hintUsed, isFalse);
   });
 
   testWidgets('Tolak Kotak is on the Games tab', (tester) async {

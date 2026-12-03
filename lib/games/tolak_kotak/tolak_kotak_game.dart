@@ -203,8 +203,9 @@ class TolakKotakGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboar
   void showHint() {
     final c = current;
     if (busy || c == null) return;
-    hintUsed = true;
     hint = hintFor(c.board, c.distances);
+    // Only a hint that actually helps costs stars.
+    if (hint != null) hintUsed = true;
     _hintLeft = hint == null ? 0 : hintTime;
     sfx(hint == null ? Sfx.error : Sfx.ding);
   }
@@ -245,10 +246,12 @@ class TolakKotakGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboar
 
   // ---- Input ----------------------------------------------------------------
 
+  /// Walks on lift-off, not touch-down: a finger that moves becomes a swipe
+  /// and the tap is cancelled, so a swipe never walks the porter first.
   @override
-  void onTapDown(TapDownEvent event) {
+  void onTapUp(TapUpEvent event) {
     final c = current;
-    if (busy || c == null) return;
+    if (busy || c == null || _dragPointer != null) return;
     final p = camera.globalToLocal(event.canvasPosition) - origin;
     final room = c.board.room;
     final col = (p.x / cell).floor(), row = (p.y / cell).floor();

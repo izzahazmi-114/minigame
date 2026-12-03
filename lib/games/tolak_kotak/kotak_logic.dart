@@ -364,17 +364,23 @@ KotakLevel generateKotakIsolate((int, int, bool) args) {
 /// Works backwards: start with every crate on its goal, then search with
 /// pulls (the reverse of a push). The number of pulls to reach a position is
 /// the fewest pushes to solve it, and every position found can be solved.
-KotakLevel generateKotak(int level, Random rng, {Duration budget = const Duration(milliseconds: 3000)}) {
+KotakLevel generateKotak(
+  int level,
+  Random rng, {
+  Duration budget = const Duration(milliseconds: 3000),
+  Duration Function()? elapsed,
+}) {
   final clock = Stopwatch()..start();
+  final time = elapsed ?? () => clock.elapsed;
   final spec = kotakSpec(level);
   KotakLevel? hardest;
   while (true) {
-    final found = _tryRoom(spec, rng);
+    final found = _tryRoom(spec, rng, timeUp: () => time() >= budget);
     if (found != null) {
       if (found.fewest >= spec.lo && found.fewest <= spec.hi) return found;
       if (hardest == null || found.fewest > hardest.fewest) hardest = found;
     }
-    if (hardest != null && clock.elapsed >= budget) return hardest;
+    if (hardest != null && time() >= budget) return hardest;
   }
 }
 
@@ -398,7 +404,15 @@ KotakRoom _randomRoom(int size, Random rng, Set<int> goals) {
   return KotakRoom(width: width, height: width, walls: walls, goals: goals);
 }
 
-KotakLevel? _tryRoom(({int size, int crates, int lo, int hi}) spec, Random rng, {int maxStates = 150000}) {
+/// Searches one random room. Stops early once [timeUp] says so, but only
+/// after [minStates] positions, so every room still yields a real level.
+KotakLevel? _tryRoom(
+  ({int size, int crates, int lo, int hi}) spec,
+  Random rng, {
+  required bool Function() timeUp,
+  int maxStates = 150000,
+  int minStates = 2000,
+}) {
   final goals = <int>{};
   final room = _randomRoom(spec.size, rng, goals);
   final floor = [for (var i = 0; i < room.cellCount; i++) if (!room.isWall(i)) i]..shuffle(rng);
@@ -423,7 +437,9 @@ KotakLevel? _tryRoom(({int size, int crates, int lo, int hi}) spec, Random rng, 
 
   // Search outward with pulls. Breadth-first, so each distance is exact
   // even if the search stops early.
+  var visited = 0;
   while (queue.isNotEmpty && dist.length < maxStates) {
+    if (++visited % 256 == 0 && dist.length >= minStates && timeUp()) break;
     final key = queue.removeFirst();
     final d0 = dist[key]!;
     final (area, list) = _unkey(key, n);
