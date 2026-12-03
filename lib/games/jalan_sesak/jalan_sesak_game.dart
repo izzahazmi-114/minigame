@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../services/high_scores.dart';
 import '../../services/sound.dart';
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
@@ -32,7 +33,7 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   JalanSesakGame({Future<JamLevel> Function(int level)? makeLevel}) : _makeLevel = makeLevel ?? _computeLevel;
 
   static Future<JamLevel> _computeLevel(int level) =>
-      compute(generateLevelIsolate, (level, Random().nextInt(1 << 30)));
+      compute(generateLevelIsolate, (level, Random().nextInt(1 << 30), kIsWeb));
 
   static final Vector2 viewSize = Vector2(420, 760);
   static const double cell = 60;
@@ -57,6 +58,7 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   /// The vehicle being dragged and how far along its lane, in world units.
   int? dragging;
   double dragOffset = 0;
+  int? _dragPointer;
   Vector2? _dragStart;
 
   /// True while a level is loading or the level-clear pause is running.
@@ -99,6 +101,7 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   Future<void> loadLevel() async {
     final id = ++_request;
     _loading = true;
+    current = null;
     dragging = null;
     status.value = 'Parking cars…';
     final ahead = _next;
@@ -186,6 +189,11 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
     final c = current!;
     lastStars = starsFor(c.board.moves, c.fewest, hintUsed: hintUsed);
     addScore(10 * level + 10 * lastStars);
+    // Levels never end the run, so save the best as it grows.
+    if (score.value > best.value) {
+      best.value = score.value;
+      HighScores.save(scoreKey, score.value);
+    }
     sfx(Sfx.success);
     status.value = 'Level $level done! ${'★' * lastStars}${'☆' * (3 - lastStars)}';
     _clearLeft = clearTime;
@@ -223,7 +231,8 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
     final row = (p.y / cell).floor(), col = (p.x / cell).floor();
     if (row < 0 || col < 0 || row >= JamBoard.size || col >= JamBoard.size) return;
     final i = c.board.vehicleAt(row, col);
-    if (i == null) return;
+    if (i == null || _dragPointer != null) return;
+    _dragPointer = event.pointerId;
     dragging = i;
     dragOffset = 0;
     _dragStart = camera.globalToLocal(event.canvasPosition);
@@ -233,6 +242,7 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   @override
   void onDragUpdate(DragUpdateEvent event) {
     super.onDragUpdate(event);
+    if (event.pointerId != _dragPointer) return;
     final i = dragging, start = _dragStart, c = current;
     if (i == null || start == null || c == null) return;
     final p = camera.globalToLocal(event.canvasEndPosition);
@@ -244,12 +254,15 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   @override
   void onDragEnd(DragEndEvent event) {
     super.onDragEnd(event);
+    if (event.pointerId != _dragPointer) return;
     _finishDrag();
   }
 
   @override
   void onDragCancel(DragCancelEvent event) {
     super.onDragCancel(event);
+    if (event.pointerId != _dragPointer) return;
+    _dragPointer = null;
     dragging = null;
     dragOffset = 0;
   }
@@ -257,6 +270,7 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   void _finishDrag() {
     final i = dragging;
     dragging = null;
+    _dragPointer = null;
     final cells = (dragOffset / cell).round();
     dragOffset = 0;
     if (i != null && cells != 0) dragVehicle(i, cells);

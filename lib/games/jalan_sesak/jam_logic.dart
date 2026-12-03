@@ -250,12 +250,18 @@ JamLevel generateLevel(int level, Random rng, {Duration budget = const Duration(
   }
 }
 
+/// How long the level maker may search. On phones it runs in the
+/// background while the player is busy with the level before, so it can take
+/// its time. On the web it shares the screen's thread, so it stays short.
+Duration levelBudget(int level, {required bool web}) {
+  if (web) return const Duration(milliseconds: 300);
+  return Duration(milliseconds: level >= 16 ? 6000 : 3000);
+}
+
 /// Top-level wrapper so `compute` can run [generateLevel] off the main thread.
-/// Generous budgets: the game makes each level while the player is still
-/// busy with the one before, and slow phones need the time to reach the band.
-JamLevel generateLevelIsolate((int, int) args) {
-  final (level, seed) = args;
-  return generateLevel(level, Random(seed), budget: Duration(milliseconds: level >= 16 ? 6000 : 3000));
+JamLevel generateLevelIsolate((int, int, bool) args) {
+  final (level, seed, web) = args;
+  return generateLevel(level, Random(seed), budget: levelBudget(level, web: web));
 }
 
 Vehicle _randomCar(Random rng) =>

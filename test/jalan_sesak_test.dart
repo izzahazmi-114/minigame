@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flame/extensions.dart';
+import 'package:flame/events.dart';
 import 'package:flame_test/flame_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/jalan_sesak/jalan_sesak_game.dart';
 import 'package:minigame/games/jalan_sesak/jam_logic.dart';
 import 'package:minigame/main.dart';
+import 'package:minigame/services/high_scores.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Your car at (2,0) and a vertical lorry at col 3 rows 1-3 blocking it.
@@ -201,6 +204,88 @@ void main() {
       g.showHint();
       expect(g.hint, isNull);
       expect(g.hintUsed, isTrue);
+    });
+
+    testWithGame<JalanSesakGame>('a solved level saves the best score', make, (g) async {
+      SharedPreferences.setMockInitialValues({});
+      await g.ready();
+      await g.loadLevel();
+      g.dragVehicle(1, 2);
+      g.dragVehicle(0, 4);
+      expect(g.best.value, 40);
+      await Future<void>.delayed(Duration.zero);
+      expect(await HighScores.best('jalan_sesak'), 40);
+    });
+
+    test('level makers get a short budget on the web, where they share the screen thread', () {
+      expect(levelBudget(3, web: false), const Duration(milliseconds: 3000));
+      expect(levelBudget(16, web: false), const Duration(milliseconds: 6000));
+      expect(levelBudget(3, web: true), const Duration(milliseconds: 300));
+      expect(levelBudget(16, web: true), const Duration(milliseconds: 300));
+    });
+
+    final slow = Completer<JamLevel>();
+    testWithGame<JalanSesakGame>('the finished board is cleared while the next level loads', () {
+      return JalanSesakGame(makeLevel: (l) => l == 1 ? Future.value(fixed(l)) : slow.future);
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.dragVehicle(1, 2);
+      g.dragVehicle(0, 4);
+      g.update(2);
+      expect(g.level, 2);
+      expect(g.current, isNull);
+      slow.complete(fixed(2));
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current, isNotNull);
+    });
+
+    var levelTwoWorks = false;
+    testWithGame<JalanSesakGame>('after a failed load, Restart tries the same level again', () {
+      return JalanSesakGame(makeLevel: (l) {
+        if (l == 2 && !levelTwoWorks) return Future.error(StateError('isolate died'));
+        return Future.value(fixed(l));
+      });
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.dragVehicle(1, 2);
+      g.dragVehicle(0, 4);
+      g.update(2);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current, isNull);
+      expect(g.status.value, 'Could not park the cars. Tap Restart.');
+      levelTwoWorks = true;
+      g.restartLevel();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.level, 2);
+      expect(g.current!.board.isSolved, isFalse);
+    });
+
+    testWithGame<JalanSesakGame>('a second finger does not take over the first drag', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      Offset screen(int row, int col) {
+        final w = JalanSesakGame.boardOrigin + Vector2((col + 0.5) * 60, (row + 0.5) * 60);
+        return g.camera.localToGlobal(w).toOffset();
+      }
+
+      // Finger 1 on the lorry, finger 2 lands on your car.
+      g.onDragStart(DragStartEvent(1, g, DragStartDetails(globalPosition: screen(1, 3), localPosition: screen(1, 3))));
+      g.onDragStart(DragStartEvent(2, g, DragStartDetails(globalPosition: screen(2, 1), localPosition: screen(2, 1))));
+      expect(g.dragging, 1);
+      // Finger 2 moving or lifting does nothing.
+      g.onDragUpdate(DragUpdateEvent(2, g, DragUpdateDetails(globalPosition: screen(2, 1), delta: const Offset(200, 0))));
+      g.onDragEnd(DragEndEvent(2, DragEndDetails()));
+      expect(g.current!.board.moves, 0);
+      // Finger 1 slides the lorry down two cells.
+      final down = screen(3, 3) - screen(1, 3);
+      g.onDragUpdate(DragUpdateEvent(1, g, DragUpdateDetails(globalPosition: screen(1, 3), delta: down)));
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      expect(g.current!.board.vehicles[1].row, 3);
+      expect(g.current!.board.vehicles[0].col, 0);
     });
 
     final gate = Completer<JamLevel>();
