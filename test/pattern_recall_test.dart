@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/pattern_recall/pattern_recall_game.dart';
 import 'package:minigame/games/pattern_recall/recall_logic.dart';
+import 'package:minigame/main.dart';
 import 'package:minigame/services/high_scores.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -236,5 +237,12 @@ void main() {
     await tester.tapAt(at);
     await tester.pump(const Duration(seconds: 1));
     expect(g.mode, RecallMode.pattern);
+  });
+
+  testWidgets('Pattern Recall is on the Games tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MiniGamesApp());
+    await tester.scrollUntilVisible(find.text('Pattern Recall'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Pattern Recall'), findsOneWidget);
   });
 }

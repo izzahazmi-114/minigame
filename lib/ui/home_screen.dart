@@ -68,6 +68,7 @@ import '../games/pasar_malam/pasar_malam_game.dart';
 import '../games/picture_logic/picture_logic_game.dart';
 import '../games/pipe_flow/pipe_flow_game.dart';
 import '../games/jalan_sesak/jalan_sesak_game.dart';
+import '../games/pattern_recall/pattern_recall_game.dart';
 import '../games/tolak_kotak/tolak_kotak_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
 import '../games/reaction_duel/reaction_duel_game.dart';
@@ -259,6 +260,19 @@ final List<_Entry> _games = [
     tips: const ['Walk into a crate to push it.', 'A crate in a corner is stuck for good: undo!', 'Fewest pushes earns 3 stars.'],
     build: (e) {
       final game = TolakKotakGame();
+      return e.screen(game, hud: StatusPill(game.status));
+    },
+  ),
+  _Entry(
+    title: 'Pattern Recall',
+    subtitle: 'Squares flash for a moment. Count them, or tap them back. How much can you remember?',
+    icon: Icons.grid_view_rounded,
+    colors: const [Color(0xFF26C6DA), Color(0xFF283593)],
+    scoreKey: 'pattern_recall_pattern',
+    howToPlay: 'Watch the flash, then answer',
+    tips: const ['Count: type how many boxes flashed.', 'Pattern: tap the lit squares, any order.', 'The flash gets shorter each round.'],
+    build: (e) {
+      final game = PatternRecallGame();
       return e.screen(game, hud: StatusPill(game.status));
     },
   ),
