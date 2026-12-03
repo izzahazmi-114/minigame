@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/pattern_recall/pattern_recall_game.dart';
 import 'package:minigame/games/pattern_recall/recall_logic.dart';
 import 'package:minigame/main.dart';
+import 'package:minigame/ui/game_screen.dart';
 import 'package:minigame/services/high_scores.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -237,6 +238,102 @@ void main() {
     await tester.tapAt(at);
     await tester.pump(const Duration(seconds: 1));
     expect(g.mode, RecallMode.pattern);
+  });
+
+  group('Pattern Recall on the real game screen', () {
+    /// Opens the game the way the app does (top bar, status pill, intro
+    /// card) on a 420×760 screen, and taps through the intro card.
+    Future<PatternRecallGame> open(WidgetTester tester, {Map<String, Object> saved = const {}}) async {
+      SharedPreferences.setMockInitialValues(saved);
+      tester.view.physicalSize = const Size(420, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final g = PatternRecallGame(rng: Random(2));
+      await tester.pumpWidget(MaterialApp(
+        home: GameScreen(
+          game: g,
+          title: 'Pattern Recall',
+          accent: const Color(0xFF26C6DA),
+          howToPlay: 'Watch the flash, then answer',
+          extraHud: StatusPill(g.status),
+        ),
+      ));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.tap(find.text('Tap to play'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      return g;
+    }
+
+    Offset screen(PatternRecallGame g, Offset world) => g.camera.localToGlobal(Vector2(world.dx, world.dy)).toOffset();
+
+    testWidgets('opens without errors and shows the saved best', (tester) async {
+      final g = await open(tester, saved: {'best_pattern_recall_pattern': 7});
+      expect(tester.takeException(), isNull);
+      expect(g.status.value, 'Choose a mode');
+      expect(g.best.value, 7);
+    });
+
+    testWidgets('lives and the Mode button sit below the top bar and status pill', (tester) async {
+      final g = await open(tester);
+      await tester.tapAt(screen(g, g.modeButton(RecallMode.pattern).center));
+      await tester.pump(const Duration(seconds: 1));
+      expect(g.mode, RecallMode.pattern);
+      for (var i = 0; i < RecallRun.startLives; i++) {
+        expect(screen(g, g.heartCenter(i)).dy, greaterThan(120));
+      }
+      expect(screen(g, PatternRecallGame.modeSwitch.topLeft).dy, greaterThan(120));
+      // A real tap on Mode goes back to the mode choice instead of pausing.
+      await tester.tapAt(screen(g, PatternRecallGame.modeSwitch.center));
+      await tester.pump(const Duration(seconds: 1));
+      expect(g.phase, RecallPhase.choosing);
+      expect(g.paused, isFalse);
+    });
+
+    testWidgets('a tap near the top of the top-right square reaches the game', (tester) async {
+      final g = await open(tester);
+      await tester.tapAt(screen(g, g.modeButton(RecallMode.pattern).center));
+      await tester.pump(const Duration(seconds: 1));
+      // Ready (0.8 s) + flash (3 s).
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(g.phase, RecallPhase.answer);
+      final cell = g.cellRect(g.shownSide - 1);
+      await tester.tapAt(screen(g, Offset(cell.center.dx, cell.top + 15)));
+      await tester.pump(const Duration(seconds: 1));
+      expect(g.run!.tapped.isNotEmpty || g.run!.lives == 2, isTrue);
+    });
+  });
+
+  testWithGame<PatternRecallGame>('leaving right after the last life still saves the best', () {
+    SharedPreferences.setMockInitialValues({});
+    return PatternRecallGame(rng: Random(5));
+  }, (g) async {
+    await g.ready();
+    g.chooseMode(RecallMode.count);
+    g.update(PatternRecallGame.readyTime + 0.01);
+    g.update(flashSeconds(1) + 0.01);
+    final n = g.run!.shown.length;
+    for (final ch in '$n'.split('')) {
+      g.pressDigit(int.parse(ch));
+    }
+    g.pressOk();
+    g.update(PatternRecallGame.feedbackTime + 0.01);
+    for (var i = 0; i < 3; i++) {
+      g.update(PatternRecallGame.readyTime + 0.01);
+      g.update(flashSeconds(g.run!.round) + 0.01);
+      g.pressDigit(0);
+      g.pressOk();
+      if (i < 2) g.update(PatternRecallGame.feedbackTime + 0.01);
+    }
+    // Still showing "It was …" when the player taps Mode.
+    g.backToModes();
+    await Future<void>.delayed(Duration.zero);
+    expect(await HighScores.best('pattern_recall_count'), n);
   });
 
   testWidgets('Pattern Recall is on the Games tab', (tester) async {

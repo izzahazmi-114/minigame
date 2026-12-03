@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../services/high_scores.dart';
 import '../../services/sound.dart';
 import '../../shared/burst.dart';
 import '../../shared/mini_game.dart';
@@ -22,7 +23,9 @@ class PatternRecallGame extends FlameGame with TapCallbacks, MiniGame<World> {
   static final Vector2 viewSize = Vector2(420, 760);
   static const double readyTime = 0.8;
   static const double feedbackTime = 1.2;
-  static const Rect area = Rect.fromLTWH(-180, -290, 360, 360);
+  /// The flash area. It sits below the screen's top bar and status pill so
+  /// nothing covers its top row.
+  static const Rect area = Rect.fromLTWH(-160, -235, 320, 320);
 
   final Random _rng;
   final ValueNotifier<String> status = ValueNotifier('');
@@ -54,6 +57,7 @@ class PatternRecallGame extends FlameGame with TapCallbacks, MiniGame<World> {
       ..anchor = Anchor.center
       ..visibleGameSize = viewSize;
     world.add(RecallView());
+    await loadBest();
     resetGame();
   }
 
@@ -62,6 +66,12 @@ class PatternRecallGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   /// Ends the current run (without saving) and shows the mode choice.
   void backToModes() {
+    // Leaving during the last "It was …" moment must not lose a record.
+    final r = run;
+    if (r != null && r.over && !isGameOver.value && r.score > best.value) {
+      best.value = r.score;
+      HighScores.save(scoreKey, r.score);
+    }
     mode = null;
     run = null;
     phase = RecallPhase.choosing;
@@ -177,15 +187,19 @@ class PatternRecallGame extends FlameGame with TapCallbacks, MiniGame<World> {
   Rect modeButton(RecallMode m) =>
       Rect.fromCenter(center: Offset(0, m == RecallMode.count ? -70 : 60), width: 260, height: 90);
 
-  static const Rect modeSwitch = Rect.fromLTWH(110, -360, 90, 40);
+  /// Under the flash area on the left, clear of the screen's own buttons.
+  static const Rect modeSwitch = Rect.fromLTWH(-200, 92, 80, 36);
+
+  /// Where life [i]'s heart is drawn: just above the flash area, on the left.
+  Offset heartCenter(int i) => Offset(area.left + 12 + i * 28.0, area.top - 20);
 
   /// Number pad keys: 1–9, then delete, 0, OK.
   static const List<String> padKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'];
 
   Rect padKey(int i) {
-    const w = 100.0, h = 52.0, gap = 10.0;
+    const w = 100.0, h = 48.0, gap = 10.0;
     final col = i % 3, row = i ~/ 3;
-    return Rect.fromLTWH(-w * 1.5 - gap + col * (w + gap), 130 + row * (h + gap), w, h);
+    return Rect.fromLTWH(-w * 1.5 - gap + col * (w + gap), 135 + row * (h + gap), w, h);
   }
 
   Rect cellRect(int cell) {
@@ -247,7 +261,7 @@ class RecallView extends Component with HasGameReference<PatternRecallGame> {
 
     // Lives and the mode switch.
     for (var i = 0; i < RecallRun.startLives; i++) {
-      _label(canvas, i < r.lives ? '♥' : '♡', Offset(-185 + i * 30.0, -340), 26,
+      _label(canvas, i < r.lives ? '♥' : '♡', g.heartCenter(i), 22,
           color: i < r.lives ? wrong : const Color(0x66FFFFFF));
     }
     canvas.drawRRect(RRect.fromRectAndRadius(PatternRecallGame.modeSwitch, const Radius.circular(20)),
@@ -283,7 +297,7 @@ class RecallView extends Component with HasGameReference<PatternRecallGame> {
         _label(canvas, '?', area.center, 90, color: const Color(0x55FFFFFF));
       }
       // Typed number and the pad.
-      _label(canvas, g.typed.isEmpty ? '–' : g.typed, const Offset(0, 100), 34);
+      _label(canvas, g.typed.isEmpty ? '–' : g.typed, Offset(0, area.bottom + 25), 30);
       for (var i = 0; i < PatternRecallGame.padKeys.length; i++) {
         final rect = g.padKey(i);
         final key = PatternRecallGame.padKeys[i];
