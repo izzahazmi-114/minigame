@@ -277,6 +277,9 @@ void main() {
   });
 
   group('Tolak Kotak game', () {
+    // Each test starts with nothing saved (progress, best score).
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
     // Porter at 6, crate at 7, goal at 8 (width 5). One push solves it.
     KotakLevel fixed([int _ = 0]) => KotakLevel(KotakBoard.parse(['#####', '#@\$.#', '#   #', '#####']), 1);
     TolakKotakGame make() => TolakKotakGame(makeLevel: (l) async => fixed(l));
@@ -375,6 +378,43 @@ void main() {
       await g.ready();
       await g.loadLevel();
       expect(g.showStuck, isTrue);
+    });
+
+    testWithGame<TolakKotakGame>('clearing a level saves where the run is up to', make, (g) async {
+      SharedPreferences.setMockInitialValues({});
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.right);
+      await Future<void>.delayed(Duration.zero);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('tolak_kotak_progress_level'), 2);
+      expect(prefs.getInt('tolak_kotak_progress_score'), 40);
+    });
+
+    testWithGame<TolakKotakGame>('opening the game continues at the saved level and score', () {
+      SharedPreferences.setMockInitialValues({'tolak_kotak_progress_level': 12, 'tolak_kotak_progress_score': 500});
+      return make();
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.level, 12);
+      expect(g.score.value, 500);
+      expect(g.status.value, 'Level 12 · Pushes 0 · Target 1');
+    });
+
+    testWithGame<TolakKotakGame>('restarting from the pause menu starts over and forgets the progress', () {
+      SharedPreferences.setMockInitialValues({'tolak_kotak_progress_level': 12, 'tolak_kotak_progress_score': 500});
+      return make();
+    }, (g) async {
+      await g.ready();
+      g.restart();
+      await g.loadLevel();
+      expect(g.level, 1);
+      expect(g.score.value, 0);
+      await Future<void>.delayed(Duration.zero);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('tolak_kotak_progress_level'), isNull);
+      expect(prefs.getInt('tolak_kotak_progress_score'), isNull);
     });
 
     final slow = Completer<KotakLevel>();

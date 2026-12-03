@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/high_scores.dart';
 import '../../services/sound.dart';
@@ -92,14 +93,58 @@ class TolakKotakGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboar
     world.add(TextButtonComponent('Restart', Vector2(0, 320), restartLevel)..size = Vector2(110, 46));
     world.add(TextButtonComponent('Hint', Vector2(140, 320), showHint)..size = Vector2(110, 46));
     await loadBest();
-    resetGame();
+    await _continueSavedRun();
   }
 
+  static const String _levelKey = 'tolak_kotak_progress_level';
+  static const String _scoreKey = 'tolak_kotak_progress_score';
+
+  /// Picks up where the last run left off, or starts at level 1.
+  Future<void> _continueSavedRun() async {
+    var savedLevel = 1, savedScore = 0;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      savedLevel = prefs.getInt(_levelKey) ?? 1;
+      savedScore = prefs.getInt(_scoreKey) ?? 0;
+    } catch (_) {
+      // No saved progress available; start fresh.
+    }
+    level = max(1, savedLevel);
+    score.value = max(0, savedScore);
+    _clearLeft = 0;
+    _next = null;
+    loadLevel();
+  }
+
+  /// Remembers the level to come back to and the run's score.
+  Future<void> _saveProgress(int nextLevel, int runScore) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_levelKey, nextLevel);
+      await prefs.setInt(_scoreKey, runScore);
+    } catch (_) {
+      // Saving is best effort.
+    }
+  }
+
+  Future<void> _forgetProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_levelKey);
+      await prefs.remove(_scoreKey);
+    } catch (_) {
+      // Saving is best effort.
+    }
+  }
+
+  /// A new run from level 1 (the pause menu's Restart). Forgets the saved
+  /// progress.
   @override
   void resetGame() {
     level = 1;
     _clearLeft = 0;
     _next = null;
+    _forgetProgress();
     loadLevel();
   }
 
@@ -219,6 +264,7 @@ class TolakKotakGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboar
       best.value = score.value;
       HighScores.save(scoreKey, score.value);
     }
+    _saveProgress(level + 1, score.value);
     sfx(Sfx.success);
     status.value = 'Level $level done! ${'★' * lastStars}${'☆' * (3 - lastStars)}';
     _clearLeft = clearTime;
