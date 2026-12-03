@@ -291,13 +291,13 @@ List<KotakPush>? solveKotak(KotakBoard board, {int maxStates = 200000}) {
   return null;
 }
 
-/// Room size inside the walls, crate count and fewest-pushes band per level.
-({int size, int crates, int lo, int hi}) kotakSpec(int level) {
-  if (level <= 3) return (size: 6, crates: 2, lo: 4, hi: 8);
-  if (level <= 8) return (size: 7, crates: level.isEven ? 3 : 2, lo: 9, hi: 15);
-  if (level <= 15) return (size: 8, crates: 3, lo: 16, hi: 25);
-  // Four crates in a 9×9 room is too many positions to search in time.
-  return (size: 9, crates: 3, lo: 26, hi: 80);
+/// Per level: room size inside the walls, crates, inner walls, the fewest
+/// pushes a level must need, and the tricky score to aim for. Rooms stay
+/// small and crowded: tight rooms are trickier than big empty ones.
+({int size, int crates, int walls, int minPushes, int target}) kotakSpec(int level) {
+  final size = level <= 3 ? 6 : (level <= 9 ? 7 : 8);
+  final crates = level <= 3 ? 2 : (level <= 9 ? 3 : 4);
+  return (size: size, crates: crates, walls: size * size ~/ 4, minPushes: 8, target: min(20 + 6 * (level - 1), 90));
 }
 
 /// How long the level maker may search. On phones it runs in the background
@@ -309,7 +309,7 @@ Duration kotakBudget(int level, {required bool web}) {
 }
 
 class KotakLevel {
-  const KotakLevel(this.board, this.fewest, [this.distances = const {}]);
+  const KotakLevel(this.board, this.fewest, [this.distances = const {}, this.tricky = 0]);
 
   final KotakBoard board;
 
@@ -319,6 +319,9 @@ class KotakLevel {
   /// Fewest pushes left from positions near the solution path, found while
   /// making the level. Lets [hintFor] answer instantly.
   final Map<int, int> distances;
+
+  /// How tricky the level is (see [trickScore]).
+  final int tricky;
 }
 
 /// The key of [board]'s current position, as used in [KotakLevel.distances].
@@ -358,12 +361,10 @@ KotakLevel generateKotakIsolate((int, int, bool) args) {
   return generateKotak(level, Random(seed), budget: kotakBudget(level, web: web));
 }
 
-/// Makes a level whose fewest pushes fall in the level's band, or the
-/// hardest one found before [budget] runs out.
-///
-/// Works backwards: start with every crate on its goal, then search with
-/// pulls (the reverse of a push). The number of pulls to reach a position is
-/// the fewest pushes to solve it, and every position found can be solved.
+/// Makes the trickiest level it can for [level]: tries random rooms, scores
+/// their starting positions with [trickScore], and stops as soon as one
+/// reaches the level's target, or returns the trickiest found when [budget]
+/// runs out.
 KotakLevel generateKotak(
   int level,
   Random rng, {
@@ -373,23 +374,30 @@ KotakLevel generateKotak(
   final clock = Stopwatch()..start();
   final time = elapsed ?? () => clock.elapsed;
   final spec = kotakSpec(level);
-  KotakLevel? hardest;
+  KotakLevel? best;
   while (true) {
     final found = _tryRoom(spec, rng, timeUp: () => time() >= budget);
     if (found != null) {
-      if (found.fewest >= spec.lo && found.fewest <= spec.hi) return found;
-      if (hardest == null || found.fewest > hardest.fewest) hardest = found;
+      if (found.tricky >= spec.target && found.fewest >= spec.minPushes) return found;
+      if (best == null || _better(found, best, spec.minPushes)) best = found;
     }
-    if (hardest != null && time() >= budget) return hardest;
+    if (best != null && time() >= budget) return best;
   }
 }
 
-KotakRoom _randomRoom(int size, Random rng, Set<int> goals) {
+/// Long enough beats too short; then trickier wins; then more pushes.
+bool _better(KotakLevel a, KotakLevel b, int minPushes) {
+  final aLong = a.fewest >= minPushes, bLong = b.fewest >= minPushes;
+  if (aLong != bLong) return aLong;
+  if (a.tricky != b.tricky) return a.tricky > b.tricky;
+  return a.fewest > b.fewest;
+}
+
+KotakRoom _randomRoom(int size, int inner, Random rng, Set<int> goals) {
   final width = size + 2;
   final walls = <int>{
     for (var i = 0; i < width; i++) ...[i, (width - 1) * width + i, i * width, i * width + width - 1],
   };
-  final inner = size * size ~/ 8;
   var tries = 0;
   while (walls.length < 4 * (width - 1) + inner && tries < inner * 6) {
     tries++;
@@ -466,7 +474,8 @@ typedef Trickiness = ({int traps, int switches, int wrongWay});
 /// How tricky [board]'s current position is, following one shortest solution
 /// through [distances]:
 /// - traps: pushes on the way that lead to a position that can never be
-///   solved (only counted when [complete], so "never" is certain);
+///   solved, except plain pushes into a corner (only counted when
+///   [complete], so "never" is certain);
 /// - switches: how often the solution changes which crate it pushes (it
 ///   keeps pushing the same crate whenever that is just as short);
 /// - wrongWay: pushes that move a crate farther from its nearest goal.
@@ -504,7 +513,9 @@ Trickiness trickiness(KotakBoard board, Map<int, int> distances, {required bool 
         final nk = _key(_area(_reach(room, moved, c)), moved);
         final nd = distances[nk];
         if (nd == null) {
-          if (complete) traps++;
+          // Jamming a crate into a corner is an obvious mistake; only count
+          // the traps you can't see at a glance.
+          if (complete && !_cornered(room, ahead)) traps++;
           continue;
         }
         if (nd != d - 1) continue;
@@ -527,38 +538,59 @@ Trickiness trickiness(KotakBoard board, Map<int, int> distances, {required bool 
   return (traps: traps, switches: switches, wrongWay: wrongWay);
 }
 
-/// One number for how tricky a level is.
-int trickScore(Trickiness t) => t.traps + 2 * t.switches + 3 * t.wrongWay;
+/// True when [cell] is not a goal and has walls on two sides that meet.
+bool _cornered(KotakRoom room, int cell) {
+  if (room.goals.contains(cell)) return false;
+  bool wall(Dir d) {
+    final n = room.neighbour(cell, d);
+    return n == null || room.isWall(n);
+  }
 
-/// Searches one random room. Stops early once [timeUp] says so, but only
-/// after [minStates] positions, so every room still yields a real level.
+  return (wall(Dir.up) || wall(Dir.down)) && (wall(Dir.left) || wall(Dir.right));
+}
+
+/// One number for how tricky a level is.
+int trickScore(Trickiness t) => t.traps + 3 * t.switches + 4 * t.wrongWay;
+
+/// Searches one random room and returns its trickiest starting position.
+/// Stops searching early once [timeUp] says so, but only after [minStates]
+/// positions, so every room still yields a real level.
 KotakLevel? _tryRoom(
-  ({int size, int crates, int lo, int hi}) spec,
+  ({int size, int crates, int walls, int minPushes, int target}) spec,
   Random rng, {
   required bool Function() timeUp,
   int maxStates = 150000,
   int minStates = 2000,
+  int maxCandidates = 200,
 }) {
   final goals = <int>{};
-  final room = _randomRoom(spec.size, rng, goals);
+  final room = _randomRoom(spec.size, spec.walls, rng, goals);
   final floor = [for (var i = 0; i < room.cellCount; i++) if (!room.isWall(i)) i]..shuffle(rng);
   if (floor.length < spec.crates + 3) return null;
   goals.addAll(floor.take(spec.crates));
   final n = spec.crates;
-  final dist = kotakDistances(room, n, maxStates: maxStates, timeUp: timeUp, minStates: minStates).distances;
+  final search = kotakDistances(room, n, maxStates: maxStates, timeUp: timeUp, minStates: minStates);
+  final dist = search.distances;
 
-  final inBand = [for (final e in dist.entries) if (e.value >= spec.lo && e.value <= spec.hi) e.key];
-  final int key;
-  if (inBand.isNotEmpty) {
-    key = inBand[rng.nextInt(inBand.length)];
-  } else {
-    final far = dist.entries.reduce((a, b) => b.value > a.value ? b : a);
-    if (far.value == 0) return null;
-    key = far.key;
+  // Score the farthest positions that are long enough; if none are, the
+  // farthest one there is.
+  final byDistance = dist.entries.where((e) => e.value > 0).toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  if (byDistance.isEmpty) return null;
+  var candidates = byDistance.where((e) => e.value >= spec.minPushes).take(maxCandidates).toList();
+  if (candidates.isEmpty) candidates = [byDistance.first];
+
+  KotakLevel? best;
+  for (final e in candidates) {
+    final (area, crates) = _unkey(e.key, n);
+    final board = KotakBoard(room, crates.toSet(), area);
+    final score = trickScore(trickiness(board, dist, complete: search.complete));
+    final level = KotakLevel(board, e.value, dist, score);
+    if (best == null || _better(level, best, spec.minPushes)) best = level;
   }
-  final (area, crates) = _unkey(key, n);
-  final fewest = dist[key]!;
+  final chosen = best!;
   // Keep only what hints can use, so the table is small to hand back.
-  dist.removeWhere((_, v) => v > fewest + 4);
-  return KotakLevel(KotakBoard(room, crates.toSet(), area), fewest, dist);
+  final kept = {for (final e in dist.entries) if (e.value <= chosen.fewest + 4) e.key: e.value};
+  final (area, crates) = _unkey(positionKey(chosen.board), n);
+  return KotakLevel(KotakBoard(room, crates.toSet(), area), chosen.fewest, kept, chosen.tricky);
 }

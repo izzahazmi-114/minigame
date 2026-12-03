@@ -136,12 +136,12 @@ void main() {
     });
 
     test('specs per level', () {
-      expect(kotakSpec(1), (size: 6, crates: 2, lo: 4, hi: 8));
-      expect(kotakSpec(4), (size: 7, crates: 3, lo: 9, hi: 15));
-      expect(kotakSpec(5), (size: 7, crates: 2, lo: 9, hi: 15));
-      expect(kotakSpec(9), (size: 8, crates: 3, lo: 16, hi: 25));
-      expect(kotakSpec(16), (size: 9, crates: 3, lo: 26, hi: 80));
-      expect(kotakSpec(17), (size: 9, crates: 3, lo: 26, hi: 80));
+      expect(kotakSpec(1), (size: 6, crates: 2, walls: 9, minPushes: 8, target: 20));
+      expect(kotakSpec(3), (size: 6, crates: 2, walls: 9, minPushes: 8, target: 32));
+      expect(kotakSpec(4), (size: 7, crates: 3, walls: 12, minPushes: 8, target: 38));
+      expect(kotakSpec(9), (size: 7, crates: 3, walls: 12, minPushes: 8, target: 68));
+      expect(kotakSpec(10), (size: 8, crates: 4, walls: 16, minPushes: 8, target: 74));
+      expect(kotakSpec(30), (size: 8, crates: 4, walls: 16, minPushes: 8, target: 90));
     });
 
     test('budgets', () {
@@ -150,9 +150,9 @@ void main() {
       expect(kotakBudget(16, web: true), const Duration(milliseconds: 300));
     });
 
-    test('generated levels are closed, fair and in band', () {
+    test('generated levels are closed, fair and tricky', () {
       final rng = Random(3);
-      for (final level in [1, 4, 9]) {
+      for (final level in [1, 4, 10]) {
         final l = generateKotak(level, rng, budget: const Duration(seconds: 30));
         final b = l.board, room = b.room;
         final spec = kotakSpec(level);
@@ -171,9 +171,33 @@ void main() {
         expect(room.isWall(b.player), isFalse);
         expect(b.crates.contains(b.player), isFalse);
         expect(b.isSolved, isFalse);
-        expect(solveKotak(b)!.length, l.fewest);
-        expect(l.fewest, inInclusiveRange(spec.lo, spec.hi), reason: 'level $level');
+        expect(l.fewest, greaterThanOrEqualTo(spec.minPushes), reason: 'level $level');
+        expect(l.tricky, greaterThanOrEqualTo(spec.target), reason: 'level $level');
+        // Re-measure with a full search (the level's own table is trimmed).
+        final full = kotakDistances(room, spec.crates);
+        expect(full.distances[positionKey(b)], l.fewest);
+        expect(trickScore(trickiness(b, full.distances, complete: full.complete)), l.tricky);
+        // Hints solve it in exactly the fewest pushes.
+        while (!b.isSolved) {
+          final push = hintFor(b, l.distances)!;
+          final behind = push.crate - push.dir.dr * room.width - push.dir.dc;
+          if (b.player != behind) expect(b.walkTo(behind), isTrue);
+          expect(b.step(push.dir), StepResult.pushed);
+        }
+        expect(b.pushes, l.fewest);
       }
+    });
+
+    test('later levels are trickier', () {
+      double average(int level) {
+        var sum = 0;
+        for (var seed = 0; seed < 4; seed++) {
+          sum += generateKotak(level, Random(seed), budget: const Duration(seconds: 2)).tricky;
+        }
+        return sum / 4;
+      }
+
+      expect(average(2), lessThan(average(12)));
     });
 
     test('a zero budget still returns a solvable level, and hints solve it in the fewest pushes', () {
@@ -219,6 +243,14 @@ void main() {
       expect(measure(trapRoom()).traps, greaterThanOrEqualTo(1));
     });
 
+    // The only bad push sends the crate into the top-left corner: anyone can
+    // see that, so it isn't a trap worth counting.
+    test('pushing a crate straight into a corner is not counted as a trap', () {
+      final b = KotakBoard.parse(['######', '# \$@.#', '#    #', '######']);
+      expect(solveKotak(b)!.length, 2);
+      expect(measure(b).traps, 0);
+    });
+
     test('an unfinished search counts no traps', () {
       expect(measure(trapRoom(), complete: false).traps, 0);
     });
@@ -238,7 +270,7 @@ void main() {
     });
 
     test('trickScore weights', () {
-      expect(trickScore((traps: 1, switches: 1, wrongWay: 1)), 6);
+      expect(trickScore((traps: 1, switches: 1, wrongWay: 1)), 8);
       expect(trickScore((traps: 4, switches: 0, wrongWay: 0)), 4);
     });
   });
