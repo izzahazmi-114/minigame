@@ -1,6 +1,15 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flame/events.dart';
+import 'package:flame/extensions.dart';
+import 'package:flame_test/flame_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/tolak_kotak/tolak_kotak_game.dart';
+import 'package:minigame/main.dart';
+import 'package:minigame/services/high_scores.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/tolak_kotak/kotak_logic.dart';
 
 KotakBoard small() => KotakBoard.parse([
@@ -173,5 +182,183 @@ void main() {
       expect(b.crates, contains(push.crate));
       expect(hintFor(KotakBoard.parse(['#####', '#\$ .#', '# @ #', '#####']), const {}), isNull);
     });
+  });
+
+  group('Tolak Kotak game', () {
+    // Porter at 6, crate at 7, goal at 8 (width 5). One push solves it.
+    KotakLevel fixed([int _ = 0]) => KotakLevel(KotakBoard.parse(['#####', '#@\$.#', '#   #', '#####']), 1);
+    TolakKotakGame make() => TolakKotakGame(makeLevel: (l) async => fixed(l));
+
+    testWithGame<TolakKotakGame>('starts level 1 with the status pill', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.level, 1);
+      expect(g.status.value, 'Level 1 · Pushes 0 · Target 1');
+      expect(g.showStuck, isFalse);
+    });
+
+    testWithGame<TolakKotakGame>('a push that solves scores, saves the best and moves on', make, (g) async {
+      SharedPreferences.setMockInitialValues({});
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.right);
+      expect(g.score.value, 40);
+      expect(g.busy, isTrue);
+      final player = g.current!.board.player;
+      g.undo();
+      g.restartLevel();
+      g.showHint();
+      g.move(Dir.left);
+      g.tapCell(2 * 5 + 1);
+      expect(g.current!.board.player, player);
+      expect(g.current!.board.isSolved, isTrue);
+      expect(g.hintUsed, isFalse);
+      await Future<void>.delayed(Duration.zero);
+      expect(await HighScores.best('tolak_kotak'), 40);
+      g.update(2);
+      await g.loadLevel();
+      expect(g.level, 2);
+      expect(g.busy, isFalse);
+    });
+
+    testWithGame<TolakKotakGame>('walking does not count a push', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.down);
+      expect(g.current!.board.player, 2 * 5 + 1);
+      expect(g.status.value, 'Level 1 · Pushes 0 · Target 1');
+      g.move(Dir.left); // wall
+      expect(g.current!.board.player, 2 * 5 + 1);
+    });
+
+    testWithGame<TolakKotakGame>('tapping a floor square walks there; a wall or crate does nothing', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.tapCell(2 * 5 + 3);
+      expect(g.current!.board.player, 13);
+      g.tapCell(0);
+      g.tapCell(7);
+      expect(g.current!.board.player, 13);
+      expect(g.current!.board.pushes, 0);
+    });
+
+    testWithGame<TolakKotakGame>('hint points at the push and caps stars', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.showHint();
+      expect(g.hint, (crate: 7, dir: Dir.right));
+      g.move(Dir.right);
+      expect(g.score.value, 20);
+    });
+
+    testWithGame<TolakKotakGame>('a push into a wall is blocked', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.down);
+      g.move(Dir.right);
+      g.move(Dir.up); // the crate is above, against the top wall
+      expect(g.current!.board.pushes, 0);
+      g.tapCell(2 * 5 + 1);
+      g.move(Dir.up);
+      g.move(Dir.right);
+      expect(g.current!.board.isSolved, isTrue);
+    });
+
+    testWithGame<TolakKotakGame>('undo takes back a push', () {
+      return TolakKotakGame(makeLevel: (l) async => KotakLevel(small(), 4));
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.right);
+      expect(g.status.value, 'Level 1 · Pushes 1 · Target 4');
+      g.undo();
+      expect(g.current!.board.pushes, 0);
+      expect(g.current!.board.player, 2 * 7 + 2);
+      expect(g.status.value, 'Level 1 · Pushes 0 · Target 4');
+    });
+
+    testWithGame<TolakKotakGame>('stuck note shows for a cornered crate', () {
+      return TolakKotakGame(makeLevel: (l) async => KotakLevel(KotakBoard.parse(['#####', '#\$ .#', '#@  #', '#####']), 1));
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.showStuck, isTrue);
+    });
+
+    final slow = Completer<KotakLevel>();
+    testWithGame<TolakKotakGame>('the finished room is cleared while the next level loads', () {
+      return TolakKotakGame(makeLevel: (l) => l == 1 ? Future.value(fixed()) : slow.future);
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.right);
+      g.update(2);
+      expect(g.level, 2);
+      expect(g.current, isNull);
+      expect(g.status.value, 'Stacking crates…');
+      slow.complete(fixed());
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current, isNotNull);
+    });
+
+    var levelTwoWorks = false;
+    testWithGame<TolakKotakGame>('after a failed load, Restart tries the same level again', () {
+      return TolakKotakGame(makeLevel: (l) {
+        if (l == 2 && !levelTwoWorks) return Future.error(StateError('isolate died'));
+        return Future.value(fixed());
+      });
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.move(Dir.right);
+      g.update(2);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current, isNull);
+      expect(g.status.value, 'Could not stack the crates. Tap Restart.');
+      levelTwoWorks = true;
+      g.restartLevel();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.level, 2);
+      expect(g.current!.board.isSolved, isFalse);
+    });
+
+    final gate = Completer<KotakLevel>();
+    testWithGame<TolakKotakGame>('a stale level result is dropped', () {
+      var calls = 0;
+      return TolakKotakGame(makeLevel: (l) => ++calls == 1 ? gate.future : Future.value(fixed()));
+    }, (g) async {
+      await g.ready();
+      g.resetGame();
+      await g.loadLevel();
+      gate.complete(KotakLevel(KotakBoard.parse(['#####', '#@*.#', '#####']), 9));
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current!.fewest, 1);
+    });
+
+    testWithGame<TolakKotakGame>('a swipe steps; a second finger is ignored', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      final at = g.camera.localToGlobal(Vector2.zero()).toOffset();
+      g.onDragStart(DragStartEvent(1, g, DragStartDetails(globalPosition: at, localPosition: at)));
+      g.onDragStart(DragStartEvent(2, g, DragStartDetails(globalPosition: at, localPosition: at)));
+      final down = g.camera.localToGlobal(Vector2(0, 40)).toOffset() - at;
+      // Finger 2 swipes down: ignored.
+      g.onDragUpdate(DragUpdateEvent(2, g, DragUpdateDetails(globalPosition: at, delta: down)));
+      expect(g.current!.board.player, 6);
+      // Finger 1 swipes down: one step.
+      g.onDragUpdate(DragUpdateEvent(1, g, DragUpdateDetails(globalPosition: at, delta: down)));
+      expect(g.current!.board.player, 11);
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      g.onDragEnd(DragEndEvent(2, DragEndDetails()));
+    });
+  });
+
+  testWidgets('Tolak Kotak is on the Games tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MiniGamesApp());
+    await tester.scrollUntilVisible(find.text('Tolak Kotak'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Tolak Kotak'), findsOneWidget);
   });
 }
