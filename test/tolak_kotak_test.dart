@@ -198,6 +198,51 @@ void main() {
     });
   });
 
+  group('Tolak Kotak trickiness', () {
+    Trickiness measure(KotakBoard b, {bool? complete}) {
+      final d = kotakDistances(b.room, b.crates.length);
+      return trickiness(b, d.distances, complete: complete ?? d.complete);
+    }
+
+    test('a straight corridor is not tricky', () {
+      final b = KotakBoard.parse(['#######', '#@\$  .#', '#######']);
+      expect(kotakDistances(b.room, 1).complete, isTrue);
+      expect(measure(b), (traps: 0, switches: 0, wrongWay: 0));
+    });
+
+    // Crate in the middle, goal two to the right. Pushing it up, down or
+    // left puts it against a wall it can never leave.
+    KotakBoard trapRoom() => KotakBoard.parse(['######', '#    #', '# \$ .#', '#  @ #', '######']);
+
+    test('a push into a dead spot is a trap', () {
+      expect(solveKotak(trapRoom())!.length, 2);
+      expect(measure(trapRoom()).traps, greaterThanOrEqualTo(1));
+    });
+
+    test('an unfinished search counts no traps', () {
+      expect(measure(trapRoom(), complete: false).traps, 0);
+    });
+
+    test('two crates solved one after the other count exactly one switch', () {
+      final b = KotakBoard.parse(['#######', '#@\$  .#', '#     #', '#  \$ .#', '#######']);
+      expect(solveKotak(b)!.length, 5);
+      expect(measure(b).switches, 1);
+    });
+
+    // Goal left of the crate, but a wall blocks the push: the crate must go
+    // down first (away from the goal), then left, then up.
+    test('a crate that must first go the wrong way counts it', () {
+      final b = KotakBoard.parse(['######', '#    #', '#.\$# #', '#    #', '#  @ #', '######']);
+      expect(solveKotak(b)!.length, 3);
+      expect(measure(b).wrongWay, greaterThanOrEqualTo(1));
+    });
+
+    test('trickScore weights', () {
+      expect(trickScore((traps: 1, switches: 1, wrongWay: 1)), 6);
+      expect(trickScore((traps: 4, switches: 0, wrongWay: 0)), 4);
+    });
+  });
+
   group('Tolak Kotak game', () {
     // Porter at 6, crate at 7, goal at 8 (width 5). One push solves it.
     KotakLevel fixed([int _ = 0]) => KotakLevel(KotakBoard.parse(['#####', '#@\$.#', '#   #', '#####']), 1);
