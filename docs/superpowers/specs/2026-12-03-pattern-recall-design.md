@@ -31,10 +31,10 @@ out (the usual game-over panel with Play again).
 - A number pad (0–9, delete, OK) to type how many there were.
 - Right → next round. Wrong → lose a life, the boxes show again with the right
   number, then a new round at the same difficulty.
-- Difficulty *(my call)*: round 1 shows 3–5 boxes for 1.2 s; each round the
-  count range moves up by 1 and the flash gets shorter, down to 0.4 s. The
-  count is picked at random within the range, so you can't just guess "one
-  more than last time".
+- The flash always lasts **2 seconds** (user's choice).
+- Difficulty *(my call)*: round 1 shows 3–5 boxes; each round the count range
+  moves up by 1. The count is picked at random within the range, so you
+  can't just guess "one more than last time".
 - Score: +number of boxes for each right answer.
 
 ### Pattern mode
@@ -44,7 +44,8 @@ out (the usual game-over panel with Play again).
   the same difficulty.
 - Difficulty *(my call)*: 3×3 grid with 3 lit; one more lit square each
   round; grid grows to 4×4, 5×5, then 6×6 as the pattern grows (never more
-  than half the grid lit). The flash stays about 1 s.
+  than half the grid lit). The flash always lasts **2 seconds** (user's
+  choice).
 - Score: +number of lit squares for each pattern finished.
 
 ## Scores
@@ -62,7 +63,7 @@ lit, green for right, red for wrong, a hearts row for lives.
 
 ## Tests
 
-- Logic (no drawing): round sizes and flash times per round, count picked
+- Logic (no drawing): round sizes per round, a 2-second flash, count picked
   within range, pattern tapping in any order, a wrong tap costs a life, game
   over at 0 lives, repeat difficulty after a miss.
 - Game: mode choice, no input during the flash, best score per mode.
@@ -70,4 +71,4 @@ lit, green for right, red for wrong, a hearts row for lives.
 
 ## Left to the builder
 
-Exact timings, colours, layout of the number pad, sounds (reuse `Sfx`).
+The short "Ready…" pause, colours, layout of the number pad, sounds (reuse `Sfx`).
