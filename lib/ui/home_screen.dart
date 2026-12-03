@@ -68,6 +68,7 @@ import '../games/pasar_malam/pasar_malam_game.dart';
 import '../games/picture_logic/picture_logic_game.dart';
 import '../games/pipe_flow/pipe_flow_game.dart';
 import '../games/jalan_sesak/jalan_sesak_game.dart';
+import '../games/tolak_kotak/tolak_kotak_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
 import '../games/reaction_duel/reaction_duel_game.dart';
 import '../games/reversi/reversi_game.dart';
@@ -245,6 +246,19 @@ final List<_Entry> _games = [
     tips: const ['Cars only slide forward or back.', 'Solve in the fewest moves for 3 stars.', 'A hint costs your stars for that level.'],
     build: (e) {
       final game = JalanSesakGame();
+      return e.screen(game, hud: StatusPill(game.status));
+    },
+  ),
+  _Entry(
+    title: 'Tolak Kotak',
+    subtitle: 'Push every crate onto a marked spot. You can push but never pull, so think ahead!',
+    icon: Icons.inventory_2,
+    colors: const [Color(0xFFC68B59), Color(0xFF3E2C23)],
+    scoreKey: 'tolak_kotak',
+    howToPlay: 'Swipe to walk, or tap where to go',
+    tips: const ['Walk into a crate to push it.', 'A crate in a corner is stuck for good: undo!', 'Fewest pushes earns 3 stars.'],
+    build: (e) {
+      final game = TolakKotakGame();
       return e.screen(game, hud: StatusPill(game.status));
     },
   ),
