@@ -289,6 +289,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       LogKind.tie => '⚖️ Tie: nobody was voted out',
       LogKind.skipped => '⚖️ Nobody was voted out',
       LogKind.mayor => '${t.roleEmoji(Role.mayor)} $who revealed as ${t.roleTitle(Role.mayor)}',
+      LogKind.whiteKill => '${t.stepName(NightStep.whiteWolf)} → $who',
+      LogKind.whitePass => '${t.stepName(NightStep.whiteWolf)} chose no one',
+      LogKind.killerKill => '${t.stepName(NightStep.serialKiller)} → $who',
       LogKind.hunterShot => '${t.roleEmoji(Role.hunter)} $who was shot by the ${t.roleTitle(Role.hunter)}',
     };
   }

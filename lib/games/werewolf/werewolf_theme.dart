@@ -156,6 +156,8 @@ class WTheme {
     teamMany: 'werewolves',
     stepNames: {
       NightStep.wolves: 'Werewolves',
+      NightStep.whiteWolf: 'White Werewolf',
+      NightStep.serialKiller: 'Serial Killer',
       NightStep.doctor: 'Doctor',
       NightStep.seer: 'Seer',
       NightStep.silencer: 'Silencer',
@@ -164,6 +166,8 @@ class WTheme {
     },
     stepLines: {
       NightStep.wolves: 'Werewolves, open your eyes. Choose someone to kill.',
+      NightStep.whiteWolf: 'White Werewolf, open your eyes. You may kill one of the other werewolves tonight, or no one.',
+      NightStep.serialKiller: 'Serial Killer, open your eyes. Choose someone to kill.',
       NightStep.doctor: 'Doctor, open your eyes. Choose someone to save.',
       NightStep.seer: 'Seer, open your eyes. Choose someone to check.',
       NightStep.silencer: 'Silencer, open your eyes. Choose someone to silence tomorrow.',

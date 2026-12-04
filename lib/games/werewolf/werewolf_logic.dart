@@ -183,12 +183,32 @@ class WPlayer {
 enum WPhase { night, morning, hunter, day, over }
 
 /// The night steps, in the order they are called.
-enum NightStep { wolves, silencer, bodyguard, doctor, seer, vigilante }
+/// [whiteWolf] is called only on even nights.
+enum NightStep { wolves, whiteWolf, serialKiller, silencer, bodyguard, doctor, seer, vigilante }
 
 enum Winner { village, wolves, tanner }
 
 /// What happened, for the narrator's notebook.
-enum LogKind { target, silence, guard, save, check, shot, pass, died, nobodyDied, votedOut, revote, tie, skipped, mayor, hunterShot }
+enum LogKind {
+  target,
+  silence,
+  guard,
+  save,
+  check,
+  shot,
+  pass,
+  died,
+  nobodyDied,
+  votedOut,
+  revote,
+  tie,
+  skipped,
+  mayor,
+  hunterShot,
+  whiteKill,
+  whitePass,
+  killerKill,
+}
 
 /// The kinds of host tap that move the game.
 enum TapKind { night, morning, hunter, vote, revote, tie, mayor }
@@ -354,6 +374,8 @@ class WerewolfGame {
   int? _guardPick;
   int? _silencePick;
   int? _shotPick;
+  int? _whitePick;
+  int? _killerPick;
 
   /// Shots the Vigilante has left.
   int shotsLeft;
@@ -443,6 +465,8 @@ class WerewolfGame {
     NightStep.silencer => Role.silencer,
     NightStep.bodyguard => Role.bodyguard,
     NightStep.vigilante => Role.vigilante,
+    NightStep.whiteWolf => Role.whiteWerewolf,
+    NightStep.serialKiller => Role.serialKiller,
   };
 
   bool _roleDead(NightStep s) => s == NightStep.wolves
@@ -453,8 +477,23 @@ class WerewolfGame {
   /// the narrator pretending to wait, so nobody learns it.
   bool get stepNoShots => step == NightStep.vigilante && !stepRoleDead && shotsLeft <= 0;
 
-  /// True when this step may choose nobody (the Vigilante holding fire).
-  bool get stepCanPass => step == NightStep.vigilante && !stepRoleDead && shotsLeft > 0;
+  /// True when this step may choose nobody (the Vigilante holding fire, or
+  /// the White Werewolf sparing the pack).
+  bool get stepCanPass =>
+      (step == NightStep.vigilante && !stepRoleDead && shotsLeft > 0) ||
+      (step == NightStep.whiteWolf && !stepRoleDead);
+
+  /// True on the pack's turn when only werewolves are alive: there is nobody
+  /// they may kill, so the narrator pretends to wait.
+  bool get stepNoTargets => step == NightStep.wolves && !stepRoleDead && _packHasNoTargets;
+
+  bool get _packHasNoTargets => !players.any((p) => p.alive && p.role.team != Team.wolves);
+
+  /// Steps not called tonight: the White Werewolf on odd nights; and, when
+  /// dead roles are skipped, dead roles and a pack with nobody to kill.
+  bool _skipStep(NightStep s) =>
+      (s == NightStep.whiteWolf && night.isOdd) ||
+      (skipDeadRoles && (_roleDead(s) || (s == NightStep.wolves && _packHasNoTargets)));
 
   /// True when this night step's role is dead: the narrator still calls it.
   bool get stepRoleDead {
@@ -474,6 +513,9 @@ class WerewolfGame {
       NightStep.seer => living.where((i) => players[i].role != Role.seer).toList(),
       NightStep.bodyguard => living.where((i) => players[i].role != Role.bodyguard).toList(),
       NightStep.vigilante => living.where((i) => players[i].role != Role.vigilante).toList(),
+      NightStep.whiteWolf =>
+        living.where((i) => players[i].role.team == Team.wolves && players[i].role != Role.whiteWerewolf).toList(),
+      NightStep.serialKiller => living.where((i) => players[i].role != Role.serialKiller).toList(),
       _ => living,
     };
   }
@@ -483,21 +525,39 @@ class WerewolfGame {
     phase = WPhase.night;
     revote = null;
     log.add(LogBlock(night: true, number: night));
-    step = steps.first;
     _wolfPick = null;
+    _whitePick = null;
+    _killerPick = null;
     _doctorPick = null;
     _guardPick = null;
     _silencePick = null;
     _shotPick = null;
     silenced = null;
     seerSawWolf = null;
+    _stepFrom(0);
+  }
+
+  /// Moves to the first step from [index] on that is called tonight, or to
+  /// dawn when none is left.
+  void _stepFrom(int index) {
+    var next = index;
+    while (next < steps.length && _skipStep(steps[next])) {
+      next++;
+    }
+    if (next < steps.length) {
+      step = steps[next];
+    } else {
+      _dawn();
+    }
   }
 
   /// The pick for this night step. [seat] is null only when the step's role
   /// is dead; other picks outside [choices] are ignored.
   bool chooseNight(int? seat) {
     if (phase != WPhase.night) return false;
-    if (seat == null ? !(stepRoleDead || stepNoShots || stepCanPass) : !choices.contains(seat)) return false;
+    if (seat == null ? !(stepRoleDead || stepNoShots || stepCanPass || stepNoTargets) : !choices.contains(seat)) {
+      return false;
+    }
     switch (step!) {
       case NightStep.wolves:
         _wolfPick = seat;
@@ -517,6 +577,16 @@ class WerewolfGame {
       case NightStep.bodyguard:
         _guardPick = seat;
         if (seat != null) _note(LogKind.guard, seat: seat);
+      case NightStep.whiteWolf:
+        _whitePick = seat;
+        if (seat != null) {
+          _note(LogKind.whiteKill, seat: seat);
+        } else if (stepCanPass) {
+          _note(LogKind.whitePass);
+        }
+      case NightStep.serialKiller:
+        _killerPick = seat;
+        if (seat != null) _note(LogKind.killerKill, seat: seat);
       case NightStep.vigilante:
         if (seat != null) {
           _shotPick = seat;
@@ -526,15 +596,7 @@ class WerewolfGame {
           _note(LogKind.pass, shotsLeft: shotsLeft);
         }
     }
-    var next = steps.indexOf(step!) + 1;
-    while (next < steps.length && skipDeadRoles && _roleDead(steps[next])) {
-      next++;
-    }
-    if (next < steps.length) {
-      step = steps[next];
-    } else {
-      _dawn();
-    }
+    _stepFrom(steps.indexOf(step!) + 1);
     return true;
   }
 
@@ -542,12 +604,14 @@ class WerewolfGame {
     step = null;
     final deaths = <int>[];
     final pick = _wolfPick;
-    if (pick != null && pick != _doctorPick) {
+    // The werewolves can't kill the Serial Killer.
+    if (pick != null && pick != _doctorPick && players[pick].role != Role.serialKiller) {
       final guard = players.indexWhere((p) => p.role == Role.bodyguard && p.alive);
       deaths.add(guard >= 0 && _guardPick == pick ? guard : pick);
     }
-    final shot = _shotPick;
-    if (shot != null && shot != _doctorPick && !deaths.contains(shot)) deaths.add(shot);
+    for (final other in [_whitePick, _killerPick, _shotPick]) {
+      if (other != null && other != _doctorPick && !deaths.contains(other)) deaths.add(other);
+    }
     lastDeaths = deaths;
     for (final i in lastDeaths) {
       players[i].alive = false;
