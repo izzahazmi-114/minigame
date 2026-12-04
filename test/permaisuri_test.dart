@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/permaisuri/queens_level.dart';
 import 'package:minigame/games/permaisuri/queens_logic.dart';
 import 'package:minigame/games/permaisuri/queens_solver.dart';
 
@@ -195,6 +198,80 @@ void main() {
       expect(step.kind, QueensHintKind.step);
       expect(step.cells, {1});
       expect(queensHint(p, fixtureAnswer, marks({for (final c in fixtureAnswer) c: Mark.queen})), isNull);
+    });
+  });
+
+  group('Permaisuri levels', () {
+    bool connected(QueensPuzzle p, List<int> cells) {
+      final seen = {cells.first};
+      final todo = [cells.first];
+      while (todo.isNotEmpty) {
+        final c = todo.removeLast();
+        for (final n in [c - p.size, c + p.size, if (p.col(c) > 0) c - 1, if (p.col(c) < p.size - 1) c + 1]) {
+          if (n >= 0 && n < p.cellCount && p.regions[n] == p.regions[c] && seen.add(n)) todo.add(n);
+        }
+      }
+      return seen.length == cells.length;
+    }
+
+    test('stars by hints', () {
+      expect(queensStars(0), 3);
+      expect(queensStars(1), 2);
+      expect(queensStars(2), 1);
+    });
+
+    test('generated levels follow the rules', () {
+      for (final level in [1, 4, 9, 16, 26]) {
+        final spec = queensSpec(level);
+        final l = generateQueens(level, Random(level), budget: const Duration(seconds: 4));
+        final p = l.puzzle;
+        expect(p.size, spec.size, reason: 'level $level size');
+        expect(p.regionCells.length, spec.size);
+        for (final cells in p.regionCells) {
+          expect(connected(p, cells), isTrue, reason: 'level $level region connected');
+        }
+        expect(countSolutions(p), 1);
+        expect(l.solution, solveExact(p));
+        final rating = rateQueens(p);
+        expect(rating.solved, isTrue);
+        expect(rating.hardest, l.hardest);
+        expect(l.hardest, inInclusiveRange(spec.minTier, spec.maxTier), reason: 'level $level tier');
+        expect(l.board().marks.every((m) => m == Mark.empty), isTrue);
+        final queens = <int>{}, crosses = <int>{};
+        for (var step = nextStep(p, queens, crosses); step != null; step = nextStep(p, queens, crosses)) {
+          expect(l.solution, containsAll(step.queens));
+          expect(step.crosses.any(l.solution.contains), isFalse);
+          queens.addAll(step.queens);
+          crosses.addAll(step.crosses);
+        }
+      }
+    });
+
+    test('later levels need harder steps', () {
+      double mean(int level) {
+        var sum = 0;
+        for (var s = 0; s < 3; s++) {
+          sum += generateQueens(level, Random(50 + s), budget: const Duration(seconds: 2)).hardest;
+        }
+        return sum / 3;
+      }
+
+      expect(mean(26), greaterThan(mean(4)));
+    });
+
+    test('8×8 levels need what-if only sometimes', () {
+      for (var seed = 0; seed < 3; seed++) {
+        expect(generateQueens(17, Random(seed), budget: const Duration(seconds: 2)).hardest, 4, reason: 'odd');
+        expect(generateQueens(18, Random(seed), budget: const Duration(seconds: 2)).hardest, 5, reason: 'even');
+      }
+    });
+
+    test('past its deadline it still returns a one-answer board', () {
+      for (var seed = 0; seed < 5; seed++) {
+        final l = generateQueens(9, Random(seed), budget: Duration.zero, elapsed: () => const Duration(hours: 1));
+        expect(countSolutions(l.puzzle), 1);
+        expect(rateQueens(l.puzzle).solved, isTrue);
+      }
     });
   });
 }

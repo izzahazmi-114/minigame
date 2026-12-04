@@ -13,6 +13,16 @@ int countSolutions(QueensPuzzle p, {int limit = 2}) {
   return count;
 }
 
+/// Up to [limit] answers, each as queen cells ascending.
+List<List<int>> findSolutions(QueensPuzzle p, {int limit = 2}) {
+  final out = <List<int>>[];
+  _search(p, (cols) {
+    out.add([for (var r = 0; r < p.size; r++) r * p.size + cols[r]]);
+    return out.length < limit;
+  });
+  return out;
+}
+
 /// The answer's queen cells, ascending, or null when there is none.
 List<int>? solveExact(QueensPuzzle p) {
   List<int>? found;
