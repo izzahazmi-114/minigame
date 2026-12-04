@@ -2,10 +2,25 @@ import 'dart:math';
 
 /// The roles, with their original names.
 /// The roles. Godfather, Silencer, Vigilante and Bodyguard are Mafia's;
-/// the Mayor is Werewolf's.
-enum Role { werewolf, seer, doctor, hunter, villager, tanner, godfather, silencer, vigilante, bodyguard, mayor }
+/// the Mayor, White Werewolf and Serial Killer are Werewolf's.
+enum Role {
+  werewolf,
+  seer,
+  doctor,
+  hunter,
+  villager,
+  tanner,
+  godfather,
+  silencer,
+  vigilante,
+  bodyguard,
+  mayor,
+  whiteWerewolf,
+  serialKiller,
+}
 
-enum Team { village, wolves, tanner }
+/// Teams. [solo] is the Serial Killer, who plays for nobody but itself.
+enum Team { village, wolves, tanner, solo }
 
 extension RoleInfo on Role {
   String get title => switch (this) {
@@ -20,6 +35,8 @@ extension RoleInfo on Role {
     Role.vigilante => 'Vigilante',
     Role.bodyguard => 'Bodyguard',
     Role.mayor => 'Mayor',
+    Role.whiteWerewolf => 'White Werewolf',
+    Role.serialKiller => 'Serial Killer',
   };
 
   /// What the role does, in one line.
@@ -35,11 +52,15 @@ extension RoleInfo on Role {
     Role.vigilante => 'Each night you may shoot one player. Your shots are limited.',
     Role.bodyguard => 'Each night, guard one player. If they are attacked, you die instead.',
     Role.mayor => 'Any day, you may reveal yourself. From then on your vote counts as two.',
+    Role.whiteWerewolf =>
+      'You kill with the werewolves each night. Every second night you may also kill one of them. You win alone.',
+    Role.serialKiller => "Each night, kill anyone you like. The werewolves can't kill you. You win alone.",
   };
 
   Team get team => switch (this) {
-    Role.werewolf || Role.godfather || Role.silencer => Team.wolves,
+    Role.werewolf || Role.godfather || Role.silencer || Role.whiteWerewolf => Team.wolves,
     Role.tanner => Team.tanner,
+    Role.serialKiller => Team.solo,
     _ => Team.village,
   };
 }
@@ -70,7 +91,10 @@ class RoleSetup {
     ..vigilante = j['vigilante'] as bool
     ..bodyguard = j['bodyguard'] as bool
     ..mayor = j['mayor'] as bool
-    ..vigilanteShots = j['vigilanteShots'] as int;
+    ..vigilanteShots = j['vigilanteShots'] as int
+    // Missing in setups saved before these roles existed.
+    ..whiteWerewolf = j['whiteWerewolf'] as bool? ?? false
+    ..serialKiller = j['serialKiller'] as bool? ?? false;
 
   int wolves = 1;
   bool seer = true;
@@ -82,6 +106,8 @@ class RoleSetup {
   bool vigilante = false;
   bool bodyguard = false;
   bool mayor = false;
+  bool whiteWerewolf = false;
+  bool serialKiller = false;
 
   /// Shots the Vigilante has for the whole game.
   int vigilanteShots = 1;
@@ -98,10 +124,16 @@ class RoleSetup {
     'bodyguard': bodyguard,
     'mayor': mayor,
     'vigilanteShots': vigilanteShots,
+    'whiteWerewolf': whiteWerewolf,
+    'serialKiller': serialKiller,
   };
 
   /// Special roles on the werewolf (Mafia) team; they count among [wolves].
-  List<Role> get wolfSpecials => [if (godfather) Role.godfather, if (silencer) Role.silencer];
+  List<Role> get wolfSpecials => [
+    if (godfather) Role.godfather,
+    if (silencer) Role.silencer,
+    if (whiteWerewolf) Role.whiteWerewolf,
+  ];
 
   /// Special roles on the other teams.
   List<Role> get specials => [
@@ -112,6 +144,7 @@ class RoleSetup {
     if (vigilante) Role.vigilante,
     if (bodyguard) Role.bodyguard,
     if (mayor) Role.mayor,
+    if (serialKiller) Role.serialKiller,
   ];
 
   /// Every role for [players] players: the werewolf team (its specials
@@ -131,6 +164,7 @@ class RoleSetup {
     if (wolves < 1) return 'There must be at least 1 $one.';
     final most = maxWolves(players);
     if (wolves > most) return 'Too many $many: at most $most for $players players.';
+    if (whiteWerewolf && wolves < 2) return 'The White Werewolf needs at least 2 $many.';
     if (wolfSpecials.length > wolves) return 'Too few $many for the roles switched on.';
     if (wolves + specials.length > players) return 'Too many roles for $players players. Switch some off.';
     return null;

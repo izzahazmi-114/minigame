@@ -71,7 +71,7 @@ class RolePicture extends StatelessWidget {
 Color teamColor(Team t) => switch (t) {
   Team.village => WColors.village,
   Team.wolves => WColors.wolves,
-  Team.tanner => WColors.tanner,
+  Team.tanner || Team.solo => WColors.tanner,
 };
 
 /// A moonlit night sky (or a warm day sky when [day]) behind [child].

@@ -183,7 +183,7 @@ class WTheme {
     highlight: Color(0xFFFFF1C1),
     accent: Color(0xFFE53935),
     city: false,
-    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8)},
+    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8), Team.solo: Color(0xFFD7CCC8)},
   );
 
   static RoleSetup _mafiaSetup() => RoleSetup();
@@ -239,7 +239,7 @@ class WTheme {
       Role.villager: 'assets/mafia/villager.png',
     },
     artAspect: 0.5,
-    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8)},
+    teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8), Team.solo: Color(0xFFD7CCC8)},
     sheet: Color(0xFF1A1014),
     announceByDefault: true,
     teams: {Team.village: 'Town team', Team.wolves: 'Mafia team', Team.tanner: 'On your own'},

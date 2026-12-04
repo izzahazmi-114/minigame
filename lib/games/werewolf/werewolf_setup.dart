@@ -228,6 +228,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     Role.vigilante => _setup.vigilante,
     Role.bodyguard => _setup.bodyguard,
     Role.mayor => _setup.mayor,
+    Role.whiteWerewolf => _setup.whiteWerewolf,
+    Role.serialKiller => _setup.serialKiller,
     Role.werewolf || Role.villager => true,
   };
 
@@ -253,6 +255,11 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
         _setup.bodyguard = on;
       case Role.mayor:
         _setup.mayor = on;
+      case Role.whiteWerewolf:
+        _setup.whiteWerewolf = on;
+        _followWolves();
+      case Role.serialKiller:
+        _setup.serialKiller = on;
       case Role.werewolf || Role.villager:
         break;
     }
