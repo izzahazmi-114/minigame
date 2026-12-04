@@ -91,6 +91,15 @@ void main() {
       expect(g.players[1].alive, isFalse);
     });
 
+    test('the Doctor can save a bodyguard who takes the hit', () {
+      // 0 Mafia, 1 Bodyguard, 2 Doctor.
+      final g = dealt([Role.werewolf, Role.bodyguard, Role.doctor, v, v]);
+      night(g, {NightStep.wolves: 3, NightStep.bodyguard: 3, NightStep.doctor: 1});
+      expect(g.lastDeaths, isEmpty);
+      expect(g.players[1].alive, isTrue);
+      expect(g.players[3].alive, isTrue);
+    });
+
     test('the bodyguard cannot guard themselves', () {
       final g = dealt([Role.werewolf, Role.bodyguard, v, v, v]);
       g.chooseNight(2);

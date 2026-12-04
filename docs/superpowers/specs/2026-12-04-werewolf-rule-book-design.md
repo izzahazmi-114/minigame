@@ -151,7 +151,7 @@ Same structure, Mafia words (host, town, eliminate, Civilian, Detective).
 - **Vigilante.** Each night you may shoot one player, or hold your fire. You
   have only one or two shots for the whole game, so be sure.
 - **Bodyguard.** Each night, guard one player. If the Mafia attacks them,
-  you die instead.
+  you die instead, unless the Doctor protects you.
 
 **Mafia team**
 - **Mafia.** Each night, the Mafia wake together and choose one player to

@@ -348,7 +348,7 @@ class WTheme {
       Role.seer: 'Each night, point at one player. The host shows a thumbs up if they are in the Mafia, thumbs down if not. The Godfather fools you.',
       Role.doctor: 'Each night, point at one player to protect from being eliminated that night. You can protect yourself.',
       Role.vigilante: 'Each night you may shoot one player, or hold your fire. You have only one or two shots for the whole game, so be sure.',
-      Role.bodyguard: 'Each night, guard one player. If the Mafia attacks them, you die instead.',
+      Role.bodyguard: 'Each night, guard one player. If the Mafia attacks them, you die instead, unless the Doctor protects you.',
       Role.werewolf: 'Each night, the Mafia wake together and choose one player to eliminate. They know each other. By day, act innocent.',
       Role.godfather: "The Mafia's boss. Eliminates with the Mafia, but the Detective sees you as innocent.",
       Role.silencer: 'Eliminates with the Mafia. Each night, also choose one player who may not speak the next day.',

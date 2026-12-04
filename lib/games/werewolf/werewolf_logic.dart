@@ -610,7 +610,9 @@ class WerewolfGame {
     // The werewolves can't kill the Serial Killer.
     if (pick != null && pick != _doctorPick && players[pick].role != Role.serialKiller) {
       final guard = players.indexWhere((p) => p.role == Role.bodyguard && p.alive);
-      deaths.add(guard >= 0 && _guardPick == pick ? guard : pick);
+      final victim = guard >= 0 && _guardPick == pick ? guard : pick;
+      // The Doctor can also save a Bodyguard who takes the hit.
+      if (victim != _doctorPick) deaths.add(victim);
     }
     for (final other in [_whitePick, _killerPick, _shotPick]) {
       if (other != null && other != _doctorPick && !deaths.contains(other)) deaths.add(other);
