@@ -125,7 +125,7 @@ class WTheme {
     host: 'narrator',
     namesKey: 'werewolf_names',
     saveKey: 'werewolf_game',
-    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor],
+    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.whiteWerewolf, Role.serialKiller],
     newSetup: _werewolfSetup,
     titles: {},
     powers: {},
@@ -141,6 +141,8 @@ class WTheme {
       Role.vigilante: '🔫',
       Role.bodyguard: '🛡️',
       Role.mayor: '👑',
+      Role.whiteWerewolf: '🤍',
+      Role.serialKiller: '🔪',
     },
     art: {
       Role.werewolf: 'assets/werewolf/werewolf.png',
@@ -151,7 +153,7 @@ class WTheme {
       Role.tanner: 'assets/werewolf/tanner.png',
       Role.mayor: 'assets/werewolf/mayor.png',
     },
-    teams: {Team.village: 'Village team', Team.wolves: 'Werewolf team', Team.tanner: 'On your own'},
+    teams: {Team.village: 'Village team', Team.wolves: 'Werewolf team', Team.tanner: 'On your own', Team.solo: 'On your own'},
     teamOne: 'werewolf',
     teamMany: 'werewolves',
     stepNames: {

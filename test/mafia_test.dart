@@ -208,7 +208,7 @@ void main() {
       const t = WTheme.werewolf;
       expect(t.title, 'Werewolf');
       expect([Role.werewolf, Role.seer, Role.villager].map(t.roleTitle), ['Werewolf', 'Seer', 'Villager']);
-      expect(t.toggles, [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor]);
+      expect(t.toggles, [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.whiteWerewolf, Role.serialKiller]);
       expect(t.stepLine(NightStep.wolves), 'Werewolves, open your eyes. Choose someone to kill.');
       expect(t.teamCount(1), '1 werewolf');
       expect(t.teamCount(2), '2 werewolves');

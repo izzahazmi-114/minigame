@@ -1,5 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
+import 'package:minigame/games/werewolf/werewolf_play.dart';
+import 'package:minigame/games/werewolf/werewolf_save.dart';
+import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/games/werewolf/werewolf_setup.dart';
+import 'package:minigame/games/werewolf/werewolf_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Solo killers setup', () {
@@ -279,6 +286,125 @@ void main() {
     test('with both roles off the old wins still happen', () {
       expect(end(const [d, v, w, v, v], [], 2).winner, Winner.village);
       expect(end(const [d, v, w, w, v], [0], 1).winner, Winner.wolves);
+    });
+  });
+
+  group('Solo killers screens', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const w = Role.werewolf, v = Role.villager;
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.tap(f);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> pumpPlay(WidgetTester t, WerewolfGame g, {HostSpot? spot}) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: WerewolfPlay(game: g, options: WOptions(), spot: spot, onPlayAgain: () {}, onNewPlayers: () {}),
+        ),
+      ));
+      await t.pump();
+    }
+
+    /// Night 1 nobody dies (every pick and the Doctor's save on seat 3),
+    /// then nobody is voted out: the game is at night 2. Direct calls, so no
+    /// taps are recorded (the screen starts fresh here).
+    void toNightTwo(WerewolfGame g) {
+      while (g.phase == WPhase.night) {
+        g.chooseNight(g.choices.contains(3) ? 3 : g.choices.first);
+      }
+      g.finishMorning();
+      g.vote(null);
+      expect(g.night, 2);
+    }
+
+    testWidgets('Werewolf setup shows both switches; Mafia does not', (t) async {
+      final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen()));
+      await t.pump(const Duration(milliseconds: 300));
+      for (final key in ['ww_toggle_whiteWerewolf', 'ww_toggle_serialKiller']) {
+        await t.scrollUntilVisible(find.byKey(Key(key)), 300, scrollable: list);
+        expect(t.widget<SwitchListTile>(find.byKey(Key(key))).value, isFalse);
+      }
+      await t.pumpWidget(Container());
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.scrollUntilVisible(find.byKey(const Key('ww_start')), 300, scrollable: list);
+      expect(find.byKey(const Key('ww_toggle_whiteWerewolf')), findsNothing);
+      expect(find.byKey(const Key('ww_toggle_serialKiller')), findsNothing);
+    });
+
+    testWidgets("the Serial Killer's night line and picks show", (t) async {
+      // 0 werewolf, 1 Serial Killer, 2 Doctor.
+      final g = WerewolfGame.dealt(names, const [w, Role.serialKiller, Role.doctor, v, v, v]);
+      await pumpPlay(t, g);
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"Serial Killer, open your eyes. Choose someone to kill."'), findsOneWidget);
+      expect(find.byKey(const Key('ww_pick_1')), findsNothing);
+      for (final i in [0, 2, 3, 4, 5]) {
+        expect(find.byKey(Key('ww_pick_$i')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('ww_pass')), findsNothing);
+    });
+
+    testWidgets('the White Werewolf can choose no one', (t) async {
+      // 0 werewolf, 1 White Werewolf, 2 Doctor.
+      final g = WerewolfGame.dealt(names, const [w, Role.whiteWerewolf, Role.doctor, v, v, v]);
+      toNightTwo(g);
+      await pumpPlay(t, g, spot: const HostSpot(view: HostView.nightIntro, day: 2));
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"${WTheme.werewolf.stepLine(NightStep.whiteWolf)}"'), findsOneWidget);
+      expect(find.text('No one tonight'), findsOneWidget);
+      await tapKey(t, 'ww_pass');
+      expect(g.step, NightStep.doctor);
+      await tapKey(t, 'ww_notebook');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.scrollUntilVisible(find.text('White Werewolf chose no one'), 200, scrollable: find.byType(Scrollable).last);
+      expect(find.text('White Werewolf chose no one'), findsOneWidget);
+    });
+
+    testWidgets('the end screen names the solo winners', (t) async {
+      for (final (winner, line) in [
+        (Winner.whiteWerewolf, 'The White Werewolf wins alone!'),
+        (Winner.serialKiller, 'The Serial Killer wins!'),
+        (Winner.nobody, 'Nobody wins.'),
+      ]) {
+        final g = WerewolfGame.dealt(names, const [w, Role.whiteWerewolf, Role.serialKiller, v, v, v])
+          ..winner = winner
+          ..phase = WPhase.over;
+        await t.pumpWidget(Container());
+        await pumpPlay(t, g, spot: const HostSpot(view: HostView.over, day: 1));
+        expect(find.text(line), findsOneWidget, reason: '$winner');
+      }
+    });
+
+    testWidgets('the pack turn with no one to kill pretends to wait', (t) async {
+      // 0 werewolf, 1 White Werewolf, 2 Doctor; only werewolves left.
+      final g = WerewolfGame.dealt(const ['A', 'B', 'C', 'D', 'E'], const [w, Role.whiteWerewolf, Role.doctor, v, v]);
+      while (g.phase == WPhase.night) {
+        g.chooseNight(3);
+      }
+      g.finishMorning();
+      for (final i in [2, 3, 4]) {
+        g.players[i].alive = false;
+      }
+      g.vote(null);
+      await pumpPlay(t, g, spot: const HostSpot(view: HostView.nightIntro, day: 2));
+      await tapKey(t, 'ww_next');
+      expect(find.text('Only werewolves are left, so there is no one to kill. Pretend to wait so nobody can tell.'),
+          findsOneWidget);
+      expect(find.byKey(const Key('ww_pretend')), findsOneWidget);
     });
   });
 }

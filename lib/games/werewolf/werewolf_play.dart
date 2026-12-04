@@ -97,7 +97,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   /// Starts the countdown the current view runs, if any.
   void _startTimers() {
     _timer?.cancel();
-    if (_view == HostView.nightStep && (_g.stepRoleDead || _g.stepNoShots)) _startPretend();
+    if (_view == HostView.nightStep && (_g.stepRoleDead || _g.stepNoShots || _g.stepNoTargets)) _startPretend();
     if (_view == HostView.talk) _startTalk();
     if (_view == HostView.lastWords) _startWords();
   }
@@ -247,12 +247,14 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       Role.godfather,
       Role.silencer,
       Role.werewolf,
+      Role.whiteWerewolf,
       Role.seer,
       Role.doctor,
       Role.bodyguard,
       Role.vigilante,
       Role.hunter,
       Role.mayor,
+      Role.serialKiller,
       Role.tanner,
       Role.villager,
     ];
@@ -573,13 +575,15 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
         );
       case HostView.nightStep:
         final step = _g.step!;
-        if (_g.stepRoleDead || _g.stepNoShots) {
+        if (_g.stepRoleDead || _g.stepNoShots || _g.stepNoTargets) {
           return Column(
             children: [
               _say(
                 _stepLine(step),
                 hint: _g.stepRoleDead
                     ? 'The ${_roleName(step)} is dead. Pretend to wait so nobody can tell.'
+                    : _g.stepNoTargets
+                    ? 'Only werewolves are left, so there is no one to kill. Pretend to wait so nobody can tell.'
                     : 'The ${_roleName(step)} has no shots left. Pretend to wait so nobody can tell.',
               ),
               const SizedBox(height: 20),
@@ -614,7 +618,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                     textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                   onPressed: () => _nightPick(null),
-                  child: const Text('No shot tonight'),
+                  child: Text(step == NightStep.whiteWolf ? 'No one tonight' : 'No shot tonight'),
                 ),
               ),
           ],
