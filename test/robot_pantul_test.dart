@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/robot_pantul/pantul_logic.dart';
 import 'package:minigame/games/tolak_kotak/kotak_logic.dart' show Dir;
@@ -76,6 +78,71 @@ void main() {
 
     test('keys are unique per position', () {
       expect(pantulKey([0, 1]), isNot(pantulKey([1, 0])));
+    });
+  });
+
+  group('Robot Pantul solver and levels', () {
+    PantulBoard helperBoard() => PantulBoard.parse(['..0..', '.....', '..*..', '1..#.', '.....']);
+
+    test('solves a target-only board in the fewest moves', () {
+      final b = PantulBoard.parse(['0..#', '....', '....', '..*.']);
+      expect(solvePantul(b.grid, b.robots), [(robot: 0, dir: Dir.right), (robot: 0, dir: Dir.down)]);
+      expect(targetAloneCanWin(b.grid, b.robots), isTrue);
+    });
+
+    test('needs a helper as a stopper', () {
+      final b = helperBoard();
+      expect(targetAloneCanWin(b.grid, b.robots), isFalse);
+      final path = solvePantul(b.grid, b.robots)!;
+      expect(path, [(robot: 1, dir: Dir.right), (robot: 0, dir: Dir.down)]);
+      for (final m in path) {
+        b.move(m.robot, m.dir);
+      }
+      expect(b.solved, isTrue);
+    });
+
+    test('already solved returns an empty list; unsolvable returns null', () {
+      final a = PantulBoard.parse(['@...', '....', '....', '....']);
+      expect(solvePantul(a.grid, a.robots), isEmpty);
+      final b = PantulBoard.parse(['0.#.', '.#*#', '..#.', '....']);
+      expect(solvePantul(b.grid, b.robots), isNull);
+    });
+
+    test('trickiness counts helper moves, switches and near misses', () {
+      final b = helperBoard();
+      final t = pantulTrickiness(b.grid, b.robots, solvePantul(b.grid, b.robots)!);
+      expect(t, (helperMoves: 1, switches: 1, nearMisses: 1));
+      expect(pantulTrickScore(t), 7);
+    });
+
+    test('generated levels follow the rules', () {
+      for (final level in [1, 2, 5, 10, 16]) {
+        final spec = pantulSpec(level);
+        final l = generatePantul(level, Random(level), budget: const Duration(seconds: 4));
+        final g = l.grid;
+        expect(g.size, spec.size, reason: 'level $level size');
+        expect(l.robots.length, spec.robots);
+        expect(l.robots.toSet().length, l.robots.length);
+        expect(l.robots.any(g.blocks.contains), isFalse);
+        expect(g.blocks.contains(g.goal), isFalse);
+        expect(l.robots[0], isNot(g.goal));
+        expect(solvePantul(g, l.robots)!.length, l.fewest);
+        expect(l.fewest, inInclusiveRange(spec.minMoves, spec.maxMoves), reason: 'level $level fewest');
+        if (level >= 4) expect(targetAloneCanWin(g, l.robots), isFalse, reason: 'level $level helper');
+        expect(l.board().moves, 0);
+      }
+    });
+
+    test('later levels are trickier on average', () {
+      double mean(int level) {
+        var sum = 0;
+        for (var s = 0; s < 4; s++) {
+          sum += generatePantul(level, Random(100 + s), budget: const Duration(seconds: 2)).tricky;
+        }
+        return sum / 4;
+      }
+
+      expect(mean(16), greaterThan(mean(4)));
     });
   });
 }
