@@ -70,6 +70,7 @@ import '../games/pipe_flow/pipe_flow_game.dart';
 import '../games/jalan_sesak/jalan_sesak_game.dart';
 import '../games/pattern_recall/pattern_recall_game.dart';
 import '../games/tolak_kotak/tolak_kotak_game.dart';
+import '../games/robot_pantul/robot_pantul_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
 import '../games/reaction_duel/reaction_duel_game.dart';
 import '../games/reversi/reversi_game.dart';
@@ -260,6 +261,19 @@ final List<_Entry> _games = [
     tips: const ['Walk into a crate to push it.', 'A crate in a corner is stuck for good: undo!', 'Fewest pushes earns 3 stars.'],
     build: (e) {
       final game = TolakKotakGame();
+      return e.screen(game, hud: StatusPill(game.status));
+    },
+  ),
+  _Entry(
+    title: 'Robot Pantul',
+    subtitle: 'Robots slide until they hit something. Get the star robot onto the star. Use the others as stoppers!',
+    icon: Icons.smart_toy,
+    colors: const [Color(0xFFE57373), Color(0xFF2E3440)],
+    scoreKey: 'robot_pantul',
+    howToPlay: 'Swipe a robot to send it sliding',
+    tips: const ['Robots only stop at walls or other robots.', 'Park a helper robot to make a stopper.', 'Fewest moves earns 3 stars.'],
+    build: (e) {
+      final game = RobotPantulGame();
       return e.screen(game, hud: StatusPill(game.status));
     },
   ),

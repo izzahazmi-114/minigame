@@ -5,9 +5,11 @@ import 'package:flame/events.dart';
 import 'package:flame/extensions.dart';
 import 'package:flame_test/flame_test.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/robot_pantul/pantul_logic.dart';
 import 'package:minigame/games/robot_pantul/robot_pantul_game.dart';
+import 'package:minigame/main.dart';
 import 'package:minigame/services/high_scores.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -387,5 +389,12 @@ void main() {
       g.onDragUpdate(DragUpdateEvent(1, g, DragUpdateDetails(globalPosition: at, delta: right)));
       expect(g.board!.solved, isTrue);
     });
+  });
+
+  testWidgets('Robot Pantul is on the Games tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MiniGamesApp());
+    await tester.scrollUntilVisible(find.text('Robot Pantul'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Robot Pantul'), findsOneWidget);
   });
 }
