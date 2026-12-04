@@ -1,9 +1,17 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flame/events.dart';
+import 'package:flame/extensions.dart';
+import 'package:flame_test/flame_test.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/permaisuri/permaisuri_game.dart';
 import 'package:minigame/games/permaisuri/queens_level.dart';
 import 'package:minigame/games/permaisuri/queens_logic.dart';
 import 'package:minigame/games/permaisuri/queens_solver.dart';
+import 'package:minigame/services/high_scores.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// One answer (checked by brute force): queens on 1, 8, 10, 19, 22.
 QueensPuzzle fixture() => QueensPuzzle.parse(['babdd', 'bbbbd', 'cbddd', 'cccdd', 'cceed']);
@@ -272,6 +280,196 @@ void main() {
         expect(countSolutions(l.puzzle), 1);
         expect(rateQueens(l.puzzle).solved, isTrue);
       }
+    });
+  });
+
+  group('Permaisuri game', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    QueensLevel fixed([int _ = 0]) => QueensLevel(fixture(), fixtureAnswer, 1, 1);
+    PermaisuriGame make() => PermaisuriGame(makeLevel: (l) async => fixed(l));
+
+    void solve(PermaisuriGame g) {
+      for (final c in fixtureAnswer) {
+        g.tapCell(c);
+        g.tapCell(c);
+      }
+    }
+
+    void drag(PermaisuriGame g, int pointer, int from, Vector2 by) {
+      final at = g.camera.localToGlobal(g.cellCenter(from)).toOffset();
+      final delta = g.camera.localToGlobal(g.cellCenter(from) + by).toOffset() - at;
+      g.onDragStart(DragStartEvent(pointer, g, DragStartDetails(globalPosition: at, localPosition: at)));
+      g.onDragUpdate(DragUpdateEvent(pointer, g, DragUpdateDetails(globalPosition: at, delta: delta)));
+    }
+
+    testWithGame<PermaisuriGame>('starts with the status pill', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.level, 1);
+      expect(g.status.value, 'Level 1 · 5×5 · Hints 0');
+    });
+
+    testWithGame<PermaisuriGame>('placing the answer scores, saves, and moves on', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      solve(g);
+      expect(g.score.value, 40);
+      expect(g.busy, isTrue);
+      g.tapCell(0);
+      g.undo();
+      g.restartLevel();
+      g.showHint();
+      expect(g.board!.solved, isTrue);
+      expect(g.board!.marks[0], Mark.empty);
+      expect(g.hint, isNull);
+      await Future<void>.delayed(Duration.zero);
+      expect(await HighScores.best('permaisuri'), 40);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('permaisuri_progress_level'), 2);
+      expect(prefs.getInt('permaisuri_progress_score'), 40);
+      g.update(2);
+      await g.loadLevel();
+      expect(g.level, 2);
+      expect(g.busy, isFalse);
+    });
+
+    testWithGame<PermaisuriGame>('clashing queens are listed', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      for (final c in [0, 0, 6, 6]) {
+        g.tapCell(c);
+      }
+      expect(g.board!.clashes, {0, 6});
+    });
+
+    testWithGame<PermaisuriGame>('a step hint counts and costs a star; a wrong-mark hint is free', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.tapCell(0);
+      g.tapCell(0);
+      g.showHint();
+      expect(g.hint!.kind, QueensHintKind.wrongQueen);
+      expect(g.hintsUsed, 0);
+      expect(g.status.value, 'Level 1 · 5×5 · Hints 0');
+      g.undo();
+      g.undo();
+      g.showHint();
+      expect(g.hint!.kind, QueensHintKind.step);
+      expect(g.hintsUsed, 1);
+      expect(g.status.value, 'Level 1 · 5×5 · Hints 1');
+      g.restartLevel();
+      expect(g.hintsUsed, 1);
+      solve(g);
+      expect(g.score.value, 30);
+    });
+
+    testWithGame<PermaisuriGame>('a drag paints crosses in one undo; a second finger is ignored', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      drag(g, 1, 0, Vector2(g.cell * 3, 0));
+      // Finger 2 comes down second and is ignored.
+      drag(g, 2, 10, Vector2(g.cell * 3, 0));
+      expect(g.board!.crosses, {0, 1, 2, 3});
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      g.onDragEnd(DragEndEvent(2, DragEndDetails()));
+      g.undo();
+      expect(g.board!.crosses, isEmpty);
+    });
+
+    testWithGame<PermaisuriGame>('a drag that stays on one square does nothing', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      drag(g, 1, 0, Vector2(g.cell * 0.2, 0));
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      expect(g.board!.crosses, isEmpty);
+    });
+
+    final slow = Completer<QueensLevel>();
+    testWithGame<PermaisuriGame>('input is ignored while clearing or loading', () {
+      return PermaisuriGame(makeLevel: (l) => l == 1 ? Future.value(fixed()) : slow.future);
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      solve(g);
+      g.tapCell(5);
+      drag(g, 1, 5, Vector2(g.cell * 2, 0));
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      expect(g.board!.marks[5], Mark.empty);
+      expect(g.board!.marks[6], Mark.empty);
+      g.update(2);
+      expect(g.level, 2);
+      expect(g.current, isNull);
+      expect(g.status.value, 'Laying out the board…');
+      g.tapCell(5);
+      g.showHint();
+      g.undo();
+      expect(g.hint, isNull);
+      slow.complete(fixed());
+      await Future<void>.delayed(Duration.zero);
+      expect(g.board!.marks.every((m) => m == Mark.empty), isTrue);
+    });
+
+    testWithGame<PermaisuriGame>('opening the game continues at the saved level and score', () {
+      SharedPreferences.setMockInitialValues({'permaisuri_progress_level': 12, 'permaisuri_progress_score': 500});
+      return make();
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.level, 12);
+      expect(g.score.value, 500);
+      expect(g.status.value, 'Level 12 · 5×5 · Hints 0');
+    });
+
+    testWithGame<PermaisuriGame>('restarting from the pause menu starts over and forgets the progress', () {
+      SharedPreferences.setMockInitialValues({'permaisuri_progress_level': 12, 'permaisuri_progress_score': 500});
+      return make();
+    }, (g) async {
+      await g.ready();
+      g.restart();
+      await g.loadLevel();
+      expect(g.level, 1);
+      expect(g.score.value, 0);
+      await Future<void>.delayed(Duration.zero);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('permaisuri_progress_level'), isNull);
+      expect(prefs.getInt('permaisuri_progress_score'), isNull);
+    });
+
+    var levelTwoWorks = false;
+    testWithGame<PermaisuriGame>('after a failed load, Restart tries the same level again', () {
+      return PermaisuriGame(makeLevel: (l) {
+        if (l == 2 && !levelTwoWorks) return Future.error(StateError('isolate died'));
+        return Future.value(fixed());
+      });
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      solve(g);
+      g.update(2);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current, isNull);
+      expect(g.status.value, 'Could not lay out the board. Tap Restart.');
+      levelTwoWorks = true;
+      g.restartLevel();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.level, 2);
+      expect(g.board!.solved, isFalse);
+    });
+
+    final gate = Completer<QueensLevel>();
+    testWithGame<PermaisuriGame>('a stale level result is dropped', () {
+      var calls = 0;
+      return PermaisuriGame(makeLevel: (l) => ++calls == 1 ? gate.future : Future.value(fixed()));
+    }, (g) async {
+      await g.ready();
+      g.resetGame();
+      await g.loadLevel();
+      gate.complete(QueensLevel(QueensPuzzle.parse(['aabb', 'cabb', 'ccdd', 'ccdd']), const [1, 7, 8, 14], 3, 1));
+      await Future<void>.delayed(Duration.zero);
+      expect(g.current!.puzzle.size, 5);
     });
   });
 }
