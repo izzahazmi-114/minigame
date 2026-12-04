@@ -63,6 +63,11 @@ middle of a game, for when someone asks "wait, what does the Hunter do?"
 - **Night.** Everyone closes their eyes. The narrator calls each role in
   turn; they wake, point at a player, and close their eyes again. Nobody
   else may look.
+- **Night order.** Werewolves → White Werewolf (only on night 2, 4, 6…) →
+  Serial Killer → Doctor → Seer. Only the roles in the game are called.
+- **All kills happen in the morning,** not when a role points. So the
+  Doctor's save works against every killer: if the Doctor saves the same
+  player the White Werewolf picks, even a werewolf, that player lives.
 - **Morning.** Everyone wakes up. The narrator says who died in the night.
   If the "reveal roles" option is on, their role is shown.
 - **Day.** Everyone talks: who is lying? Then everyone votes by pointing.
@@ -119,6 +124,10 @@ Same structure, Mafia words (host, town, eliminate, Civilian, Detective).
   tells them what to say and what to tap.
 - **Night.** Everyone closes their eyes. The host calls each role in turn;
   they wake, point at a player, and close their eyes again.
+- **Night order.** Mafia → Silencer → Bodyguard → Doctor → Detective →
+  Vigilante. Only the roles in the game are called.
+- **All eliminations happen in the morning,** not when a role points. So
+  the Doctor's protection works against the Mafia and the Vigilante alike.
 - **Morning.** Everyone wakes up. The host says who was eliminated. If the
   "reveal roles" option is on, their role is shown.
 - **Day.** Everyone talks, then votes by pointing. The player with the most
