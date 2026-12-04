@@ -209,6 +209,16 @@ void main() {
       expect(step.cells, {1});
       expect(queensHint(p, fixtureAnswer, marks({for (final c in fixtureAnswer) c: Mark.queen})), isNull);
     });
+
+    test('a hint never just repeats what a placed queen already rules out', () {
+      final p = fixture();
+      final marks = [for (var c = 0; c < 25; c++) c == 1 ? Mark.queen : Mark.empty];
+      final hint = queensHint(p, fixtureAnswer, marks)!;
+      expect(hint.kind, QueensHintKind.step);
+      expect(hint.text, isNot(startsWith('The queen in row')));
+      // It still only points at squares that are not ruled out yet.
+      expect(hint.cells.any((c) => p.conflict(1, c)), isFalse);
+    });
   });
 
   group('Permaisuri levels', () {
@@ -274,6 +284,13 @@ void main() {
         expect(generateQueens(17, Random(seed), budget: const Duration(seconds: 2)).hardest, 4, reason: 'odd');
         expect(generateQueens(18, Random(seed), budget: const Duration(seconds: 2)).hardest, 5, reason: 'even');
       }
+    });
+
+    test('9×9 levels keep getting harder: more what-if steps later', () {
+      final l = generateQueens(46, Random(3), budget: const Duration(seconds: 6));
+      expect(l.hardest, 5);
+      expect(l.hardSteps, greaterThanOrEqualTo(queensSpec(46).minHardSteps));
+      expect(queensSpec(46).minHardSteps, greaterThan(queensSpec(26).minHardSteps));
     });
 
     test('past its deadline it still returns a one-answer board', () {
@@ -366,6 +383,16 @@ void main() {
       expect(g.score.value, 30);
     });
 
+    testWithGame<PermaisuriGame>('a hint stays up until the next mark', make, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.showHint();
+      g.update(30);
+      expect(g.hint, isNotNull);
+      g.tapCell(24);
+      expect(g.hint, isNull);
+    });
+
     testWithGame<PermaisuriGame>('a drag paints crosses in one undo; a second finger is ignored', make, (g) async {
       await g.ready();
       await g.loadLevel();
@@ -379,12 +406,13 @@ void main() {
       expect(g.board!.crosses, isEmpty);
     });
 
-    testWithGame<PermaisuriGame>('a drag that stays on one square does nothing', make, (g) async {
+    testWithGame<PermaisuriGame>('a wobbly tap that stays on one square still counts as a tap', make, (g) async {
       await g.ready();
       await g.loadLevel();
       drag(g, 1, 0, Vector2(g.cell * 0.2, 0));
       g.onDragEnd(DragEndEvent(1, DragEndDetails()));
-      expect(g.board!.crosses, isEmpty);
+      expect(g.board!.marks[0], Mark.cross);
+      expect(g.board!.crosses, {0});
     });
 
     final slow = Completer<QueensLevel>();

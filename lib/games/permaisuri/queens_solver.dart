@@ -369,7 +369,12 @@ QueensHint? queensHint(QueensPuzzle p, List<int> solution, List<Mark> marks) {
   }
   final queens = {for (var c = 0; c < marks.length; c++) if (marks[c] == Mark.queen) c};
   if (queens.length == answer.length) return null;
-  final crosses = {for (var c = 0; c < marks.length; c++) if (marks[c] == Mark.cross) c};
+  // Squares a placed queen already rules out count as ruled out, so a hint
+  // never spends itself on saying so.
+  final crosses = {
+    for (var c = 0; c < marks.length; c++)
+      if (marks[c] == Mark.cross || (marks[c] == Mark.empty && queens.any((q) => p.conflict(q, c)))) c,
+  };
   final step = nextStep(p, queens, crosses);
   if (step == null) return null;
   return (kind: QueensHintKind.step, cells: {...step.queens, ...step.crosses}, text: step.reason);

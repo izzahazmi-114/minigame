@@ -28,7 +28,6 @@ class PermaisuriGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   static const double boardSpan = 360;
   static const double boardTop = -250;
   static const double clearTime = 1.6;
-  static const double hintTime = 4;
 
   /// Soft region colours, matching [regionNames].
   static const List<Color> regionColors = [
@@ -50,8 +49,8 @@ class PermaisuriGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   QueensLevel? current;
   QueensBoard? board;
   int hintsUsed = 0;
+  /// The hint on show; it stays until the next mark, undo or restart.
   QueensHint? hint;
-  double _hintLeft = 0;
   int lastStars = 0;
 
   bool _loading = false;
@@ -196,10 +195,7 @@ class PermaisuriGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
     status.value = 'Level $level · $n×$n · Hints $hintsUsed';
   }
 
-  void _clearHint() {
-    hint = null;
-    _hintLeft = 0;
-  }
+  void _clearHint() => hint = null;
 
   /// A tap on [cell]: empty → ✕ → queen → empty.
   void tapCell(int cell) {
@@ -255,7 +251,6 @@ class PermaisuriGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
       hintsUsed++;
       _updateStatus();
     }
-    _hintLeft = hintTime;
     sfx(Sfx.ding);
   }
 
@@ -280,10 +275,6 @@ class PermaisuriGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   @override
   void update(double dt) {
     super.update(dt);
-    if (_hintLeft > 0) {
-      _hintLeft -= dt;
-      if (_hintLeft <= 0) hint = null;
-    }
     if (_clearLeft > 0) {
       _clearLeft -= dt;
       if (_clearLeft <= 0) {
@@ -364,7 +355,12 @@ class PermaisuriGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   void onDragEnd(DragEndEvent event) {
     super.onDragEnd(event);
     if (event.pointerId != _dragPointer) return;
+    // A finger that wobbled but never left its square is a tap: once it
+    // moves a little, Flame no longer reports the tap itself.
+    final first = _dragFirst;
+    final wobble = !_stroking && first != null && _cellAt(_dragAt) == first;
     _endDrag();
+    if (wobble) tapCell(first);
     _dragPointer = null;
   }
 

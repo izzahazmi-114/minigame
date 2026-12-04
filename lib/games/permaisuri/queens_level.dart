@@ -4,14 +4,16 @@ import 'queens_logic.dart';
 import 'queens_solver.dart';
 
 /// Per level: board size, the band for the hardest reasoning step needed,
-/// and the tier to aim for. 8×8 levels need what-if (tier 5) only on even
-/// levels, so it comes up sometimes rather than every time.
-({int size, int minTier, int maxTier, int target}) queensSpec(int level) => switch (level) {
-  <= 3 => (size: 5, minTier: 1, maxTier: 2, target: 2),
-  <= 8 => (size: 6, minTier: 2, maxTier: 3, target: 3),
-  <= 15 => (size: 7, minTier: 3, maxTier: 4, target: 4),
-  <= 25 => (size: 8, minTier: 4, maxTier: 5, target: level.isEven ? 5 : 4),
-  _ => (size: 9, minTier: 4, maxTier: 5, target: 5),
+/// the tier to aim for, and how many steps of it to aim for. 8×8 levels need
+/// what-if (tier 5) only on even levels, so it comes up sometimes; from
+/// level 26 boards need more and more what-if steps, so difficulty keeps
+/// growing.
+({int size, int minTier, int maxTier, int target, int minHardSteps}) queensSpec(int level) => switch (level) {
+  <= 3 => (size: 5, minTier: 1, maxTier: 2, target: 2, minHardSteps: 1),
+  <= 8 => (size: 6, minTier: 2, maxTier: 3, target: 3, minHardSteps: 1),
+  <= 15 => (size: 7, minTier: 3, maxTier: 4, target: 4, minHardSteps: 1),
+  <= 25 => (size: 8, minTier: 4, maxTier: 5, target: level.isEven ? 5 : 4, minHardSteps: 1),
+  _ => (size: 9, minTier: 4, maxTier: 5, target: 5, minHardSteps: min(1 + (level - 26) ~/ 5, 4)),
 };
 
 /// How long the level maker may search. On phones it runs in the background
@@ -73,7 +75,7 @@ QueensLevel generateQueens(int level, Random rng, {required Duration budget, Dur
     if (best == null || (ok && !bestInBand) || (ok == bestInBand && _better(candidate, best, spec.target))) {
       best = candidate;
       bestInBand = ok;
-      if (ok && rating.hardest == spec.target) return best;
+      if (ok && rating.hardest == spec.target && rating.hardSteps >= spec.minHardSteps) return best;
     }
   }
 }
