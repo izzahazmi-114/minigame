@@ -40,6 +40,10 @@ class WTheme {
     this.teamText = const {},
     this.sheet = const Color(0xFF14183A),
     this.announceByDefault = false,
+    this.howToPlay = const [],
+    this.roleGroups = const [],
+    this.roleRules = const {},
+    this.rolesNote = '',
   });
 
   final String title;
@@ -102,6 +106,20 @@ class WTheme {
 
   /// Whether setup starts with "Announce roles at the start" on.
   final bool announceByDefault;
+
+  /// The rule book's "How to play": (heading, text) pairs.
+  final List<(String, String)> howToPlay;
+
+  /// The rule book's roles, grouped: (heading, team colour, roles).
+  final List<(String, Team, List<Role>)> roleGroups;
+
+  /// The rule book's few lines about each role.
+  final Map<Role, String> roleRules;
+
+  /// The line under the roles in the rule book.
+  final String rolesNote;
+
+  String get rulesTitle => '📖 $title rules';
 
   Color teamTextColor(Team t) => teamText[t] ?? teamColor(t);
 
@@ -191,6 +209,34 @@ class WTheme {
     highlight: Color(0xFFFFF1C1),
     accent: Color(0xFFE53935),
     city: false,
+    howToPlay: [
+      ('The goal', 'A village is hiding werewolves. The village must find and vote them out before the werewolves take over. Some players play alone.'),
+      ('The narrator', 'One friend holds the phone and does not play. The phone tells them what to say and what to tap.'),
+      ('Night', 'Everyone closes their eyes. The narrator calls each role in turn; they wake, point at a player, and close their eyes again. Nobody else may look.'),
+      ('Night order', 'Werewolves → White Werewolf (only on night 2, 4, 6…) → Serial Killer → Doctor → Seer. Only the roles in the game are called.'),
+      ('All kills happen in the morning', "Not when a role points. So the Doctor's save works against every killer: if the Doctor saves the same player the White Werewolf picks, even a werewolf, that player lives."),
+      ('Morning', 'Everyone wakes up. The narrator says who died in the night. If the "reveal roles" option is on, their role is shown.'),
+      ('Day', 'Everyone talks: who is lying? Then everyone votes by pointing. The player with the most votes is out and may say last words. On a tie, the tied players face a re-vote; if it is still a tie, nobody is out.'),
+      ('Dead players', 'They stay quiet for the rest of the game.'),
+      ('Winning', 'The village wins when every werewolf (and the Serial Killer, if in the game) is gone. The werewolves win when they are as many as everyone else. Some roles win alone (see below).'),
+    ],
+    roleGroups: [
+      ('Village team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.hunter, Role.mayor]),
+      ('Werewolf team', Team.wolves, [Role.werewolf, Role.whiteWerewolf]),
+      ('On their own', Team.tanner, [Role.tanner, Role.serialKiller]),
+    ],
+    roleRules: {
+      Role.villager: 'No special power. Listen, ask questions and vote out the werewolves. Wins with the village.',
+      Role.seer: 'Each night, point at one player. The narrator shows a thumbs up if they are a werewolf, thumbs down if not. Use it wisely: saying it out loud makes you a target.',
+      Role.doctor: 'Each night, point at one player to save from being killed that night. You can save yourself, and the same player two nights in a row.',
+      Role.hunter: 'If you die, by night or by vote, you shoot one player right away and they die too.',
+      Role.mayor: 'Any day, you may say "I\'m the Mayor!"; the narrator confirms it. From then on your vote counts as two. Wins with the village.',
+      Role.werewolf: 'Each night, the werewolves wake together and choose one player to kill. They know each other. By day, pretend to be a villager. The werewolves win when they are as many as everyone else.',
+      Role.whiteWerewolf: "Wakes with the werewolves and kills with them. The other werewolves think you are one of them. Every second night (night 2, 4, 6…) you wake again alone and may kill one of the other werewolves. You win alone: when you are the last one alive, or one of the last two with a player who can't stop you.",
+      Role.tanner: 'You hate your job and want to be voted out. If the village votes you out by day, you win alone and the game ends.',
+      Role.serialKiller: "Each night you wake alone and kill any player. The werewolves can't kill you; only the vote or the Hunter can. You win alone: when you are the last one alive, or one of the last two with a player who can't stop you.",
+    },
+    rolesNote: 'Not every role is in every game. The narrator chooses which roles to use.',
     teamText: {Team.wolves: Color(0xFFFFABA5), Team.village: Color(0xFFA5D6A7), Team.tanner: Color(0xFFD7CCC8), Team.solo: Color(0xFFD7CCC8)},
   );
 
@@ -282,6 +328,32 @@ class WTheme {
     highlight: Color(0xFFFFD54F),
     accent: Color(0xFFC62828),
     city: true,
+    howToPlay: [
+      ('The goal', 'The Mafia is hiding in the town. The town must find and vote them out before the Mafia takes over.'),
+      ('The host', 'One friend holds the phone and does not play. The phone tells them what to say and what to tap.'),
+      ('Night', 'Everyone closes their eyes. The host calls each role in turn; they wake, point at a player, and close their eyes again.'),
+      ('Night order', 'Mafia → Silencer → Bodyguard → Doctor → Detective → Vigilante. Only the roles in the game are called.'),
+      ('All eliminations happen in the morning', "Not when a role points. So the Doctor's protection works against the Mafia and the Vigilante alike."),
+      ('Morning', 'Everyone wakes up. The host says who was eliminated. If the "reveal roles" option is on, their role is shown.'),
+      ('Day', 'Everyone talks, then votes by pointing. The player with the most votes is out and may say last words. On a tie, the tied players face a re-vote; if it is still a tie, nobody is out.'),
+      ('Out players', 'They stay quiet for the rest of the game.'),
+      ('Winning', 'The town wins when every Mafia member is gone. The Mafia wins when they are as many as everyone else.'),
+    ],
+    roleGroups: [
+      ('Town team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard]),
+      ('Mafia team', Team.wolves, [Role.werewolf, Role.godfather, Role.silencer]),
+    ],
+    roleRules: {
+      Role.villager: 'No special power. Talk, watch closely and vote out the Mafia.',
+      Role.seer: 'Each night, point at one player. The host shows a thumbs up if they are in the Mafia, thumbs down if not. The Godfather fools you.',
+      Role.doctor: 'Each night, point at one player to protect from being eliminated that night. You can protect yourself.',
+      Role.vigilante: 'Each night you may shoot one player, or hold your fire. You have only one or two shots for the whole game, so be sure.',
+      Role.bodyguard: 'Each night, guard one player. If the Mafia attacks them, you die instead.',
+      Role.werewolf: 'Each night, the Mafia wake together and choose one player to eliminate. They know each other. By day, act innocent.',
+      Role.godfather: "The Mafia's boss. Eliminates with the Mafia, but the Detective sees you as innocent.",
+      Role.silencer: 'Eliminates with the Mafia. Each night, also choose one player who may not speak the next day.',
+    },
+    rolesNote: 'Not every role is in every game. The host chooses which roles to use.',
   );
 }
 
