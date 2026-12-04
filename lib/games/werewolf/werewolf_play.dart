@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/sound.dart';
 import 'werewolf_logic.dart';
+import 'werewolf_rules.dart';
 import 'werewolf_save.dart';
 import 'werewolf_setup.dart';
 import 'werewolf_style.dart';
@@ -327,6 +328,14 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   }
 
   /// Everyone's role and who is alive, for the narrator's eyes only.
+  /// The rule book, over the current screen; the game waits underneath.
+  void _openRules() {
+    final theme = t;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => WThemeScope(theme: theme, child: const RulesScreen())),
+    );
+  }
+
   void _openNotebook() {
     Sound.play(Sfx.paper, volume: 0.6);
     // The sheet opens above the game, outside its theme, so pass it on.
@@ -1024,7 +1033,13 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                     style: const TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                 ),
-                const SizedBox(width: 48),
+                IconButton(
+                  key: const Key('ww_rules'),
+                  tooltip: 'Rules',
+                  color: t.highlight,
+                  icon: const Icon(Icons.help_outline),
+                  onPressed: _openRules,
+                ),
               ],
             ),
           const SizedBox(height: 18),

@@ -2,8 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
+import 'package:minigame/games/werewolf/werewolf_play.dart';
 import 'package:minigame/games/werewolf/werewolf_rules.dart';
+import 'package:minigame/games/werewolf/werewolf_save.dart';
+import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/games/werewolf/werewolf_setup.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 
 void main() {
@@ -136,6 +141,82 @@ void main() {
           }
         }
       }
+    });
+  });
+
+  group('Opening the rules', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    const names = ['Ana', 'Ben', 'Cai', 'Dee', 'Eli', 'Fay'];
+
+    Future<void> tapKey(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      if (f.hitTestable().evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.tap(f);
+      await t.pumpAndSettle(const Duration(milliseconds: 100));
+    }
+
+    Future<void> pumpPlay(WidgetTester t, WerewolfGame g, {WTheme theme = WTheme.werewolf, HostSpot? spot}) async {
+      await t.pumpWidget(MaterialApp(
+        home: WThemeScope(
+          theme: theme,
+          child: Scaffold(
+            body: WerewolfPlay(game: g, options: WOptions(), spot: spot, onPlayAgain: () {}, onNewPlayers: () {}),
+          ),
+        ),
+      ));
+      await t.pump();
+    }
+
+    testWidgets('setup opens the rules for its own game', (t) async {
+      for (final (theme, title) in [(WTheme.werewolf, '📖 Werewolf rules'), (WTheme.mafia, '📖 Mafia rules')]) {
+        await t.pumpWidget(const SizedBox());
+        await t.pumpWidget(MaterialApp(home: WerewolfScreen(theme: theme)));
+        await t.pump(const Duration(milliseconds: 300));
+        await tapKey(t, 'ww_rules_setup');
+        expect(find.text(title), findsOneWidget);
+        await t.pageBack();
+        await t.pumpAndSettle();
+        expect(find.text(title), findsNothing);
+        expect(find.byKey(const Key('ww_rules_setup')), findsOneWidget);
+      }
+    });
+
+    testWidgets('the narrator can open the rules mid-game and come back to the same spot', (t) async {
+      final g = WerewolfGame.dealt(names, const [Role.werewolf, Role.doctor, Role.seer, Role.villager, Role.villager, Role.villager]);
+      await pumpPlay(t, g);
+      await tapKey(t, 'ww_next');
+      final line = '"${WTheme.werewolf.stepLine(NightStep.wolves)}"';
+      expect(find.text(line), findsOneWidget);
+      final taps = g.taps.length;
+      await tapKey(t, 'ww_rules');
+      expect(find.text('📖 Werewolf rules'), findsOneWidget);
+      for (final n in names) {
+        expect(find.text(n), findsNothing, reason: n);
+      }
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      expect(g.taps.length, taps);
+      expect(g.step, NightStep.wolves);
+    });
+
+    testWidgets('the rules use the game being played', (t) async {
+      final g = WerewolfGame.dealt(names, const [Role.werewolf, Role.doctor, Role.seer, Role.villager, Role.villager, Role.villager]);
+      await pumpPlay(t, g, theme: WTheme.mafia);
+      await tapKey(t, 'ww_rules');
+      expect(find.text('📖 Mafia rules'), findsOneWidget);
+    });
+
+    testWidgets('the rules button hides with the notebook on the end screen', (t) async {
+      final g = WerewolfGame.dealt(names, const [Role.werewolf, Role.doctor, Role.seer, Role.villager, Role.villager, Role.villager])
+        ..winner = Winner.village
+        ..phase = WPhase.over;
+      await pumpPlay(t, g, spot: const HostSpot(view: HostView.over, day: 1));
+      expect(find.byKey(const Key('ww_notebook')), findsNothing);
+      expect(find.byKey(const Key('ww_rules')), findsNothing);
     });
   });
 }

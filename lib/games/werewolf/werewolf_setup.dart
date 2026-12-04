@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/sound.dart';
 import 'werewolf_logic.dart';
+import 'werewolf_rules.dart';
 import 'werewolf_style.dart';
 import 'werewolf_theme.dart';
 
@@ -320,6 +321,17 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const Key('ww_rules_setup'),
+            style: TextButton.styleFrom(foregroundColor: _theme.highlight),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => WThemeScope(theme: _theme, child: const RulesScreen())),
+            ),
+            child: const Text('📖 Rules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          ),
+        ),
         Text(
           '${_theme.headerEmoji} ${_theme.title}',
           textAlign: TextAlign.center,
