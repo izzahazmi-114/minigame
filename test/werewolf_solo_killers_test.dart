@@ -45,6 +45,11 @@ void main() {
       expect(File('assets/werewolf/white_werewolf.png').existsSync(), isTrue);
     });
 
+    test('the Serial Killer has its own Werewolf card', () {
+      expect(WTheme.werewolf.roleArt(Role.serialKiller), 'assets/werewolf/serial_killer.png');
+      expect(File('assets/werewolf/serial_killer.png').existsSync(), isTrue);
+    });
+
     test('the White Werewolf needs 2 werewolves', () {
       final s = RoleSetup()
         ..wolves = 1
