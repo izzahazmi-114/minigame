@@ -483,9 +483,12 @@ class WerewolfGame {
       (step == NightStep.vigilante && !stepRoleDead && shotsLeft > 0) ||
       (step == NightStep.whiteWolf && !stepRoleDead);
 
-  /// True on the pack's turn when only werewolves are alive: there is nobody
-  /// they may kill, so the narrator pretends to wait.
-  bool get stepNoTargets => step == NightStep.wolves && !stepRoleDead && _packHasNoTargets;
+  /// True when a living killer has nobody it may pick: the pack when only
+  /// werewolves are alive, or the White Werewolf when no other werewolf is.
+  /// The narrator pretends to wait, so the turn sounds like any other.
+  bool get stepNoTargets =>
+      !stepRoleDead &&
+      ((step == NightStep.wolves && _packHasNoTargets) || (step == NightStep.whiteWolf && choices.isEmpty));
 
   bool get _packHasNoTargets => !players.any((p) => p.alive && p.role.team != Team.wolves);
 

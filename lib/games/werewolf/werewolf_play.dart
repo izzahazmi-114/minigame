@@ -583,7 +583,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                 hint: _g.stepRoleDead
                     ? 'The ${_roleName(step)} is dead. Pretend to wait so nobody can tell.'
                     : _g.stepNoTargets
-                    ? 'Only werewolves are left, so there is no one to kill. Pretend to wait so nobody can tell.'
+                    ? (step == NightStep.whiteWolf
+                          ? 'No other werewolves are left to kill. Pretend to wait so nobody can tell.'
+                          : 'Only werewolves are left, so there is no one to kill. Pretend to wait so nobody can tell.')
                     : 'The ${_roleName(step)} has no shots left. Pretend to wait so nobody can tell.',
               ),
               const SizedBox(height: 20),

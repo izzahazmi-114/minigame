@@ -187,6 +187,20 @@ void main() {
       }
     });
 
+    test('a White Werewolf with no werewolves left to kill pretends, like a dead role', () {
+      // 0 werewolf, 1 White Werewolf, 2 Doctor, 3–4 villagers.
+      final g = WerewolfGame.dealt(const ['A', 'B', 'C', 'D', 'E'], const [w, ww, Role.doctor, v, v]);
+      night(g, {NightStep.wolves: 3, NightStep.doctor: 3});
+      g.finishMorning();
+      g.players[0].alive = false;
+      g.vote(null);
+      g.chooseNight(3);
+      expect(g.step, NightStep.whiteWolf);
+      expect(g.choices, isEmpty);
+      expect(g.stepNoTargets, isTrue);
+      expect(g.chooseNight(null), isTrue);
+    });
+
     test('undo across the new steps rebuilds the same game', () {
       final g = game();
       night(g, {NightStep.wolves: 5, NightStep.serialKiller: 6, NightStep.doctor: 5});
@@ -387,6 +401,20 @@ void main() {
         await pumpPlay(t, g, spot: const HostSpot(view: HostView.over, day: 1));
         expect(find.text(line), findsOneWidget, reason: '$winner');
       }
+    });
+
+    testWidgets('the White Werewolf with nobody to kill pretends to wait', (t) async {
+      // 0 werewolf (dies), 1 White Werewolf, 2 Doctor.
+      final g = WerewolfGame.dealt(names, const [w, Role.whiteWerewolf, Role.doctor, v, v, v]);
+      toNightTwo(g);
+      g.players[0].alive = false;
+      await pumpPlay(t, g, spot: const HostSpot(view: HostView.nightIntro, day: 2));
+      await tapKey(t, 'ww_next');
+      await tapKey(t, 'ww_pick_3');
+      await tapKey(t, 'ww_next');
+      expect(find.text('"${WTheme.werewolf.stepLine(NightStep.whiteWolf)}"'), findsOneWidget);
+      expect(find.byKey(const Key('ww_pretend')), findsOneWidget);
+      expect(find.byKey(const Key('ww_pass')), findsNothing);
     });
 
     testWidgets('the pack turn with no one to kill pretends to wait', (t) async {
