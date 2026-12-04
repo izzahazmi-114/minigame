@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
@@ -36,6 +38,11 @@ void main() {
       expect(off.serialKiller, isFalse);
       expect(off.roles(8), isNot(contains(Role.whiteWerewolf)));
       expect(off.roles(8), isNot(contains(Role.serialKiller)));
+    });
+
+    test('the White Werewolf has its own Werewolf card', () {
+      expect(WTheme.werewolf.roleArt(Role.whiteWerewolf), 'assets/werewolf/white_werewolf.png');
+      expect(File('assets/werewolf/white_werewolf.png').existsSync(), isTrue);
     });
 
     test('the White Werewolf needs 2 werewolves', () {
