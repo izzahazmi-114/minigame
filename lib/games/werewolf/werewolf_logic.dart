@@ -186,7 +186,7 @@ enum WPhase { night, morning, hunter, day, over }
 /// [whiteWolf] is called only on even nights.
 enum NightStep { wolves, whiteWolf, serialKiller, silencer, bodyguard, doctor, seer, vigilante }
 
-enum Winner { village, wolves, tanner }
+enum Winner { village, wolves, tanner, whiteWerewolf, serialKiller, nobody }
 
 /// What happened, for the narrator's notebook.
 enum LogKind {
@@ -681,12 +681,34 @@ class WerewolfGame {
 
   void _goTo(WPhase p) => p == WPhase.night ? _startNight() : phase = p;
 
+  /// Checks for a winner after deaths (the Tanner's win is in [vote]):
+  /// nobody left; the White Werewolf or Serial Killer alone, or 1 against 1
+  /// with a helpless player; the village once every werewolf and the Serial
+  /// Killer are dead; the werewolves once both solo killers are dead and they
+  /// are at least as many as everyone else.
   bool _checkWin() {
-    final wolves = players.where((p) => p.alive && p.role.team == Team.wolves).length;
-    final others = players.where((p) => p.alive && p.role.team != Team.wolves).length;
-    if (wolves == 0) {
+    final living = [for (final p in players) if (p.alive) p];
+    bool alive(Role r) => living.any((p) => p.role == r);
+    // A player who can't get rid of a solo killer in a final 1 against 1:
+    // anyone but the Hunter (shoots when they die) and the Mayor (two votes).
+    bool helpless(WPlayer p) => p.role != Role.hunter && p.role != Role.mayor;
+    bool soloWins(Role killer, Role rival) {
+      if (!alive(killer) || alive(rival)) return false;
+      final others = living.where((p) => p.role != killer).toList();
+      return others.isEmpty || (others.length == 1 && helpless(others.single));
+    }
+
+    final wolves = living.where((p) => p.role.team == Team.wolves).length;
+    final others = living.length - wolves;
+    if (living.isEmpty) {
+      winner = Winner.nobody;
+    } else if (soloWins(Role.whiteWerewolf, Role.serialKiller)) {
+      winner = Winner.whiteWerewolf;
+    } else if (soloWins(Role.serialKiller, Role.whiteWerewolf)) {
+      winner = Winner.serialKiller;
+    } else if (wolves == 0 && !alive(Role.serialKiller)) {
       winner = Winner.village;
-    } else if (wolves >= others) {
+    } else if (!alive(Role.whiteWerewolf) && !alive(Role.serialKiller) && wolves >= others) {
       winner = Winner.wolves;
     } else {
       return false;

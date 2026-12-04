@@ -914,6 +914,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     final (emoji, line, color) = switch (w) {
       Winner.village => ('🎉', t.winVillage, t.teamTextColor(Team.village)),
       Winner.wolves => (t.roleEmoji(Role.werewolf), t.winWolves, t.teamText[Team.wolves] ?? t.accent),
+      Winner.whiteWerewolf => (t.roleEmoji(Role.whiteWerewolf), 'The White Werewolf wins alone!', t.teamTextColor(Team.wolves)),
+      Winner.serialKiller => (t.roleEmoji(Role.serialKiller), 'The Serial Killer wins!', t.teamTextColor(Team.solo)),
+      Winner.nobody => ('🪦', 'Nobody wins.', Colors.white70),
       Winner.tanner => (
         '😵',
         '${tanner?.name ?? 'The Tanner'} the Tanner wins!',

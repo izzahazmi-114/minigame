@@ -195,4 +195,90 @@ void main() {
       expect([for (final p in back.players) p.alive], [for (final p in g.players) p.alive]);
     });
   });
+
+  group('Solo killers win rules', () {
+    const d = Role.doctor, v = Role.villager, w = Role.werewolf, ww = Role.whiteWerewolf, sk = Role.serialKiller;
+    const hunter = Role.hunter, mayor = Role.mayor;
+
+    /// Deals [roles] (seat 0 the Doctor, seat 1 a villager every killer
+    /// aims at and the Doctor saves) and plays a quiet first night to day 1.
+    WerewolfGame atDay(List<Role> roles) {
+      final g = WerewolfGame.dealt([for (var i = 0; i < roles.length; i++) 'P$i'], roles);
+      while (g.phase == WPhase.night) {
+        final c = g.choices;
+        g.chooseNight(g.step != NightStep.seer && c.contains(1) ? 1 : (c.isEmpty ? null : c.first));
+      }
+      expect(g.lastDeaths, isEmpty);
+      g.finishMorning();
+      expect(g.phase, WPhase.day);
+      return g;
+    }
+
+    /// Marks [dead] dead, then votes out [out] so the win check runs.
+    WerewolfGame end(List<Role> roles, List<int> dead, int out) {
+      final g = atDay(roles);
+      for (final i in dead) {
+        g.players[i].alive = false;
+      }
+      expect(g.vote(out), isTrue);
+      return g;
+    }
+
+    void goesOn(WerewolfGame g) {
+      expect(g.winner, isNull);
+      expect(g.phase, isNot(WPhase.over));
+    }
+
+    test('the Serial Killer wins against one helpless player', () {
+      expect(end(const [d, v, sk, w, v], [0, 1], 3).winner, Winner.serialKiller, reason: 'vs villager');
+      expect(end(const [d, v, sk, w, v], [0, 1], 4).winner, Winner.serialKiller, reason: 'vs werewolf');
+    });
+
+    test('the Serial Killer against the Hunter or Mayor goes on', () {
+      goesOn(end(const [d, v, sk, w, hunter], [0, 1], 3));
+      goesOn(end(const [d, v, sk, w, mayor], [0, 1], 3));
+    });
+
+    test('the White Werewolf wins against one helpless player, even one werewolf', () {
+      expect(end(const [d, v, ww, w, v], [0, 1], 3).winner, Winner.whiteWerewolf, reason: 'vs villager');
+      expect(end(const [d, v, ww, w, v], [0, 1], 4).winner, Winner.whiteWerewolf, reason: 'vs werewolf');
+    });
+
+    test('the White Werewolf against two werewolves or the Serial Killer goes on', () {
+      goesOn(end(const [d, v, ww, w, w, v], [0, 1], 5));
+      goesOn(end(const [d, v, ww, w, sk], [0, 1], 3));
+    });
+
+    test('the werewolves cannot win while a solo killer lives', () {
+      goesOn(end(const [d, v, w, w, sk, v], [0, 1], 5));
+      goesOn(end(const [d, v, w, ww, v, v], [0, 1], 5));
+    });
+
+    test('the village needs the Serial Killer dead too', () {
+      expect(end(const [d, v, w, sk, v, v], [2], 3).winner, Winner.village);
+      goesOn(end(const [d, v, w, sk, v], [], 2));
+    });
+
+    test('nobody wins when the last two kill each other', () {
+      // 0 Doctor, 1 villager, 2 Serial Killer, 3 Hunter; no werewolves.
+      final g = atDay(const [d, v, sk, hunter]);
+      g.players[0].alive = false;
+      g.players[1].alive = false;
+      g.vote(null);
+      while (g.phase == WPhase.night) {
+        g.chooseNight(g.step == NightStep.serialKiller ? 3 : null);
+      }
+      expect(g.lastDeaths, [3]);
+      g.finishMorning();
+      expect(g.phase, WPhase.hunter);
+      expect(g.hunterShoot(2), isTrue);
+      expect(g.winner, Winner.nobody);
+      expect(g.phase, WPhase.over);
+    });
+
+    test('with both roles off the old wins still happen', () {
+      expect(end(const [d, v, w, v, v], [], 2).winner, Winner.village);
+      expect(end(const [d, v, w, w, v], [0], 1).winner, Winner.wolves);
+    });
+  });
 }
