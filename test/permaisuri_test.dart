@@ -5,11 +5,13 @@ import 'package:flame/events.dart';
 import 'package:flame/extensions.dart';
 import 'package:flame_test/flame_test.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/permaisuri/permaisuri_game.dart';
 import 'package:minigame/games/permaisuri/queens_level.dart';
 import 'package:minigame/games/permaisuri/queens_logic.dart';
 import 'package:minigame/games/permaisuri/queens_solver.dart';
+import 'package:minigame/main.dart';
 import 'package:minigame/services/high_scores.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -471,5 +473,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(g.current!.puzzle.size, 5);
     });
+  });
+
+  testWidgets('Permaisuri is on the Games tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MiniGamesApp());
+    await tester.scrollUntilVisible(find.text('Permaisuri'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Permaisuri'), findsOneWidget);
   });
 }

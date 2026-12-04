@@ -71,6 +71,7 @@ import '../games/jalan_sesak/jalan_sesak_game.dart';
 import '../games/pattern_recall/pattern_recall_game.dart';
 import '../games/tolak_kotak/tolak_kotak_game.dart';
 import '../games/robot_pantul/robot_pantul_game.dart';
+import '../games/permaisuri/permaisuri_game.dart';
 import '../games/potion_sort/potion_sort_game.dart';
 import '../games/reaction_duel/reaction_duel_game.dart';
 import '../games/reversi/reversi_game.dart';
@@ -274,6 +275,19 @@ final List<_Entry> _games = [
     tips: const ['Robots only stop at walls or other robots.', 'Park a helper robot to make a stopper.', 'Fewest moves earns 3 stars.'],
     build: (e) {
       final game = RobotPantulGame();
+      return e.screen(game, hud: StatusPill(game.status));
+    },
+  ),
+  _Entry(
+    title: 'Permaisuri',
+    subtitle: 'One queen in every row, column and colour. No two may touch. Pure logic, no guessing!',
+    icon: Icons.workspace_premium,
+    colors: const [Color(0xFFFFB300), Color(0xFF1F1B2E)],
+    scoreKey: 'permaisuri',
+    howToPlay: 'Tap a square for ✕, tap again for a queen',
+    tips: const ["Mark ✕ where a queen can't go.", 'A colour stuck in one row owns that row.', 'No hints earns 3 stars.'],
+    build: (e) {
+      final game = PermaisuriGame();
       return e.screen(game, hud: StatusPill(game.status));
     },
   ),
