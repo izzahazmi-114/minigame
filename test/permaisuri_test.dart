@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/permaisuri/queens_logic.dart';
+import 'package:minigame/games/permaisuri/queens_solver.dart';
 
 /// One answer (checked by brute force): queens on 1, 8, 10, 19, 22.
 QueensPuzzle fixture() => QueensPuzzle.parse(['babdd', 'bbbbd', 'cbddd', 'cccdd', 'cceed']);
@@ -100,6 +101,100 @@ void main() {
       expect(b.marks.every((m) => m == Mark.empty), isTrue);
       expect(b.clashes, isEmpty);
       expect(b.undo(), isFalse);
+    });
+  });
+
+  group('Permaisuri solver', () {
+    QueensPuzzle twoAnswers() => QueensPuzzle.parse(['aaaaa', 'bbaad', 'cccad', 'ecedd', 'eeeee']);
+
+    test('counts answers', () {
+      expect(countSolutions(fixture()), 1);
+      expect(solveExact(fixture()), fixtureAnswer);
+      expect(countSolutions(twoAnswers()), 2);
+    });
+
+    test('last square: a one-square colour is a queen', () {
+      final step = nextStep(fixture(), {}, {})!;
+      expect(step.tier, 1);
+      expect(step.queens, {1});
+      expect(step.crosses, isEmpty);
+      expect(step.reason, contains('orange'));
+    });
+
+    test('a placed queen rules out its row, column, colour and neighbours', () {
+      final step = stepQueenRules(fixture(), {1}, {})!;
+      expect(step.tier, 1);
+      expect(step.crosses, {0, 2, 3, 4, 6, 11, 16, 21, 5, 7});
+    });
+
+    test('line lock', () {
+      final p = twoAnswers();
+      expect(nextStep(p, {}, {}, maxTier: 1), isNull);
+      final step = stepLineLock(p, {}, {})!;
+      expect(step.tier, 2);
+      expect(step.crosses, {7, 8, 9});
+      expect(step.reason, contains('orange'));
+      expect(step.reason, contains('row 2'));
+    });
+
+    test('touch-out', () {
+      final p = QueensPuzzle.parse(['aabb', 'cabb', 'ccdd', 'ccdd']);
+      expect(nextStep(p, {}, {}, maxTier: 2), isNull);
+      final step = stepTouchOut(p, {}, {})!;
+      expect(step.tier, 3);
+      expect(step.crosses, {2});
+    });
+
+    test('groups', () {
+      final step = stepGroups(QueensPuzzle.parse(['aabc', 'abbc', 'cccd', 'cddd']), {}, {})!;
+      expect(step.tier, 4);
+      expect(step.crosses, {3, 7});
+    });
+
+    test('what-if only rules out squares that cannot hold a queen', () {
+      final p = fixture();
+      final crosses = <int>{};
+      var found = 0;
+      for (var step = stepWhatIf(p, {}, crosses); step != null; step = stepWhatIf(p, {}, crosses)) {
+        expect(step.tier, 5);
+        expect(step.crosses.length, 1);
+        expect(fixtureAnswer, isNot(contains(step.crosses.first)));
+        crosses.addAll(step.crosses);
+        found++;
+      }
+      expect(found, greaterThan(0));
+    });
+
+    test('every step is sound on the fixture, and rating finishes it', () {
+      final p = fixture();
+      final queens = <int>{}, crosses = <int>{};
+      for (var step = nextStep(p, queens, crosses); step != null; step = nextStep(p, queens, crosses)) {
+        expect(fixtureAnswer, containsAll(step.queens));
+        for (final c in step.crosses) {
+          expect(fixtureAnswer, isNot(contains(c)));
+        }
+        queens.addAll(step.queens);
+        crosses.addAll(step.crosses);
+      }
+      expect(queens, fixtureAnswer.toSet());
+      expect(rateQueens(p).solved, isTrue);
+    });
+
+    test('hint: wrong queen first, then a cross over the answer, then the next step', () {
+      final p = fixture();
+      List<Mark> marks(Map<int, Mark> set) => [for (var c = 0; c < 25; c++) set[c] ?? Mark.empty];
+      final wrong = queensHint(p, fixtureAnswer, marks({0: Mark.queen, 1: Mark.cross}))!;
+      expect(wrong.kind, QueensHintKind.wrongQueen);
+      expect(wrong.cells, {0});
+      expect(wrong.text, "This queen can't be right. Undo it?");
+      final hidden = queensHint(p, fixtureAnswer, marks({1: Mark.cross}))!;
+      expect(hidden.kind, QueensHintKind.hiddenQueen);
+      expect(hidden.cells, {1});
+      expect(hidden.text, 'There must be a queen under this ✕.');
+      final step = queensHint(p, fixtureAnswer, marks({}))!;
+      expect(step.kind, QueensHintKind.step);
+      expect(step.cells, {1});
+      expect(queensHint(p, fixtureAnswer, marks({for (final c in fixtureAnswer) c: Mark.queen})), isNull);
     });
   });
 }
