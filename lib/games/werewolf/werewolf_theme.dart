@@ -119,7 +119,7 @@ class WTheme {
   /// The line under the roles in the rule book.
   final String rolesNote;
 
-  String get rulesTitle => '📖 $title rules';
+  String get rulesTitle => '❔ $title rules';
 
   Color teamTextColor(Team t) => teamText[t] ?? teamColor(t);
 
@@ -218,7 +218,7 @@ class WTheme {
       ('Morning', 'Everyone wakes up. The narrator says who died in the night. If the "reveal roles" option is on, their role is shown.'),
       ('Day', 'Everyone talks: who is lying? Then everyone votes by pointing. The player with the most votes is out and may say last words. On a tie, the tied players face a re-vote; if it is still a tie, nobody is out.'),
       ('Dead players', 'They stay quiet for the rest of the game.'),
-      ('Winning', 'The village wins when every werewolf (and the Serial Killer, if in the game) is gone. The werewolves win when they are as many as everyone else. Some roles win alone (see below).'),
+      ('Winning', 'The village wins when every werewolf (and the Serial Killer, if in the game) is gone. The werewolves win when they are as many as everyone else, once the White Werewolf and the Serial Killer (if in the game) are gone. Some roles win alone (see below).'),
     ],
     roleGroups: [
       ('Village team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.hunter, Role.mayor]),
@@ -231,7 +231,7 @@ class WTheme {
       Role.doctor: 'Each night, point at one player to save from being killed that night. You can save yourself, and the same player two nights in a row.',
       Role.hunter: 'If you die, by night or by vote, you shoot one player right away and they die too.',
       Role.mayor: 'Any day, you may say "I\'m the Mayor!"; the narrator confirms it. From then on your vote counts as two. Wins with the village.',
-      Role.werewolf: 'Each night, the werewolves wake together and choose one player to kill. They know each other. By day, pretend to be a villager. The werewolves win when they are as many as everyone else.',
+      Role.werewolf: 'Each night, the werewolves wake together and choose one player to kill. They know each other. By day, pretend to be a villager. The werewolves win when they are as many as everyone else, once the White Werewolf and the Serial Killer (if in the game) are gone.',
       Role.whiteWerewolf: "Wakes with the werewolves and kills with them. The other werewolves think you are one of them. Every second night (night 2, 4, 6…) you wake again alone and may kill one of the other werewolves. You win alone: when you are the last one alive, or one of the last two with a player who can't stop you.",
       Role.tanner: 'You hate your job and want to be voted out. If the village votes you out by day, you win alone and the game ends.',
       Role.serialKiller: "Each night you wake alone and kill any player. The werewolves can't kill you; only the vote or the Hunter can. You win alone: when you are the last one alive, or one of the last two with a player who can't stop you.",

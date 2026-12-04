@@ -1026,13 +1026,8 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                   icon: const Icon(Icons.menu_book),
                   onPressed: _openNotebook,
                 ),
-                Expanded(
-                  child: Text(
-                    _isDay ? 'Day $_day · $alive alive' : 'Night ${_g.night} · $alive alive',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                ),
+                // Also on the left: the moon or sun is drawn in the right
+                // corner in nearly the same colour.
                 IconButton(
                   key: const Key('ww_rules'),
                   tooltip: 'Rules',
@@ -1040,6 +1035,16 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                   icon: const Icon(Icons.help_outline),
                   onPressed: _openRules,
                 ),
+                Expanded(
+                  child: Text(
+                    _isDay ? 'Day $_day · $alive alive' : 'Night ${_g.night} · $alive alive',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white54, fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                // Balances the two buttons on the left, so the title stays
+                // centred.
+                const SizedBox(width: 96),
               ],
             ),
           const SizedBox(height: 18),

@@ -8,7 +8,7 @@ middle of a game, for when someone asks "wait, what does the Hunter do?"
 
 ## Goals
 
-- A **📖 Rules** screen in Werewolf and in Mafia, with each game's own words.
+- A **❔ Rules** screen in Werewolf and in Mafia, with each game's own words.
 - Opened from the **setup screen** and from the **narrator's (host's)
   screen** during play.
 - Explains how a game goes and **every role the game has**, with its card
@@ -42,16 +42,18 @@ middle of a game, for when someone asks "wait, what does the Hunter do?"
   returns exactly where the host was. The game does not change while it is
   open (no tap counts, no timer is affected beyond normal time passing).
   *(My call.)*
-- Top: title "📖 Werewolf rules" / "📖 Mafia rules", in the game's colours
+- Top: title "❔ Werewolf rules" / "❔ Mafia rules", in the game's colours
   and background.
 - Section 1, **How to play**: short headed paragraphs (text below).
 - Section 2, **The roles**, grouped by team with a team heading in the
   team's colour; each role: card picture (small, left), name, and 2–4 short
   lines (text below). Roles with no picture show their emoji, as elsewhere.
 - **Buttons** *(my call)*:
-  - Setup screen: a "📖 Rules" button near the top of the setup list.
-  - Narrator's screen: a "📖" icon button next to the existing notebook
-    button, visible in every phase.
+  - Setup screen: a "❔ Rules" button near the top of the setup list.
+  - Narrator's screen: a "?" icon button on the left, next to the existing
+    notebook button (the moon/sun fills the right corner), visible
+    whenever the notebook is. Rules never uses a book symbol, so it can't
+    be mistaken for the secret notebook.
 
 ## Text — Werewolf
 
@@ -76,7 +78,8 @@ middle of a game, for when someone asks "wait, what does the Hunter do?"
 - **Dead players** stay quiet for the rest of the game.
 - **Winning.** The village wins when every werewolf (and the Serial Killer,
   if in the game) is gone. The werewolves win when they are as many as
-  everyone else. Some roles win alone (see below).
+  everyone else, once the White Werewolf and the Serial Killer (if in the
+  game) are gone. Some roles win alone (see below).
 
 **Village team**
 - **Villager.** No special power. Listen, ask questions and vote out the
@@ -95,7 +98,8 @@ middle of a game, for when someone asks "wait, what does the Hunter do?"
 **Werewolf team**
 - **Werewolf.** Each night, the werewolves wake together and choose one
   player to kill. They know each other. By day, pretend to be a villager.
-  The werewolves win when they are as many as everyone else.
+  The werewolves win when they are as many as everyone else, once the
+  White Werewolf and the Serial Killer (if in the game) are gone.
 - **White Werewolf.** Wakes with the werewolves and kills with them. The
   other werewolves think you are one of them. Every second night (night 2,
   4, 6…) you wake again alone and may kill one of the other werewolves.

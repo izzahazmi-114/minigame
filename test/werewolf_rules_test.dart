@@ -43,7 +43,7 @@ void main() {
   group('Rules page', () {
     testWidgets('lists every Werewolf role and no other', (t) async {
       await pumpRules(t, WTheme.werewolf);
-      expect(find.text('📖 Werewolf rules'), findsOneWidget);
+      expect(find.text('❔ Werewolf rules'), findsOneWidget);
       final texts = await allTexts(t);
       for (final r in [
         Role.villager,
@@ -66,7 +66,7 @@ void main() {
 
     testWidgets('lists every Mafia role in Mafia words', (t) async {
       await pumpRules(t, WTheme.mafia);
-      expect(find.text('📖 Mafia rules'), findsOneWidget);
+      expect(find.text('❔ Mafia rules'), findsOneWidget);
       final texts = await allTexts(t);
       for (final r in [
         Role.villager,
@@ -86,6 +86,13 @@ void main() {
         }
       }
       expect(texts, contains('Not every role is in every game. The host chooses which roles to use.'));
+    });
+
+    test('the werewolves only win once nobody who plays alone is left', () {
+      final winning = WTheme.werewolf.howToPlay.firstWhere((h) => h.$1 == 'Winning').$2;
+      expect(winning, contains('once the White Werewolf and the Serial Killer (if in the game) are gone'));
+      expect(WTheme.werewolf.roleRules[Role.werewolf],
+          contains('once the White Werewolf and the Serial Killer (if in the game) are gone'));
     });
 
     test('every role has rules text, once', () {
@@ -171,7 +178,7 @@ void main() {
     }
 
     testWidgets('setup opens the rules for its own game', (t) async {
-      for (final (theme, title) in [(WTheme.werewolf, '📖 Werewolf rules'), (WTheme.mafia, '📖 Mafia rules')]) {
+      for (final (theme, title) in [(WTheme.werewolf, '❔ Werewolf rules'), (WTheme.mafia, '❔ Mafia rules')]) {
         await t.pumpWidget(const SizedBox());
         await t.pumpWidget(MaterialApp(home: WerewolfScreen(theme: theme)));
         await t.pump(const Duration(milliseconds: 300));
@@ -192,7 +199,7 @@ void main() {
       expect(find.text(line), findsOneWidget);
       final taps = g.taps.length;
       await tapKey(t, 'ww_rules');
-      expect(find.text('📖 Werewolf rules'), findsOneWidget);
+      expect(find.text('❔ Werewolf rules'), findsOneWidget);
       for (final n in names) {
         expect(find.text(n), findsNothing, reason: n);
       }
@@ -203,11 +210,26 @@ void main() {
       expect(g.step, NightStep.wolves);
     });
 
+    testWidgets('the rules button sits on the left, clear of the moon', (t) async {
+      final g = WerewolfGame.dealt(names, const [Role.werewolf, Role.doctor, Role.seer, Role.villager, Role.villager, Role.villager]);
+      await pumpPlay(t, g);
+      final width = t.view.physicalSize.width / t.view.devicePixelRatio;
+      expect(t.getCenter(find.byKey(const Key('ww_rules'))).dx, lessThan(width / 2));
+    });
+
+    testWidgets("Rules never uses the notebook's book symbol", (t) async {
+      await t.pumpWidget(const MaterialApp(home: WerewolfScreen()));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('❔ Rules'), findsOneWidget);
+      expect(WTheme.werewolf.rulesTitle, '❔ Werewolf rules');
+      expect(WTheme.mafia.rulesTitle, '❔ Mafia rules');
+    });
+
     testWidgets('the rules use the game being played', (t) async {
       final g = WerewolfGame.dealt(names, const [Role.werewolf, Role.doctor, Role.seer, Role.villager, Role.villager, Role.villager]);
       await pumpPlay(t, g, theme: WTheme.mafia);
       await tapKey(t, 'ww_rules');
-      expect(find.text('📖 Mafia rules'), findsOneWidget);
+      expect(find.text('❔ Mafia rules'), findsOneWidget);
     });
 
     testWidgets('the rules button hides with the notebook on the end screen', (t) async {

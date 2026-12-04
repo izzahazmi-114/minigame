@@ -329,7 +329,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => WThemeScope(theme: _theme, child: const RulesScreen())),
             ),
-            child: const Text('📖 Rules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            child: const Text('❔ Rules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ),
         ),
         Text(
