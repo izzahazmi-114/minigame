@@ -153,6 +153,14 @@ void main() {
 
       expect(mean(16), greaterThan(mean(4)));
     });
+
+    test('past its deadline, a level 4+ board still needs a helper', () {
+      for (var seed = 0; seed < 10; seed++) {
+        final l = generatePantul(5, Random(seed), budget: Duration.zero, elapsed: () => const Duration(hours: 1));
+        expect(targetAloneCanWin(l.grid, l.robots), isFalse, reason: 'seed $seed');
+        expect(solvePantul(l.grid, l.robots)!.length, l.fewest);
+      }
+    });
   });
 
   group('Robot Pantul game', () {
@@ -262,6 +270,24 @@ void main() {
       expect(g.score.value, 20);
     });
 
+    testWithGame<RobotPantulGame>('hint follows the level\'s own solution while the board is still on it', () {
+      return RobotPantulGame(makeLevel: (l) async {
+        final f = fixed();
+        // A made-up stored solution, to show where the hint comes from.
+        return PantulLevel(f.grid, f.robots, 1, 0, const [(robot: 1, dir: Dir.up)]);
+      });
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      g.showHint();
+      expect(g.hint, (robot: 1, dir: Dir.up));
+      // Off the stored path: the hint comes from solving.
+      g.moveRobot(1, Dir.right);
+      g.update(1);
+      g.showHint();
+      expect(g.hint, (robot: 0, dir: Dir.right));
+    });
+
     testWithGame<RobotPantulGame>('hint with no solution changes nothing', () {
       return RobotPantulGame(makeLevel: (l) async {
         final b = PantulBoard.parse(['0.#.', '.#*#', '..#.', '....']);
@@ -273,6 +299,7 @@ void main() {
       g.showHint();
       expect(g.hint, isNull);
       expect(g.hintUsed, isFalse);
+      expect(g.status.value, 'No quick hint here. Try Restart.');
     });
 
     testWithGame<RobotPantulGame>('opening the game continues at the saved level and score', () {

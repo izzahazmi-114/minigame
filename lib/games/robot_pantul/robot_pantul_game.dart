@@ -34,6 +34,10 @@ class RobotPantulGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboa
   static const double maxSlideTime = 0.6;
   static const double bumpTime = 0.18;
 
+  /// Cap on the hint's search. It runs on the screen's thread, so it stays
+  /// small enough never to freeze the game for long.
+  static const int hintStates = 60000;
+
   /// Robot colours: the star robot first, then the helpers.
   static const List<Color> robotColors = [Color(0xFFE53935), Color(0xFF1E88E5), Color(0xFF43A047), Color(0xFFFDD835)];
 
@@ -300,8 +304,7 @@ class RobotPantulGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboa
   void showHint() {
     final b = board;
     if (busy || b == null) return;
-    final path = solvePantul(b.grid, b.robots);
-    hint = (path == null || path.isEmpty) ? null : path.first;
+    hint = _storedHint(b) ?? solvePantul(b.grid, b.robots, maxStates: hintStates)?.firstOrNull;
     // Only a hint that actually helps costs stars.
     if (hint != null) {
       hintUsed = true;
@@ -309,6 +312,19 @@ class RobotPantulGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboa
     }
     _hintLeft = hint == null ? 0 : hintTime;
     sfx(hint == null ? Sfx.error : Sfx.ding);
+    if (hint == null) status.value = 'No quick hint here. Try Restart.';
+  }
+
+  /// The next step of the level's own solution, while every move so far has
+  /// followed it (always true right after Restart). Free: no search.
+  PantulMove? _storedHint(PantulBoard b) {
+    final solution = current?.solution ?? const <PantulMove>[];
+    final done = b.history;
+    if (done.length >= solution.length) return null;
+    for (var i = 0; i < done.length; i++) {
+      if (done[i] != solution[i]) return null;
+    }
+    return solution[done.length];
   }
 
   void _levelDone() {

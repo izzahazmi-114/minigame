@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math';
 
 import '../tolak_kotak/kotak_logic.dart' show Dir;
@@ -109,6 +110,10 @@ class PantulBoard {
   final List<int> _start;
   List<int> _robots;
   final List<List<int>> _history = [];
+  final List<PantulMove> _log = [];
+
+  /// The moves made since the start, oldest first.
+  List<PantulMove> get history => List.unmodifiable(_log);
 
   List<int> get robots => List.unmodifiable(_robots);
   int get moves => _history.length;
@@ -120,6 +125,7 @@ class PantulBoard {
     final end = slideEnd(grid, _robots, robot, d);
     if (end == _robots[robot]) return false;
     _history.add([..._robots]);
+    _log.add((robot: robot, dir: d));
     _robots = [..._robots]..[robot] = end;
     return true;
   }
@@ -127,11 +133,13 @@ class PantulBoard {
   bool undo() {
     if (_history.isEmpty) return false;
     _robots = _history.removeLast();
+    _log.removeLast();
     return true;
   }
 
   void restart() {
     _history.clear();
+    _log.clear();
     _robots = [..._start];
   }
 }
@@ -142,36 +150,95 @@ class PantulBoard {
 /// inflated.
 List<PantulMove>? solvePantul(PantulGrid grid, List<int> robots, {int maxStates = 300000, int maxDepth = 14}) {
   if (robots[0] == grid.goal) return const [];
+  final n = robots.length, size = grid.size;
+  final stops = _stopTable(grid);
+  // Parent links packed into one int: parentKey * 16 + robot * 4 + dir.
+  // Arithmetic only (no bit shifts), so it stays exact on the web.
   final startKey = pantulKey(robots);
-  final parent = <int, (int, PantulMove)?>{startKey: null};
-  var frontier = <(List<int>, int, int)>[(robots, startKey, 0)];
+  final parent = HashMap<int, int>()..[startKey] = -1;
+  final state = List<int>.filled(n, 0);
+  var frontier = <int>[startKey];
+  var lastOf = <int>[0];
   for (var depth = 1; depth <= maxDepth && frontier.isNotEmpty; depth++) {
-    final next = <(List<int>, int, int)>[];
-    for (final (state, key, last) in frontier) {
-      for (var i = 0; i < state.length; i++) {
-        final robot = (last + i) % state.length;
-        for (final d in Dir.values) {
-          final end = slideEnd(grid, state, robot, d);
-          if (end == state[robot]) continue;
-          final moved = [...state]..[robot] = end;
-          final k = pantulKey(moved);
+    final next = <int>[], nextLast = <int>[];
+    for (var f = 0; f < frontier.length; f++) {
+      final key = frontier[f], last = lastOf[f];
+      var rest = key;
+      for (var i = 0; i < n; i++) {
+        state[i] = rest % 64;
+        rest ~/= 64;
+      }
+      for (var i = 0; i < n; i++) {
+        final robot = (last + i) % n;
+        final from = state[robot];
+        var weight = 1;
+        for (var w = 0; w < robot; w++) {
+          weight *= 64;
+        }
+        for (var di = 0; di < 4; di++) {
+          final end = _slide(stops, size, state, robot, from, di);
+          if (end == from) continue;
+          final k = key + (end - from) * weight;
           if (parent.containsKey(k)) continue;
-          parent[k] = (key, (robot: robot, dir: d));
+          parent[k] = key * 16 + robot * 4 + di;
           if (robot == 0 && end == grid.goal) return _path(parent, k);
           if (parent.length >= maxStates) return null;
-          next.add((moved, k, robot));
+          next.add(k);
+          nextLast.add(robot);
         }
       }
     }
     frontier = next;
+    lastOf = nextLast;
   }
   return null;
 }
 
-List<PantulMove> _path(Map<int, (int, PantulMove)?> parent, int key) {
+/// For each cell and direction (index `cell * 4 + dir`), where a robot
+/// sliding from there stops if no other robot is in the way.
+List<int> _stopTable(PantulGrid grid) {
+  final cells = grid.size * grid.size;
+  final table = List<int>.filled(cells * 4, 0);
+  for (var c = 0; c < cells; c++) {
+    for (var di = 0; di < 4; di++) {
+      final d = Dir.values[di];
+      var at = c;
+      while (!grid.blocked(at, d)) {
+        final next = grid.neighbour(at, d)!;
+        if (grid.blocks.contains(next)) break;
+        at = next;
+      }
+      table[c * 4 + di] = at;
+    }
+  }
+  return table;
+}
+
+/// Where [robot] at [from] stops sliding in direction [di], given the stop
+/// table and the other robots in [state].
+int _slide(List<int> stops, int size, List<int> state, int robot, int from, int di) {
+  var end = stops[from * 4 + di];
+  if (end == from) return from;
+  final d = Dir.values[di];
+  final step = d.dr * size + d.dc;
+  final fr = from ~/ size, fc = from % size;
+  for (var o = 0; o < state.length; o++) {
+    if (o == robot) continue;
+    final x = state[o];
+    // Is robot o on the path, between from (exclusive) and end (inclusive)?
+    final onLine = d.dr == 0 ? x ~/ size == fr : x % size == fc;
+    if (!onLine) continue;
+    final along = (x - from) * step, reach = (end - from) * step;
+    if (along > 0 && along <= reach) end = x - step;
+  }
+  return end;
+}
+
+List<PantulMove> _path(Map<int, int> parent, int key) {
   final path = <PantulMove>[];
-  for (var step = parent[key]; step != null; step = parent[step.$1]) {
-    path.add(step.$2);
+  for (var link = parent[key]!; link >= 0; link = parent[link ~/ 16]!) {
+    final code = link % 16;
+    path.add((robot: code ~/ 4, dir: Dir.values[code % 4]));
   }
   return path.reversed.toList();
 }
@@ -201,7 +268,7 @@ typedef Trickiness = ({int helperMoves, int switches, int nearMisses});
 /// Near misses: single moves of the target from the start that end in the
 /// goal's row or column (not on it) but are not the start of a shortest
 /// solution. They look close and aren't.
-Trickiness pantulTrickiness(PantulGrid grid, List<int> robots, List<PantulMove> solution) {
+Trickiness pantulTrickiness(PantulGrid grid, List<int> robots, List<PantulMove> solution, {int maxStates = 300000}) {
   var helperMoves = 0, switches = 0, nearMisses = 0;
   for (var i = 0; i < solution.length; i++) {
     if (solution[i].robot != 0) helperMoves++;
@@ -212,7 +279,7 @@ Trickiness pantulTrickiness(PantulGrid grid, List<int> robots, List<PantulMove> 
     final end = slideEnd(grid, robots, 0, d);
     if (end == robots[0] || end == grid.goal) continue;
     if (end ~/ grid.size != goalRow && end % grid.size != goalCol) continue;
-    final rest = solvePantul(grid, [...robots]..[0] = end, maxDepth: solution.length);
+    final rest = solvePantul(grid, [...robots]..[0] = end, maxDepth: solution.length, maxStates: maxStates);
     if (rest == null || rest.length >= solution.length) nearMisses++;
   }
   return (helperMoves: helperMoves, switches: switches, nearMisses: nearMisses);
@@ -253,7 +320,7 @@ Duration pantulBudget(int level, {required bool web}) {
 }
 
 class PantulLevel {
-  const PantulLevel(this.grid, this.robots, this.fewest, [this.tricky = 0]);
+  const PantulLevel(this.grid, this.robots, this.fewest, [this.tricky = 0, this.solution = const []]);
 
   final PantulGrid grid;
   final List<int> robots;
@@ -263,6 +330,9 @@ class PantulLevel {
 
   /// How tricky it is (see [pantulTrickScore]).
   final int tricky;
+
+  /// One shortest solution from the start (empty when not kept).
+  final List<PantulMove> solution;
 
   /// A fresh board at the start position.
   PantulBoard board() => PantulBoard(grid, robots);
@@ -275,19 +345,25 @@ PantulLevel generatePantulIsolate((int, int, bool) args) {
 
 /// Makes a level: random boards, solved exactly, scored for trickiness. Stops
 /// as soon as one reaches the level's target score; otherwise returns the
-/// best found in [budget]. If nothing in the band (with a helper needed, when
-/// the level asks for it) was found by then, keeps looking a while longer,
-/// then settles for any solvable board. [maxStates] caps each solve, so a
+/// best found in [budget]. If nothing in the band was found by then, keeps
+/// looking a while longer, then settles for any solvable board. From level 4
+/// a board the target can win alone is never used. [elapsed] replaces the
+/// clock in tests. [maxStates] caps each solve, so a
 /// single board never takes long (the web keeps it small).
-PantulLevel generatePantul(int level, Random rng, {required Duration budget, int maxStates = 120000}) {
+PantulLevel generatePantul(int level, Random rng, {
+  required Duration budget,
+  int maxStates = 120000,
+  Duration Function()? elapsed,
+}) {
   final spec = pantulSpec(level);
   final clock = Stopwatch()..start();
+  final now = elapsed ?? () => clock.elapsed;
   PantulLevel? best;
   var bestValid = false;
   bool timeUp() {
     if (best == null) return false;
-    final elapsed = clock.elapsed;
-    return (elapsed >= budget && bestValid) || elapsed >= budget * 4;
+    final spent = now();
+    return (spent >= budget && bestValid) || spent >= budget * 4;
   }
 
   while (true) {
@@ -302,13 +378,15 @@ PantulLevel generatePantul(int level, Random rng, {required Duration budget, int
     for (var tries = 0; tries < 6 && !timeUp(); tries++) {
       floor.shuffle(rng);
       final robots = floor.sublist(0, spec.robots);
-      final helperNeeded = !targetAloneCanWin(grid, robots);
+      // The helper rule is never relaxed, not even for a fallback.
+      if (spec.needHelper && targetAloneCanWin(grid, robots)) continue;
       final path = solvePantul(grid, robots, maxDepth: spec.maxMoves, maxStates: maxStates);
       if (path == null || path.isEmpty) continue;
-      final valid = path.length >= spec.minMoves && (!spec.needHelper || helperNeeded);
+      final valid = path.length >= spec.minMoves;
       if (bestValid && !valid) continue;
-      final tricky = valid ? pantulTrickScore(pantulTrickiness(grid, robots, path)) : 0;
-      final candidate = PantulLevel(grid, robots, path.length, tricky);
+      if (valid && bestValid && timeUp()) break;
+      final tricky = valid ? pantulTrickScore(pantulTrickiness(grid, robots, path, maxStates: maxStates)) : 0;
+      final candidate = PantulLevel(grid, robots, path.length, tricky, path);
       if (best == null || (valid && !bestValid) || _better(candidate, best, valid)) {
         best = candidate;
         bestValid = valid;
