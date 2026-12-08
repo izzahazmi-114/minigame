@@ -49,6 +49,7 @@ class TolakKotakGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboar
 
   int? _dragPointer;
   Offset _swipe = Offset.zero;
+  bool _swipeUsed = false;
 
   /// True while a level is loading or the level-clear pause is running.
   bool get busy => _loading || _clearLeft > 0;
@@ -311,23 +312,23 @@ class TolakKotakGame extends FlameGame with TapCallbacks, DragCallbacks, Keyboar
     if (_dragPointer != null) return;
     _dragPointer = event.pointerId;
     _swipe = Offset.zero;
+    _swipeUsed = false;
   }
 
   @override
   void onDragUpdate(DragUpdateEvent event) {
     super.onDragUpdate(event);
-    if (event.pointerId != _dragPointer) return;
+    if (event.pointerId != _dragPointer || _swipeUsed) return;
     final a = camera.globalToLocal(event.canvasStartPosition);
     final b = camera.globalToLocal(event.canvasEndPosition);
     _swipe += Offset(b.x - a.x, b.y - a.y);
-    // Each long-enough stretch of the swipe takes one step; keep moving the
-    // finger to keep walking.
-    if (_swipe.distance > swipeStep) {
-      move(_swipe.dx.abs() > _swipe.dy.abs()
-          ? (_swipe.dx > 0 ? Dir.right : Dir.left)
-          : (_swipe.dy > 0 ? Dir.down : Dir.up));
-      _swipe = Offset.zero;
-    }
+    if (_swipe.distance <= swipeStep) return;
+    // One step per swipe: a phone reports a swipe as many small movements,
+    // and counting each stretch walked several squares at once.
+    _swipeUsed = true;
+    move(_swipe.dx.abs() > _swipe.dy.abs()
+        ? (_swipe.dx > 0 ? Dir.right : Dir.left)
+        : (_swipe.dy > 0 ? Dir.down : Dir.up));
   }
 
   @override

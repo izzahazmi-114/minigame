@@ -485,6 +485,28 @@ void main() {
       g.onDragEnd(DragEndEvent(1, DragEndDetails()));
       g.onDragEnd(DragEndEvent(2, DragEndDetails()));
     });
+
+    testWithGame<TolakKotakGame>('a long phone swipe takes one step, not one per bit of travel', () {
+      return TolakKotakGame(makeLevel: (l) async => KotakLevel(KotakBoard.parse(['#######', '#@    #', '#######']), 1));
+    }, (g) async {
+      await g.ready();
+      await g.loadLevel();
+      expect(g.current!.board.player, 8);
+      final at = g.camera.localToGlobal(Vector2.zero()).toOffset();
+      final bit = g.camera.localToGlobal(Vector2(30, 0)).toOffset() - at;
+      g.onDragStart(DragStartEvent(1, g, DragStartDetails(globalPosition: at, localPosition: at)));
+      // A phone reports a swipe as many small movements.
+      for (var i = 0; i < 6; i++) {
+        g.onDragUpdate(DragUpdateEvent(1, g, DragUpdateDetails(globalPosition: at, delta: bit)));
+      }
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      expect(g.current!.board.player, 9);
+      // The next swipe takes the next step.
+      g.onDragStart(DragStartEvent(1, g, DragStartDetails(globalPosition: at, localPosition: at)));
+      g.onDragUpdate(DragUpdateEvent(1, g, DragUpdateDetails(globalPosition: at, delta: bit)));
+      g.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      expect(g.current!.board.player, 10);
+    });
   });
 
   testWidgets('a real swipe that starts on the floor pushes from where the porter stands', (tester) async {

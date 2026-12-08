@@ -1,6 +1,9 @@
 import 'dart:math';
 
+import 'package:flame/events.dart';
+import 'package:flame/extensions.dart';
 import 'package:flame_test/flame_test.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/draw_bridge/bridge_levels.dart';
 import 'package:minigame/games/draw_bridge/bridge_logic.dart';
@@ -127,6 +130,40 @@ void main() {
       }
       expect(game.mazesDone, 1);
       expect(game.score.value, greaterThan(0));
+    });
+
+    testWithGame<MazeRunnerGame>('a long straight swipe runs once, not on past the junction', () => MazeRunnerGame(rng: Random(2)), (game) async {
+      // Find a run that stops at a junction where the same way still goes on.
+      final m = game.maze;
+      (int, int)? from, end;
+      int? dir;
+      for (var y = 0; y < m.height && dir == null; y++) {
+        for (var x = 0; x < m.width && dir == null; x++) {
+          for (final d in [east, south]) {
+            final r = m.run(x, y, d, stops: {game.exit, ...game.coins});
+            if (r.isEmpty || r.last == game.exit || game.coins.contains(r.last)) continue;
+            if (m.run(r.last.$1, r.last.$2, d).isEmpty) continue;
+            (from, end, dir) = ((x, y), r.last, d);
+            break;
+          }
+        }
+      }
+      expect(dir, isNotNull);
+      game.cell = from!;
+      game.drawn = Offset(from.$1.toDouble(), from.$2.toDouble());
+      final at = game.camera.localToGlobal(Vector2.zero()).toOffset();
+      final step = dir == east ? Vector2(30, 0) : Vector2(0, 30);
+      final bit = game.camera.localToGlobal(step).toOffset() - at;
+      game.onDragStart(DragStartEvent(1, game, DragStartDetails(globalPosition: at, localPosition: at)));
+      // A phone reports a swipe as many small movements.
+      for (var i = 0; i < 6; i++) {
+        game.onDragUpdate(DragUpdateEvent(1, game, DragUpdateDetails(globalPosition: at, delta: bit)));
+      }
+      game.onDragEnd(DragEndEvent(1, DragEndDetails()));
+      for (var i = 0; i < 240; i++) {
+        game.update(1 / 60);
+      }
+      expect(game.cell, end);
     });
 
     testWithGame<MazeRunnerGame>('running out of time ends the game', () => MazeRunnerGame(rng: Random(3)), (game) async {

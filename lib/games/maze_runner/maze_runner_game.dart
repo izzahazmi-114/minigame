@@ -43,6 +43,7 @@ class MazeRunnerGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   int coinsTaken = 0;
   double time = 0;
   Offset _drag = Offset.zero;
+  int? _dragDir;
 
   @override
   String get scoreKey => 'maze_runner';
@@ -111,6 +112,7 @@ class MazeRunnerGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
   void onDragStart(DragStartEvent event) {
     super.onDragStart(event);
     _drag = Offset.zero;
+    _dragDir = null;
   }
 
   @override
@@ -119,9 +121,13 @@ class MazeRunnerGame extends FlameGame with TapCallbacks, DragCallbacks, MiniGam
     final a = camera.globalToLocal(event.canvasStartPosition);
     final b = camera.globalToLocal(event.canvasEndPosition);
     _drag += Offset(b.x - a.x, b.y - a.y);
-    // A long enough swipe moves straight away; keep swiping to chain turns.
+    // A long enough swipe moves straight away; bend the swipe to chain a
+    // turn. More of the same way is not another move, or a straight phone
+    // swipe would run on past the next junction.
     if (_drag.distance > 26) {
-      go(_drag.dx.abs() > _drag.dy.abs() ? (_drag.dx > 0 ? east : west) : (_drag.dy > 0 ? south : north));
+      final dir = _drag.dx.abs() > _drag.dy.abs() ? (_drag.dx > 0 ? east : west) : (_drag.dy > 0 ? south : north);
+      if (dir != _dragDir) go(dir);
+      _dragDir = dir;
       _drag = Offset.zero;
     }
   }
