@@ -383,8 +383,7 @@ void main() {
         [Role.werewolf, Role.godfather, Role.silencer, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard, Role.villager].map(m.roleTitle),
         ['Mafia', 'Godfather', 'Silencer', 'Detective', 'Doctor', 'Vigilante', 'Bodyguard', 'Civilian'],
       );
-      // The Recruit has no card yet: it shows its emoji.
-      for (final r in m.toggles.where((r) => r != Role.cursed).followedBy(const [Role.werewolf, Role.villager])) {
+      for (final r in m.toggles.followedBy(const [Role.werewolf, Role.villager])) {
         final art = m.roleArt(r);
         expect(art, 'assets/mafia/${r.name}.png');
         expect(File(art!).existsSync(), isTrue, reason: art);

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
@@ -17,8 +19,11 @@ void main() {
       expect(WTheme.mafia.rolePower(Role.cursed), "You start in the town. If the Mafia targets you, you don't die: you join them.");
       expect(WTheme.werewolf.roleEmoji(Role.cursed), '😈');
       expect(WTheme.mafia.roleEmoji(Role.cursed), '🤝');
-      expect(WTheme.werewolf.roleArt(Role.cursed), isNull);
-      expect(WTheme.mafia.roleArt(Role.cursed), isNull);
+      expect(WTheme.werewolf.roleArt(Role.cursed), 'assets/werewolf/cursed.png');
+      expect(WTheme.mafia.roleArt(Role.cursed), 'assets/mafia/cursed.png');
+      for (final f in ['assets/werewolf/cursed.png', 'assets/mafia/cursed.png']) {
+        expect(File(f).existsSync(), isTrue, reason: f);
+      }
     });
 
     test('setup deals it when on', () {
