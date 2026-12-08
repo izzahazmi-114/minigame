@@ -86,7 +86,7 @@ class WTheme {
   final String packAlone;
 
   /// Ends the narrator's line on the night after the Cursed turned:
-  /// "Tap Aina on the shoulder: they've <turnedTail>."
+  /// `Tap Aina on the shoulder: they've <turnedTail>.`
   final String turnedTail;
 
   /// The night log's words after the turned player's name.

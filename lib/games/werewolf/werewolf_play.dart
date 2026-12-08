@@ -375,7 +375,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(p.name, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, decoration: p.alive ? null : TextDecoration.lineThrough)),
-                            Text(t.roleTitle(p.role), style: TextStyle(color: t.teamTextColor(p.role.team), fontSize: 15, fontWeight: FontWeight.w800)),
+                            Text(_roleText(p), style: TextStyle(color: t.teamTextColor(p.team), fontSize: 15, fontWeight: FontWeight.w800)),
                           ],
                         ),
                       ),
@@ -423,6 +423,10 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
   String _stepLine(NightStep s) => t.stepLine(s);
 
   String _name(int seat) => _g.players[seat].name;
+
+  /// A player's role for the notebook and end screen, with a Cursed's turn.
+  String _roleText(WPlayer p) =>
+      '${t.roleTitle(p.role)}${p.turnedNight != null ? ' → turned night ${p.turnedNight}' : ''}';
 
   String _withRole(int seat) => widget.options.revealOnDeath
       ? ' They were the ${t.roleEmoji(_g.players[seat].role)} ${t.roleTitle(_g.players[seat].role)}.'
@@ -619,6 +623,15 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               _stepLine(step),
               hint: 'Wait for them to point, then tap that player.',
             ),
+            if (_g.newlyTurned case final turned?) ...[
+              const SizedBox(height: 12),
+              Text(
+                "Tap ${_name(turned)} on the shoulder: they've ${t.turnedTail}.",
+                key: const Key('ww_turned'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.teamText[Team.wolves] ?? t.accent, fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+            ],
             _picks(_g.choices, _nightPick),
             if (_g.stepCanPass)
               SizedBox(
@@ -977,9 +990,9 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                   ),
                 ),
                 Text(
-                  t.roleTitle(p.role),
+                  _roleText(p),
                   style: TextStyle(
-                    color: t.teamTextColor(p.role.team),
+                    color: t.teamTextColor(p.team),
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),

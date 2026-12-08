@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
+import 'package:minigame/games/werewolf/werewolf_play.dart';
+import 'package:minigame/games/werewolf/werewolf_save.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/games/werewolf/werewolf_setup.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 
 void main() {
@@ -196,6 +199,79 @@ void main() {
       final again = WerewolfGame.replay(names, g.dealtRoles, g.taps);
       expect(again.players[1].turnedNight, 1);
       expect(again.players[1].team, Team.wolves);
+    });
+  });
+
+  group('Cursed on screen', () {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const w = Role.werewolf, v = Role.villager;
+
+    /// Night 1: the pack bites B (the Cursed), the Doctor saves C. Ends at
+    /// the morning news.
+    WerewolfGame bitten() {
+      final g = WerewolfGame.dealt(names, const [w, Role.cursed, Role.doctor, v, v, v]);
+      g.chooseNight(1);
+      g.chooseNight(2);
+      expect(g.players[1].turnedNight, 1);
+      return g;
+    }
+
+    Future<void> pumpPlay(WidgetTester t, WerewolfGame g, HostSpot spot, {WTheme theme = WTheme.werewolf}) async {
+      await t.pumpWidget(Container());
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: WThemeScope(
+            theme: theme,
+            child: WerewolfPlay(game: g, options: WOptions(), spot: spot, onPlayAgain: () {}, onNewPlayers: () {}),
+          ),
+        ),
+      ));
+      await t.pump();
+    }
+
+    testWidgets('the wolf turn tells the narrator to tap them', (t) async {
+      for (final (theme, line) in [
+        (WTheme.werewolf, "Tap B on the shoulder: they've joined you."),
+        (WTheme.mafia, "Tap B on the shoulder: they've joined the Mafia."),
+      ]) {
+        final g = bitten()
+          ..finishMorning()
+          ..vote(null);
+        await pumpPlay(t, g, const HostSpot(view: HostView.nightStep, day: 2), theme: theme);
+        expect(find.byKey(const Key('ww_turned')), findsOneWidget, reason: theme.title);
+        expect(find.text(line), findsOneWidget, reason: theme.title);
+        g
+          ..chooseNight(3)
+          ..chooseNight(2)
+          ..finishMorning()
+          ..vote(null);
+        expect(g.step, NightStep.wolves);
+        await pumpPlay(t, g, const HostSpot(view: HostView.nightStep, day: 3), theme: theme);
+        expect(find.byKey(const Key('ww_turned')), findsNothing, reason: theme.title);
+      }
+    });
+
+    testWidgets('the morning says nobody died', (t) async {
+      await pumpPlay(t, bitten(), const HostSpot(view: HostView.news, day: 1));
+      expect(find.text('"Nobody died last night!"'), findsOneWidget);
+    });
+
+    testWidgets('the notebook and end screen show the turn', (t) async {
+      final g = bitten();
+      await pumpPlay(t, g, const HostSpot(view: HostView.news, day: 1));
+      await t.tap(find.byKey(const Key('ww_notebook')));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Cursed → turned night 1'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('😈 B was bitten and turned'), 200, scrollable: find.byType(Scrollable).last);
+      expect(find.text('😈 B was bitten and turned'), findsOneWidget);
+
+      g
+        ..winner = Winner.wolves
+        ..phase = WPhase.over;
+      await pumpPlay(t, g, const HostSpot(view: HostView.over, day: 1));
+      final role = find.text('Cursed → turned night 1');
+      expect(role, findsOneWidget);
+      expect(t.widget<Text>(role).style!.color, WTheme.werewolf.teamTextColor(Team.wolves));
     });
   });
 }

@@ -217,7 +217,7 @@ void main() {
       const t = WTheme.werewolf;
       expect(t.title, 'Werewolf');
       expect([Role.werewolf, Role.seer, Role.villager].map(t.roleTitle), ['Werewolf', 'Seer', 'Villager']);
-      expect(t.toggles, [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.whiteWerewolf, Role.serialKiller]);
+      expect(t.toggles, [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.cursed, Role.whiteWerewolf, Role.serialKiller]);
       expect(t.stepLine(NightStep.wolves), 'Werewolves, open your eyes. Choose someone to kill.');
       expect(t.teamCount(1), '1 werewolf');
       expect(t.teamCount(2), '2 werewolves');
@@ -383,7 +383,8 @@ void main() {
         [Role.werewolf, Role.godfather, Role.silencer, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard, Role.villager].map(m.roleTitle),
         ['Mafia', 'Godfather', 'Silencer', 'Detective', 'Doctor', 'Vigilante', 'Bodyguard', 'Civilian'],
       );
-      for (final r in m.toggles.followedBy(const [Role.werewolf, Role.villager])) {
+      // The Recruit has no card yet: it shows its emoji.
+      for (final r in m.toggles.where((r) => r != Role.cursed).followedBy(const [Role.werewolf, Role.villager])) {
         final art = m.roleArt(r);
         expect(art, 'assets/mafia/${r.name}.png');
         expect(File(art!).existsSync(), isTrue, reason: art);
