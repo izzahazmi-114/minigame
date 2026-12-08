@@ -1839,7 +1839,7 @@ final List<_Entry> _brainPuzzles = [
 final List<_Entry> _passPhoneGames = [
   _Entry(
     title: 'Werewolf',
-    subtitle: 'One phone, one narrator, 5 to 12 players. Find the werewolves before they find you!',
+    subtitle: 'One phone, one narrator, 5 to 20 players. Find the werewolves before they find you!',
     icon: Icons.nightlight_round,
     colors: const [Color(0xFF3949AB), Color(0xFF0D1030)],
     scoreKey: 'werewolf',
@@ -1884,7 +1884,7 @@ final List<_Entry> _passPhoneGames = [
   ),
   _Entry(
     title: 'Mafia',
-    subtitle: 'One phone, one host, 5 to 12 players. Find the Mafia before they take over the town!',
+    subtitle: 'One phone, one host, 5 to 20 players. Find the Mafia before they take over the town!',
     icon: Icons.local_police,
     colors: const [Color(0xFFC62828), Color(0xFF1A1014)],
     scoreKey: 'mafia',

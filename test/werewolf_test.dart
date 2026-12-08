@@ -35,7 +35,7 @@ void main() {
     test('setup problems are explained', () {
       expect((RoleSetup()..wolves = 1).problem(5), isNull);
       expect((RoleSetup()..wolves = 1).problem(4), isNotNull);
-      expect((RoleSetup()..wolves = 1).problem(13), isNotNull);
+      expect((RoleSetup()..wolves = 1).problem(21), isNotNull);
       expect((RoleSetup()..wolves = 3).problem(6), isNotNull);
       expect((RoleSetup()..wolves = 0).problem(6), isNotNull);
       final crowded = RoleSetup()
@@ -240,7 +240,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
     }
 
-    testWidgets('setup needs 5 to 12 unique names', (t) async {
+    testWidgets('setup needs at least 5 unique names', (t) async {
       await pumpScreen(t);
       for (final n in ['Ali', 'Bob', 'Cai', 'Dee']) {
         await addName(t, n);

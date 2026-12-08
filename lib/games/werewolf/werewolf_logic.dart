@@ -73,9 +73,15 @@ extension RoleInfo on Role {
 const List<Role> werewolfRoles = [Role.werewolf, Role.seer, Role.doctor, Role.hunter, Role.villager, Role.tanner];
 
 const int minPlayers = 5;
-const int maxPlayers = 12;
+const int maxPlayers = 20;
 
-int defaultWolves(int players) => players <= 6 ? 1 : (players <= 9 ? 2 : 3);
+int defaultWolves(int players) => switch (players) {
+  <= 6 => 1,
+  <= 9 => 2,
+  <= 12 => 3,
+  <= 16 => 4,
+  _ => 5,
+};
 
 /// Werewolves must be fewer than half the players.
 int maxWolves(int players) => (players - 1) ~/ 2;

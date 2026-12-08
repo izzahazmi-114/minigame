@@ -492,38 +492,47 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
     child: WButton(key: const Key('ww_next'), label: label, onPressed: onTap),
   );
 
-  Widget _picks(List<int> seats, void Function(int) onPick) => Padding(
-    padding: const EdgeInsets.only(top: 20),
-    child: Column(
-      children: [
-        for (final s in seats)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton(
-                key: Key('ww_pick_$s'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0x66FFFFFF)),
-                  backgroundColor: const Color(0x18FFFFFF),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                onPressed: () => onPick(s),
-                child: Text(_name(s)),
+  /// One button per seat in [seats]. Groups of more than 12 get two
+  /// columns, so the narrator scrolls less.
+  Widget _picks(List<int> seats, void Function(int) onPick) {
+    Widget button(int s) => SizedBox(
+      height: 52,
+      child: OutlinedButton(
+        key: Key('ww_pick_$s'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: Color(0x66FFFFFF)),
+          backgroundColor: const Color(0x18FFFFFF),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+        onPressed: () => onPick(s),
+        child: Text(_name(s), maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    );
+
+    final columns = _g.players.length > 12 ? 2 : 1;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        children: [
+          for (var i = 0; i < seats.length; i += columns)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  for (var j = i; j < i + columns; j++) ...[
+                    if (j > i) const SizedBox(width: 8),
+                    Expanded(child: j < seats.length ? button(seats[j]) : const SizedBox.shrink()),
+                  ],
+                ],
               ),
             ),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   /// The Mayor reveal button, while the Mayor may still reveal.
   Widget _mayorButton() => !_g.canRevealMayor
