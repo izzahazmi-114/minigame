@@ -52,4 +52,150 @@ void main() {
       }
     });
   });
+
+  group('Cursed at night', () {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    const w = Role.werewolf, c = Role.cursed, v = Role.villager;
+    // Seats: 0 werewolf, 1 Cursed, 2 Doctor, 3 Seer, 4 Bodyguard, 5–6 villagers.
+    WerewolfGame game({Role last = v}) =>
+        WerewolfGame.dealt(names, [w, c, Role.doctor, Role.seer, Role.bodyguard, v, last]);
+
+    /// Plays one night with [picks] per step (missing steps pick the first choice).
+    void night(WerewolfGame g, Map<NightStep, int?> picks) {
+      while (g.phase == WPhase.night) {
+        final step = g.step!;
+        expect(g.apply(Tap.night(step, picks.containsKey(step) ? picks[step] : g.choices.first)), isTrue,
+            reason: '$step');
+      }
+    }
+
+    void toNextNight(WerewolfGame g) {
+      g.apply(const Tap.morning());
+      g.apply(const Tap.vote(null));
+    }
+
+    test('the bite turns the Cursed', () {
+      final g = game();
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 5, NightStep.doctor: 2, NightStep.seer: 0});
+      final p = g.players[1];
+      expect(p.alive, isTrue);
+      expect(p.turnedNight, 1);
+      expect(p.team, Team.wolves);
+      expect(g.lastDeaths, isEmpty);
+      final kinds = g.log.last.lines.map((l) => l.kind).toList();
+      expect(kinds, containsAll([LogKind.turned, LogKind.nobodyDied]));
+      expect(g.log.last.lines.firstWhere((l) => l.kind == LogKind.turned).seat, 1);
+    });
+
+    test('a Doctor save blocks the turn', () {
+      final g = game();
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 5, NightStep.doctor: 1});
+      expect(g.players[1].alive, isTrue);
+      expect(g.players[1].turnedNight, isNull);
+      expect(g.players[1].team, Team.village);
+    });
+
+    test('a Bodyguard guard blocks the turn', () {
+      final g = game();
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 1, NightStep.doctor: 2});
+      expect(g.players[4].alive, isFalse);
+      expect(g.players[1].alive, isTrue);
+      expect(g.players[1].turnedNight, isNull);
+
+      final h = game();
+      night(h, {NightStep.wolves: 1, NightStep.bodyguard: 1, NightStep.doctor: 4});
+      expect(h.lastDeaths, isEmpty);
+      expect(h.players[1].turnedNight, isNull);
+    });
+
+    test("another killer's pick kills the Cursed", () {
+      final g = game(last: Role.vigilante);
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 5, NightStep.doctor: 2, NightStep.vigilante: 1});
+      expect(g.players[1].alive, isFalse);
+      expect(g.players[1].turnedNight, isNull);
+    });
+
+    test('voted out unturned, they die as a villager', () {
+      final g = game();
+      night(g, {NightStep.wolves: 5, NightStep.bodyguard: 5, NightStep.doctor: 2});
+      g.apply(const Tap.morning());
+      expect(g.apply(const Tap.vote(1)), isTrue);
+      expect(g.players[1].alive, isFalse);
+      expect(g.players[1].team, Team.village);
+    });
+
+    test('after turning they are a wolf everywhere', () {
+      final g = game(last: Role.whiteWerewolf);
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 5, NightStep.doctor: 2, NightStep.seer: 1});
+      expect(g.seerSawWolf, isFalse);
+      expect(g.players[1].turnedNight, 1);
+      toNextNight(g);
+      expect(g.step, NightStep.wolves);
+      expect(g.choices, isNot(contains(1)));
+      expect(g.wolfSeats, contains(1));
+      g.chooseNight(5);
+      expect(g.step, NightStep.whiteWolf);
+      expect(g.choices, contains(1));
+      g.chooseNight(null);
+      g.chooseNight(3); // Bodyguard
+      g.chooseNight(2); // Doctor
+      expect(g.step, NightStep.seer);
+      g.chooseNight(1);
+      expect(g.seerSawWolf, isTrue);
+    });
+
+    test('newlyTurned is the next night\'s wolf turn only', () {
+      final g = game();
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 5, NightStep.doctor: 2});
+      g.apply(const Tap.morning());
+      expect(g.newlyTurned, isNull);
+      g.apply(const Tap.vote(null));
+      expect(g.step, NightStep.wolves);
+      expect(g.newlyTurned, 1);
+      g.chooseNight(5);
+      expect(g.newlyTurned, isNull);
+      night(g, {NightStep.bodyguard: 6, NightStep.doctor: 2});
+      toNextNight(g);
+      expect(g.step, NightStep.wolves);
+      expect(g.newlyTurned, isNull);
+    });
+
+    test('a turn that makes the wolves as many wins for them', () {
+      final g = WerewolfGame.dealt(const ['A', 'B', 'C', 'D', 'E'], const [w, c, v, v, v]);
+      night(g, {NightStep.wolves: 2});
+      g.apply(const Tap.morning());
+      g.apply(const Tap.vote(3));
+      expect(g.winner, isNull);
+      night(g, {NightStep.wolves: 1});
+      expect(g.players[1].turnedNight, 2);
+      g.apply(const Tap.morning());
+      expect(g.winner, Winner.wolves);
+    });
+
+    test('with dead roles skipped, a turned Cursed keeps the wolf turn; voting them out wins', () {
+      final g = WerewolfGame.dealt(const ['A', 'B', 'C', 'D', 'E', 'F'], const [w, c, Role.doctor, v, v, v],
+          skipDeadRoles: true);
+      night(g, {NightStep.wolves: 1, NightStep.doctor: 2});
+      g.apply(const Tap.morning());
+      g.apply(const Tap.vote(0));
+      expect(g.winner, isNull);
+      expect(g.step, NightStep.wolves);
+      night(g, {NightStep.wolves: 3, NightStep.doctor: 2});
+      g.apply(const Tap.morning());
+      g.apply(const Tap.vote(1));
+      expect(g.winner, Winner.village);
+    });
+
+    test('undo across a turn', () {
+      final g = game();
+      night(g, {NightStep.wolves: 1, NightStep.bodyguard: 5, NightStep.doctor: 2});
+      expect(g.players[1].turnedNight, 1);
+      final back = g.undone();
+      expect(back.phase, WPhase.night);
+      expect(back.players[1].turnedNight, isNull);
+      final again = WerewolfGame.replay(names, g.dealtRoles, g.taps);
+      expect(again.players[1].turnedNight, 1);
+      expect(again.players[1].team, Team.wolves);
+    });
+  });
 }

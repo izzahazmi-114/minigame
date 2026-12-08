@@ -296,6 +296,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       LogKind.whiteKill => '${t.stepName(NightStep.whiteWolf)} → $who',
       LogKind.whitePass => '${t.stepName(NightStep.whiteWolf)} chose no one',
       LogKind.killerKill => '${t.stepName(NightStep.serialKiller)} → $who',
+      LogKind.turned => '${t.roleEmoji(Role.cursed)} $who ${t.turnedLog}',
       LogKind.hunterShot => '${t.roleEmoji(Role.hunter)} $who was shot by the ${t.roleTitle(Role.hunter)}',
     };
   }

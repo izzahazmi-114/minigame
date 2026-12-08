@@ -185,6 +185,13 @@ class WPlayer {
   final String name;
   final Role role;
   bool alive = true;
+
+  /// The night the pack bit this Cursed player and turned them; null if
+  /// they never turned.
+  int? turnedNight;
+
+  /// The player's team now: a turned Cursed is on the werewolf team.
+  Team get team => turnedNight != null ? Team.wolves : role.team;
 }
 
 /// Where the game is. The role reveal happens before, on the screen only.
@@ -216,6 +223,7 @@ enum LogKind {
   whiteKill,
   whitePass,
   killerKill,
+  turned,
 }
 
 /// The kinds of host tap that move the game.
@@ -461,8 +469,16 @@ class WerewolfGame {
     return m != null && players[m].alive ? m : null;
   }
 
+  /// The Cursed the pack bit last night, at this night's wolf turn: the
+  /// narrator taps them on the shoulder to join the pack. Otherwise null.
+  int? get newlyTurned {
+    if (phase != WPhase.night || step != NightStep.wolves) return null;
+    final i = players.indexWhere((p) => p.alive && p.turnedNight == night - 1);
+    return i >= 0 ? i : null;
+  }
+
   /// Every seat on the werewolf (Mafia) team.
-  List<int> get wolfSeats => [for (var i = 0; i < players.length; i++) if (players[i].role.team == Team.wolves) i];
+  List<int> get wolfSeats => [for (var i = 0; i < players.length; i++) if (players[i].team == Team.wolves) i];
 
   bool _alive(int i) => i >= 0 && i < players.length && players[i].alive;
 
@@ -478,7 +494,7 @@ class WerewolfGame {
   };
 
   bool _roleDead(NightStep s) => s == NightStep.wolves
-      ? !players.any((p) => p.role.team == Team.wolves && p.alive)
+      ? !players.any((p) => p.team == Team.wolves && p.alive)
       : !players.any((p) => p.role == _roleOf(s) && p.alive);
 
   /// True when the Vigilante is alive but out of shots: still called, with
@@ -498,7 +514,7 @@ class WerewolfGame {
       !stepRoleDead &&
       ((step == NightStep.wolves && _packHasNoTargets) || (step == NightStep.whiteWolf && choices.isEmpty));
 
-  bool get _packHasNoTargets => !players.any((p) => p.alive && p.role.team != Team.wolves);
+  bool get _packHasNoTargets => !players.any((p) => p.alive && p.team != Team.wolves);
 
   /// Steps not called tonight: the White Werewolf on odd nights; and, when
   /// dead roles are skipped, dead roles and a pack with nobody to kill.
@@ -520,12 +536,12 @@ class WerewolfGame {
     if (phase != WPhase.night) return const [];
     return switch (step) {
       _ when stepNoShots => const [],
-      NightStep.wolves => living.where((i) => players[i].role.team != Team.wolves).toList(),
+      NightStep.wolves => living.where((i) => players[i].team != Team.wolves).toList(),
       NightStep.seer => living.where((i) => players[i].role != Role.seer).toList(),
       NightStep.bodyguard => living.where((i) => players[i].role != Role.bodyguard).toList(),
       NightStep.vigilante => living.where((i) => players[i].role != Role.vigilante).toList(),
       NightStep.whiteWolf =>
-        living.where((i) => players[i].role.team == Team.wolves && players[i].role != Role.whiteWerewolf).toList(),
+        living.where((i) => players[i].team == Team.wolves && players[i].role != Role.whiteWerewolf).toList(),
       NightStep.serialKiller => living.where((i) => players[i].role != Role.serialKiller).toList(),
       _ => living,
     };
@@ -578,8 +594,8 @@ class WerewolfGame {
         if (seat != null) _note(LogKind.save, seat: seat);
       case NightStep.seer:
         if (seat != null) {
-          final r = players[seat].role;
-          seerSawWolf = r.team == Team.wolves && r != Role.godfather;
+          final p = players[seat];
+          seerSawWolf = p.team == Team.wolves && p.role != Role.godfather;
           _note(LogKind.check, seat: seat, sawWolf: seerSawWolf);
         }
       case NightStep.silencer:
@@ -619,8 +635,19 @@ class WerewolfGame {
     if (pick != null && pick != _doctorPick && players[pick].role != Role.serialKiller) {
       final guard = players.indexWhere((p) => p.role == Role.bodyguard && p.alive);
       final victim = guard >= 0 && _guardPick == pick ? guard : pick;
+      final others = [_whitePick, _killerPick, _shotPick];
       // The Doctor can also save a Bodyguard who takes the hit.
-      if (victim != _doctorPick) deaths.add(victim);
+      if (victim != _doctorPick) {
+        final p = players[victim];
+        // The bite turns the Cursed instead of killing them, unless another
+        // killer picked them too.
+        if (p.role == Role.cursed && p.turnedNight == null && !others.contains(victim)) {
+          p.turnedNight = night;
+          _note(LogKind.turned, seat: victim);
+        } else {
+          deaths.add(victim);
+        }
+      }
     }
     for (final other in [_whitePick, _killerPick, _shotPick]) {
       if (other != null && other != _doctorPick && !deaths.contains(other)) deaths.add(other);
@@ -711,7 +738,7 @@ class WerewolfGame {
       return others.isEmpty || (others.length == 1 && helpless(others.single));
     }
 
-    final wolves = living.where((p) => p.role.team == Team.wolves).length;
+    final wolves = living.where((p) => p.team == Team.wolves).length;
     final others = living.length - wolves;
     if (living.isEmpty) {
       winner = Winner.nobody;
