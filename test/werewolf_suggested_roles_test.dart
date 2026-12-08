@@ -82,4 +82,110 @@ void main() {
       expect(s.suggested, isFalse);
     });
   });
+
+  group('Setup follows the suggestion', () {
+    final pageList = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+    List<String> names(int n) => [for (var i = 0; i < n; i++) 'P$i'];
+
+    Future<void> pumpSetup(WidgetTester t, int players, {WTheme theme = WTheme.werewolf}) async {
+      SharedPreferences.setMockInitialValues({theme.namesKey: names(players)});
+      await t.pumpWidget(Container());
+      await t.pumpWidget(MaterialApp(home: WerewolfScreen(theme: theme)));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> toTop(WidgetTester t) async {
+      await t.fling(pageList, const Offset(0, 3000), 3000);
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    Future<bool> isOn(WidgetTester t, Role r) async {
+      final f = find.byKey(Key('ww_toggle_${r.name}'));
+      await t.scrollUntilVisible(f, 200, scrollable: pageList);
+      return t.widget<SwitchListTile>(f).value;
+    }
+
+    Future<void> tapKey(WidgetTester t, Key key) async {
+      await t.scrollUntilVisible(find.byKey(key), 200, scrollable: pageList);
+      await t.ensureVisible(find.byKey(key));
+      await t.pump();
+      await t.tap(find.byKey(key));
+      await t.pump();
+    }
+
+    Future<void> flip(WidgetTester t, Role r) async {
+      await tapKey(t, Key('ww_toggle_${r.name}'));
+      await t.pump();
+    }
+
+    Future<void> addName(WidgetTester t, String name) async {
+      await toTop(t);
+      await t.enterText(find.byKey(const Key('ww_name_field')), name);
+      await t.tap(find.byKey(const Key('ww_add')));
+      await t.pump();
+    }
+
+    Future<Set<Role>> switchedOn(WidgetTester t, WTheme theme) async =>
+        {for (final r in theme.toggles) if (await isOn(t, r)) r};
+
+    testWidgets('9 Werewolf players get the 9-player roles and line', (t) async {
+      await pumpSetup(t, 9);
+      expect(find.text('Suggested for 9 players: 🐺2 🔮 🩺 🏹 👑 😈'), findsOneWidget);
+      expect(find.byKey(const Key('ww_suggest')), findsNothing);
+      expect(await switchedOn(t, WTheme.werewolf), on(werewolfSuggestion(9)));
+      await t.scrollUntilVisible(find.byKey(const Key('ww_wolves_plus')), -200, scrollable: pageList);
+      expect(find.text('2 werewolves'), findsOneWidget);
+    });
+
+    testWidgets('10 Mafia players get every Mafia role', (t) async {
+      await pumpSetup(t, 10, theme: WTheme.mafia);
+      expect(await switchedOn(t, WTheme.mafia), WTheme.mafia.toggles.toSet());
+    });
+
+    testWidgets('the roles follow names as they are added', (t) async {
+      await pumpSetup(t, 9);
+      await addName(t, 'Zed');
+      expect(find.textContaining('Suggested for 10 players'), findsOneWidget);
+      expect(await isOn(t, Role.tanner), isTrue);
+    });
+
+    testWidgets('a role changed by hand stays; the button brings the suggestion back', (t) async {
+      await pumpSetup(t, 9);
+      await flip(t, Role.hunter);
+      await addName(t, 'Zed');
+      expect(await isOn(t, Role.hunter), isFalse);
+      expect(await isOn(t, Role.tanner), isFalse, reason: 'custom: no new roles');
+      await toTop(t);
+      await tapKey(t, const Key('ww_suggest'));
+      expect(find.byKey(const Key('ww_suggest')), findsNothing);
+      expect(await switchedOn(t, WTheme.werewolf), on(werewolfSuggestion(10)));
+    });
+
+    testWidgets('removing names after a change by hand keeps the roles', (t) async {
+      await pumpSetup(t, 12);
+      await flip(t, Role.seer);
+      await toTop(t);
+      for (var i = 11; i >= 6; i--) {
+        await tapKey(t, Key('ww_remove_$i'));
+      }
+      final want = on(werewolfSuggestion(12))..remove(Role.seer);
+      expect(await switchedOn(t, WTheme.werewolf), want);
+    });
+
+    testWidgets('a werewolf count changed by hand stays, and so do the roles', (t) async {
+      await pumpSetup(t, 9);
+      await tapKey(t, const Key('ww_wolves_plus'));
+      expect(find.text('3 werewolves'), findsOneWidget);
+      await addName(t, 'Zed');
+      expect(find.byKey(const Key('ww_suggest')), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const Key('ww_wolves_plus')), 200, scrollable: pageList);
+      expect(find.text('3 werewolves'), findsOneWidget);
+      expect(await isOn(t, Role.tanner), isFalse);
+    });
+
+    testWidgets('no suggestion line below 5 names', (t) async {
+      await pumpSetup(t, 4);
+      expect(find.textContaining('Suggested for'), findsNothing);
+    });
+  });
 }

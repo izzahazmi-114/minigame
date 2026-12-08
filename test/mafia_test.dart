@@ -349,8 +349,10 @@ void main() {
       await t.pumpWidget(const MaterialApp(home: WerewolfScreen(theme: WTheme.mafia)));
       await t.pump(const Duration(milliseconds: 300));
       await addNames(t, ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'H8', 'I9']);
+      // Turn on any of these the 9-player suggestion left off.
       for (final k in ['ww_toggle_godfather', 'ww_toggle_silencer', 'ww_toggle_vigilante', 'ww_toggle_bodyguard']) {
         await show(t, k);
+        if (t.widget<SwitchListTile>(find.byKey(Key(k))).value) continue;
         await t.tap(find.byKey(Key(k)));
         await t.pump();
       }

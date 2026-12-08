@@ -94,6 +94,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
   @override
   void initState() {
     super.initState();
+    _followWolves();
     loadWerewolfNames(_theme.namesKey).then((saved) {
       if (!mounted || _names.isNotEmpty) return;
       setState(() {
@@ -116,10 +117,15 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     return min(_setup.wolfSpecials.length + 1, maxWolves(n));
   }
 
-  /// Until the host picks a count, it follows the group size; it never drops
-  /// below [_fewestWolves].
+  /// While the setup is suggested, the roles and count follow the group
+  /// size. Otherwise, until the host picks a count, it follows the group
+  /// size; it never drops below [_fewestWolves].
   void _followWolves() {
     final n = _names.length.clamp(minPlayers, maxPlayers);
+    if (_setup.suggested) {
+      _setup.useRoles(_theme.suggest(n));
+      return;
+    }
     if (!_wolvesChosen) _setup.wolves = defaultWolves(n);
     _setup.wolves = max(_setup.wolves, _fewestWolves).clamp(1, maxWolves(n));
   }
@@ -219,6 +225,17 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     return () => setState(() => _options.lastWords = c[i]);
   }
 
+  /// The suggested roles for [players] in emoji: "🐺2 🔮 🩺 🏹".
+  String _suggestionLine(int players) {
+    final s = _theme.suggest(players);
+    final roles = {...s.wolfSpecials, ...s.specials};
+    return [
+      '${_theme.roleEmoji(Role.werewolf)}${s.wolves}',
+      for (final r in _theme.toggles)
+        if (roles.contains(r)) _theme.roleEmoji(r),
+    ].join(' ');
+  }
+
   bool _isOn(Role r) => switch (r) {
     Role.seer => _setup.seer,
     Role.doctor => _setup.doctor,
@@ -236,6 +253,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
   };
 
   void _turn(Role r, bool on) {
+    _setup.suggested = false;
     switch (r) {
       case Role.seer:
         _setup.seer = on;
@@ -425,6 +443,30 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (n >= minPlayers) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Suggested for $n players: ${_suggestionLine(n)}',
+              key: const Key('ww_suggestion'),
+              style: TextStyle(color: _theme.highlight, fontWeight: FontWeight.w700),
+            ),
+            if (!_setup.suggested)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('ww_suggest'),
+                  style: TextButton.styleFrom(foregroundColor: _theme.highlight, padding: EdgeInsets.zero),
+                  onPressed: () => setState(() {
+                    _setup.suggested = true;
+                    _wolvesChosen = false;
+                    _problem = null;
+                    _followWolves();
+                  }),
+                  icon: const Icon(Icons.auto_fix_high, size: 18),
+                  label: const Text('Use suggested roles', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+          ],
         ]),
         _section('Roles', [
           _stepper(
@@ -436,12 +478,14 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
                 ? () => setState(() {
                     _setup.wolves--;
                     _wolvesChosen = true;
+                    _setup.suggested = false;
                   })
                 : null,
             onPlus: wolves < maxWolves(n.clamp(minPlayers, maxPlayers))
                 ? () => setState(() {
                     _setup.wolves++;
                     _wolvesChosen = true;
+                    _setup.suggested = false;
                   })
                 : null,
           ),

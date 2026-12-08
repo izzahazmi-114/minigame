@@ -284,12 +284,15 @@ void main() {
       }
       expect(find.text('2 werewolves'), findsOneWidget);
       await t.scrollUntilVisible(find.byKey(const Key('ww_wolves_minus')), 200, scrollable: pageList);
+      await t.ensureVisible(find.byKey(const Key('ww_wolves_minus')));
+      await t.pump();
       await t.tap(find.byKey(const Key('ww_wolves_minus')));
       await t.pump();
       expect(find.text('1 werewolf'), findsOneWidget);
       await addName(t, 'H8');
       await addName(t, 'I9');
       await addName(t, 'J10');
+      await t.scrollUntilVisible(find.byKey(const Key('ww_wolves_minus')), 200, scrollable: pageList);
       expect(find.text('1 werewolf'), findsOneWidget, reason: 'the narrator chose');
     });
 
