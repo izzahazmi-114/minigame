@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('9 Werewolf players get the 9-player roles and line', (t) async {
       await pumpSetup(t, 9);
-      expect(find.text('Suggested for 9 players: 🐺2 🔮 🩺 🏹 👑 😈'), findsOneWidget);
+      expect(find.text('Suggested for 9 players: 🐺2 🔮 🩺 🏹 👑 😈  ›'), findsOneWidget);
       expect(find.byKey(const Key('ww_suggest')), findsNothing);
       expect(await switchedOn(t, WTheme.werewolf), on(werewolfSuggestion(9)));
       await t.scrollUntilVisible(find.byKey(const Key('ww_wolves_plus')), -200, scrollable: pageList);

@@ -33,3 +33,16 @@ button tap — more taps every game.
 
 **Non-goals:** changing the 5-player minimum; new roles; Vigilante shots.
 **Anti-goals:** overriding a narrator's hand-picked roles.
+
+## Suggested roles page (added on request)
+
+- A page like the rule book, opened from setup ("🃏 Suggested roles", next
+  to Rules) and by tapping the "Suggested for…" line.
+- One block per group size; sizes with the same roles and werewolf count
+  share a block (Werewolf: 5, 6, 7, 8, 9, 10, 11, 12, 13–16, 17–20; Mafia:
+  5, 6, 7, 8, 9, 10–12, 13–16, 17–20).
+- The user asked for the card pictures to be the page, with little blank
+  space: large cards in a tight grid filling the width, the count as a "×2"
+  badge on the card, a NEW ribbon on roles that first appear at that size.
+  Order: werewolf team, other roles in setup order, villagers last.
+- The block for the current number of names glows and is scrolled to.

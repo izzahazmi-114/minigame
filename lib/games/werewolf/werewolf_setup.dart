@@ -7,6 +7,7 @@ import '../../services/sound.dart';
 import 'werewolf_logic.dart';
 import 'werewolf_rules.dart';
 import 'werewolf_style.dart';
+import 'werewolf_suggestions.dart';
 import 'werewolf_theme.dart';
 
 /// Game options that aren't roles.
@@ -225,6 +226,15 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     return () => setState(() => _options.lastWords = c[i]);
   }
 
+  void _openSuggestions() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => WThemeScope(
+        theme: _theme,
+        child: SuggestionsScreen(players: _names.length >= minPlayers ? _names.length : null),
+      ),
+    ),
+  );
+
   /// The suggested roles for [players] in emoji: "🐺2 🔮 🩺 🏹".
   String _suggestionLine(int players) {
     final s = _theme.suggest(players);
@@ -342,16 +352,24 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            key: const Key('ww_rules_setup'),
-            style: TextButton.styleFrom(foregroundColor: _theme.highlight),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => WThemeScope(theme: _theme, child: const RulesScreen())),
+        Wrap(
+          alignment: WrapAlignment.end,
+          children: [
+            TextButton(
+              key: const Key('ww_suggestions_setup'),
+              style: TextButton.styleFrom(foregroundColor: _theme.highlight),
+              onPressed: _openSuggestions,
+              child: const Text('🃏 Suggested roles', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             ),
-            child: const Text('❔ Rules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          ),
+            TextButton(
+              key: const Key('ww_rules_setup'),
+              style: TextButton.styleFrom(foregroundColor: _theme.highlight),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => WThemeScope(theme: _theme, child: const RulesScreen())),
+              ),
+              child: const Text('❔ Rules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+          ],
         ),
         Text(
           '${_theme.headerEmoji} ${_theme.title}',
@@ -445,10 +463,13 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
           ),
           if (n >= minPlayers) ...[
             const SizedBox(height: 8),
-            Text(
-              'Suggested for $n players: ${_suggestionLine(n)}',
+            GestureDetector(
               key: const Key('ww_suggestion'),
-              style: TextStyle(color: _theme.highlight, fontWeight: FontWeight.w700),
+              onTap: _openSuggestions,
+              child: Text(
+                'Suggested for $n players: ${_suggestionLine(n)}  ›',
+                style: TextStyle(color: _theme.highlight, fontWeight: FontWeight.w700),
+              ),
             ),
             if (!_setup.suggested)
               Align(
