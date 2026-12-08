@@ -104,8 +104,8 @@ void main() {
           expect(theme.roleRules[r], isNotEmpty);
         }
       }
-      expect([for (final g in WTheme.werewolf.roleGroups) ...g.$3].length, 9);
-      expect([for (final g in WTheme.mafia.roleGroups) ...g.$3].length, 8);
+      expect([for (final g in WTheme.werewolf.roleGroups) ...g.$3].length, 10);
+      expect([for (final g in WTheme.mafia.roleGroups) ...g.$3].length, 9);
     });
 
     testWidgets('night order and the all-kills line are there', (t) async {

@@ -2,7 +2,8 @@ import 'dart:math';
 
 /// The roles, with their original names.
 /// The roles. Godfather, Silencer, Vigilante and Bodyguard are Mafia's;
-/// the Mayor, White Werewolf and Serial Killer are Werewolf's.
+/// the Mayor, White Werewolf and Serial Killer are Werewolf's; the Cursed
+/// (Mafia's Recruit) is in both.
 enum Role {
   werewolf,
   seer,
@@ -17,6 +18,7 @@ enum Role {
   mayor,
   whiteWerewolf,
   serialKiller,
+  cursed,
 }
 
 /// Teams. [solo] is the Serial Killer, who plays for nobody but itself.
@@ -37,6 +39,7 @@ extension RoleInfo on Role {
     Role.mayor => 'Mayor',
     Role.whiteWerewolf => 'White Werewolf',
     Role.serialKiller => 'Serial Killer',
+    Role.cursed => 'Cursed',
   };
 
   /// What the role does, in one line.
@@ -55,6 +58,7 @@ extension RoleInfo on Role {
     Role.whiteWerewolf =>
       'You kill with the werewolves each night. Every second night you may also kill one of them. You win alone.',
     Role.serialKiller => "Each night, kill anyone you like. The werewolves can't kill you. You win alone.",
+    Role.cursed => "You start as a villager. If the werewolves attack you, you don't die: you join them.",
   };
 
   Team get team => switch (this) {
@@ -94,7 +98,8 @@ class RoleSetup {
     ..vigilanteShots = j['vigilanteShots'] as int
     // Missing in setups saved before these roles existed.
     ..whiteWerewolf = j['whiteWerewolf'] as bool? ?? false
-    ..serialKiller = j['serialKiller'] as bool? ?? false;
+    ..serialKiller = j['serialKiller'] as bool? ?? false
+    ..cursed = j['cursed'] as bool? ?? false;
 
   int wolves = 1;
   bool seer = true;
@@ -108,6 +113,7 @@ class RoleSetup {
   bool mayor = false;
   bool whiteWerewolf = false;
   bool serialKiller = false;
+  bool cursed = false;
 
   /// Shots the Vigilante has for the whole game.
   int vigilanteShots = 1;
@@ -126,6 +132,7 @@ class RoleSetup {
     'vigilanteShots': vigilanteShots,
     'whiteWerewolf': whiteWerewolf,
     'serialKiller': serialKiller,
+    'cursed': cursed,
   };
 
   /// Special roles on the werewolf (Mafia) team; they count among [wolves].
@@ -144,6 +151,7 @@ class RoleSetup {
     if (vigilante) Role.vigilante,
     if (bodyguard) Role.bodyguard,
     if (mayor) Role.mayor,
+    if (cursed) Role.cursed,
     if (serialKiller) Role.serialKiller,
   ];
 

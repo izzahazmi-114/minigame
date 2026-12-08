@@ -31,6 +31,8 @@ class WTheme {
     required this.winWolves,
     required this.packIntro,
     required this.packAlone,
+    required this.turnedTail,
+    required this.turnedLog,
     required this.nightSky,
     required this.daySky,
     required this.highlight,
@@ -82,6 +84,13 @@ class WTheme {
   final String winWolves;
   final String packIntro;
   final String packAlone;
+
+  /// Ends the narrator's line on the night after the Cursed turned:
+  /// "Tap Aina on the shoulder: they've <turnedTail>."
+  final String turnedTail;
+
+  /// The night log's words after the turned player's name.
+  final String turnedLog;
 
   final List<Color> nightSky;
   final List<Color> daySky;
@@ -143,7 +152,7 @@ class WTheme {
     host: 'narrator',
     namesKey: 'werewolf_names',
     saveKey: 'werewolf_game',
-    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.whiteWerewolf, Role.serialKiller],
+    toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.cursed, Role.whiteWerewolf, Role.serialKiller],
     newSetup: _werewolfSetup,
     titles: {},
     powers: {},
@@ -161,6 +170,7 @@ class WTheme {
       Role.mayor: '👑',
       Role.whiteWerewolf: '🤍',
       Role.serialKiller: '🔪',
+      Role.cursed: '😈',
     },
     art: {
       Role.werewolf: 'assets/werewolf/werewolf.png',
@@ -204,6 +214,8 @@ class WTheme {
     winWolves: 'The werewolves win!',
     packIntro: 'Your pack: ',
     packAlone: 'You are the only werewolf.',
+    turnedTail: 'joined you',
+    turnedLog: 'was bitten and turned',
     nightSky: [Color(0xFF05061A), Color(0xFF0D1030), Color(0xFF1F2560)],
     daySky: [Color(0xFF7A3E1D), Color(0xFF5A2E16), Color(0xFF2E1A0E)],
     highlight: Color(0xFFFFF1C1),
@@ -221,7 +233,7 @@ class WTheme {
       ('Winning', 'The village wins when every werewolf (and the Serial Killer, if in the game) is gone. The werewolves win when they are as many as everyone else, once the White Werewolf and the Serial Killer (if in the game) are gone. Some roles win alone (see below).'),
     ],
     roleGroups: [
-      ('Village team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.hunter, Role.mayor]),
+      ('Village team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.hunter, Role.mayor, Role.cursed]),
       ('Werewolf team', Team.wolves, [Role.werewolf, Role.whiteWerewolf]),
       ('On their own', Team.tanner, [Role.tanner, Role.serialKiller]),
     ],
@@ -234,6 +246,7 @@ class WTheme {
       Role.werewolf: 'Each night, the werewolves wake together and choose one player to kill. They know each other. By day, pretend to be a villager. The werewolves win when they are as many as everyone else, once the White Werewolf and the Serial Killer (if in the game) are gone.',
       Role.whiteWerewolf: "Wakes with the werewolves and kills with them. The other werewolves think you are one of them. Every second night (night 2, 4, 6…) you wake again alone and may kill one of the other werewolves. You win alone: when you are the last one alive, or one of the last two with a player who can't stop you.",
       Role.tanner: 'You hate your job and want to be voted out. If the village votes you out by day, you win alone and the game ends.',
+      Role.cursed: "You start on the village team, with no power. If the werewolves pick you at night and nobody protects you, you don't die: you secretly join them. The narrator taps you on the shoulder on the next night's werewolf turn. From then on you wake, kill and win with the werewolves, and the Seer sees you as a werewolf.",
       Role.serialKiller: "Each night you wake alone and kill any player. The werewolves can't kill you; only the vote or the Hunter can. You win alone: when you are the last one alive, or one of the last two with a player who can't stop you.",
     },
     rolesNote: 'Not every role is in every game. The narrator chooses which roles to use.',
@@ -248,7 +261,7 @@ class WTheme {
     host: 'host',
     namesKey: 'mafia_names',
     saveKey: 'mafia_game',
-    toggles: [Role.seer, Role.doctor, Role.godfather, Role.silencer, Role.vigilante, Role.bodyguard],
+    toggles: [Role.seer, Role.doctor, Role.godfather, Role.silencer, Role.vigilante, Role.bodyguard, Role.cursed],
     newSetup: _mafiaSetup,
     titles: {
       Role.werewolf: 'Mafia',
@@ -259,6 +272,7 @@ class WTheme {
       Role.vigilante: 'Vigilante',
       Role.bodyguard: 'Bodyguard',
       Role.villager: 'Civilian',
+      Role.cursed: 'Recruit',
     },
     powers: {
       Role.werewolf: 'Each night, choose someone to eliminate with the rest of the Mafia. By day, act innocent.',
@@ -269,6 +283,7 @@ class WTheme {
       Role.vigilante: 'Each night you may shoot one player. You only have one or two shots, so be sure!',
       Role.bodyguard: 'Each night, guard one player. If the Mafia attack them, you die instead.',
       Role.villager: 'No power. Talk, watch closely and vote out the Mafia.',
+      Role.cursed: "You start in the town. If the Mafia targets you, you don't die: you join them.",
     },
     emojis: {
       Role.werewolf: '🕴️',
@@ -281,6 +296,7 @@ class WTheme {
       Role.villager: '🧑',
       Role.hunter: '🏹',
       Role.tanner: '😵',
+      Role.cursed: '🤝',
     },
     art: {
       Role.werewolf: 'assets/mafia/werewolf.png',
@@ -323,6 +339,8 @@ class WTheme {
     winWolves: 'The Mafia wins!',
     packIntro: 'Your Mafia family: ',
     packAlone: 'You are the only Mafia member.',
+    turnedTail: 'joined the Mafia',
+    turnedLog: 'was recruited by the Mafia',
     nightSky: [Color(0xFF0B0B0F), Color(0xFF1A1014), Color(0xFF3A0F14)],
     daySky: [Color(0xFF37474F), Color(0xFF263238), Color(0xFF15191C)],
     highlight: Color(0xFFFFD54F),
@@ -340,7 +358,7 @@ class WTheme {
       ('Winning', 'The town wins when every Mafia member is gone. The Mafia wins when they are as many as everyone else.'),
     ],
     roleGroups: [
-      ('Town team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard]),
+      ('Town team', Team.village, [Role.villager, Role.seer, Role.doctor, Role.vigilante, Role.bodyguard, Role.cursed]),
       ('Mafia team', Team.wolves, [Role.werewolf, Role.godfather, Role.silencer]),
     ],
     roleRules: {
@@ -352,6 +370,7 @@ class WTheme {
       Role.werewolf: 'Each night, the Mafia wake together and choose one player to eliminate. They know each other. By day, act innocent.',
       Role.godfather: "The Mafia's boss. Eliminates with the Mafia, but the Detective sees you as innocent.",
       Role.silencer: 'Eliminates with the Mafia. Each night, also choose one player who may not speak the next day.',
+      Role.cursed: "You start on the town team, with no power. If the Mafia pick you at night and nobody protects you, you aren't eliminated: you secretly join them. The host taps you on the shoulder on the next night's Mafia turn. From then on you wake, eliminate and win with the Mafia, and the Detective sees you as Mafia.",
     },
     rolesNote: 'Not every role is in every game. The host chooses which roles to use.',
   );

@@ -231,6 +231,7 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
     Role.mayor => _setup.mayor,
     Role.whiteWerewolf => _setup.whiteWerewolf,
     Role.serialKiller => _setup.serialKiller,
+    Role.cursed => _setup.cursed,
     Role.werewolf || Role.villager => true,
   };
 
@@ -261,6 +262,8 @@ class _WerewolfSetupState extends State<WerewolfSetup> {
         _followWolves();
       case Role.serialKiller:
         _setup.serialKiller = on;
+      case Role.cursed:
+        _setup.cursed = on;
       case Role.werewolf || Role.villager:
         break;
     }

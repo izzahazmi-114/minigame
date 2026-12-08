@@ -257,6 +257,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
       Role.mayor,
       Role.serialKiller,
       Role.tanner,
+      Role.cursed,
       Role.villager,
     ];
     final items = <String>[];
