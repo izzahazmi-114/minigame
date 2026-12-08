@@ -14,6 +14,7 @@ class WTheme {
     required this.saveKey,
     required this.toggles,
     required this.newSetup,
+    required this.suggest,
     required this.titles,
     required this.powers,
     required this.emojis,
@@ -61,6 +62,9 @@ class WTheme {
   /// The role switches shown in setup, in order.
   final List<Role> toggles;
   final RoleSetup Function() newSetup;
+
+  /// The suggested roles for a number of players.
+  final RoleSetup Function(int players) suggest;
 
   final Map<Role, String> titles;
   final Map<Role, String> powers;
@@ -154,6 +158,7 @@ class WTheme {
     saveKey: 'werewolf_game',
     toggles: [Role.seer, Role.doctor, Role.hunter, Role.tanner, Role.mayor, Role.cursed, Role.whiteWerewolf, Role.serialKiller],
     newSetup: _werewolfSetup,
+    suggest: werewolfSuggestion,
     titles: {},
     powers: {},
     emojis: {
@@ -264,6 +269,7 @@ class WTheme {
     saveKey: 'mafia_game',
     toggles: [Role.seer, Role.doctor, Role.godfather, Role.silencer, Role.vigilante, Role.bodyguard, Role.cursed],
     newSetup: _mafiaSetup,
+    suggest: mafiaSuggestion,
     titles: {
       Role.werewolf: 'Mafia',
       Role.godfather: 'Godfather',

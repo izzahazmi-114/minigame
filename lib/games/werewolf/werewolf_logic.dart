@@ -86,6 +86,33 @@ int defaultWolves(int players) => switch (players) {
 /// Werewolves must be fewer than half the players.
 int maxWolves(int players) => (players - 1) ~/ 2;
 
+/// Werewolf's suggested roles for [players]: the Seer and Doctor always,
+/// then more roles as the group grows, every role from 12.
+RoleSetup werewolfSuggestion(int players) {
+  final n = players.clamp(minPlayers, maxPlayers);
+  return RoleSetup()
+    ..wolves = defaultWolves(n)
+    ..hunter = n >= 6
+    ..cursed = n >= 8
+    ..mayor = n >= 9
+    ..tanner = n >= 10
+    ..serialKiller = n >= 11
+    ..whiteWerewolf = n >= 12;
+}
+
+/// Mafia's suggested roles for [players]: the Detective and Doctor always,
+/// then more roles as the group grows, every role from 10.
+RoleSetup mafiaSuggestion(int players) {
+  final n = players.clamp(minPlayers, maxPlayers);
+  return RoleSetup()
+    ..wolves = defaultWolves(n)
+    ..vigilante = n >= 6
+    ..godfather = n >= 7
+    ..bodyguard = n >= 8
+    ..cursed = n >= 9
+    ..silencer = n >= 10;
+}
+
 /// Which roles go in the game.
 class RoleSetup {
   RoleSetup();
@@ -105,7 +132,9 @@ class RoleSetup {
     // Missing in setups saved before these roles existed.
     ..whiteWerewolf = j['whiteWerewolf'] as bool? ?? false
     ..serialKiller = j['serialKiller'] as bool? ?? false
-    ..cursed = j['cursed'] as bool? ?? false;
+    ..cursed = j['cursed'] as bool? ?? false
+    // Setups saved before suggestions keep their roles.
+    ..suggested = j['suggested'] as bool? ?? false;
 
   int wolves = 1;
   bool seer = true;
@@ -120,6 +149,10 @@ class RoleSetup {
   bool whiteWerewolf = false;
   bool serialKiller = false;
   bool cursed = false;
+
+  /// True while setup follows the suggested roles for the group size;
+  /// false once the narrator picks roles by hand.
+  bool suggested = true;
 
   /// Shots the Vigilante has for the whole game.
   int vigilanteShots = 1;
@@ -139,7 +172,26 @@ class RoleSetup {
     'whiteWerewolf': whiteWerewolf,
     'serialKiller': serialKiller,
     'cursed': cursed,
+    'suggested': suggested,
   };
+
+  /// Takes the werewolf count and every role switch from [from]; keeps the
+  /// Vigilante's shots and [suggested].
+  void useRoles(RoleSetup from) {
+    wolves = from.wolves;
+    seer = from.seer;
+    doctor = from.doctor;
+    hunter = from.hunter;
+    tanner = from.tanner;
+    godfather = from.godfather;
+    silencer = from.silencer;
+    vigilante = from.vigilante;
+    bodyguard = from.bodyguard;
+    mayor = from.mayor;
+    whiteWerewolf = from.whiteWerewolf;
+    serialKiller = from.serialKiller;
+    cursed = from.cursed;
+  }
 
   /// Special roles on the werewolf (Mafia) team; they count among [wolves].
   List<Role> get wolfSpecials => [
