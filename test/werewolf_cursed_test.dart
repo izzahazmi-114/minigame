@@ -251,6 +251,22 @@ void main() {
       }
     });
 
+    testWidgets('the reminder shows on a pretend-to-wait wolf turn too', (t) async {
+      // 0 White Werewolf, 1 werewolf, 2 Cursed, 3 Hunter, 4 villager.
+      final g = WerewolfGame.dealt(const ['A', 'B', 'C', 'D', 'E'], const [Role.whiteWerewolf, w, Role.cursed, Role.hunter, v]);
+      g.chooseNight(2);
+      expect(g.players[2].turnedNight, 1);
+      g
+        ..finishMorning()
+        ..vote(3)
+        ..hunterShoot(4);
+      expect(g.winner, isNull);
+      expect(g.step, NightStep.wolves);
+      expect(g.stepNoTargets, isTrue);
+      await pumpPlay(t, g, const HostSpot(view: HostView.nightStep, day: 2));
+      expect(find.text("Tap C on the shoulder: they've joined you."), findsOneWidget);
+    });
+
     testWidgets('the morning says nobody died', (t) async {
       await pumpPlay(t, bitten(), const HostSpot(view: HostView.news, day: 1));
       expect(find.text('"Nobody died last night!"'), findsOneWidget);

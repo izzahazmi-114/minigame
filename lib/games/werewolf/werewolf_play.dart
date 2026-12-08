@@ -424,6 +424,22 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
 
   String _name(int seat) => _g.players[seat].name;
 
+  /// On the night after the Cursed turned, the wolf turn's line telling the
+  /// narrator to tap them on the shoulder.
+  List<Widget> _turnedReminder() {
+    final turned = _g.newlyTurned;
+    if (turned == null) return const [];
+    return [
+      const SizedBox(height: 12),
+      Text(
+        "Tap ${_name(turned)} on the shoulder: they've ${t.turnedTail}.",
+        key: const Key('ww_turned'),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: t.teamText[Team.wolves] ?? t.accent, fontSize: 17, fontWeight: FontWeight.w800),
+      ),
+    ];
+  }
+
   /// A player's role for the notebook and end screen, with a Cursed's turn.
   String _roleText(WPlayer p) =>
       '${t.roleTitle(p.role)}${p.turnedNight != null ? ' → turned night ${p.turnedNight}' : ''}';
@@ -603,6 +619,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
                           : 'Only werewolves are left, so there is no one to kill. Pretend to wait so nobody can tell.')
                     : 'The ${_roleName(step)} has no shots left. Pretend to wait so nobody can tell.',
               ),
+              ..._turnedReminder(),
               const SizedBox(height: 20),
               Text(
                 _pretendLeft > 0 ? '$_pretendLeft' : '✓',
@@ -623,15 +640,7 @@ class _WerewolfPlayState extends State<WerewolfPlay> {
               _stepLine(step),
               hint: 'Wait for them to point, then tap that player.',
             ),
-            if (_g.newlyTurned case final turned?) ...[
-              const SizedBox(height: 12),
-              Text(
-                "Tap ${_name(turned)} on the shoulder: they've ${t.turnedTail}.",
-                key: const Key('ww_turned'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: t.teamText[Team.wolves] ?? t.accent, fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-            ],
+            ..._turnedReminder(),
             _picks(_g.choices, _nightPick),
             if (_g.stepCanPass)
               SizedBox(
