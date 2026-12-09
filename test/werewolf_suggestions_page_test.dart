@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/werewolf/werewolf_logic.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
+import 'package:minigame/games/werewolf/werewolf_style.dart';
 import 'package:minigame/games/werewolf/werewolf_suggestions.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +63,16 @@ void main() {
       expect(find.descendant(of: card, matching: find.byType(Image)), findsOneWidget);
       expect(find.descendant(of: card, matching: find.text('NEW')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const Key('ww_card_9_werewolf')), matching: find.text('×2')), findsOneWidget);
+    });
+
+    testWidgets('the moon stays in the app bar, clear of the intro line', (t) async {
+      await openFromSetup(t, 5);
+      // The moon is drawn in the sky's top corner: the sky must start
+      // behind the app bar, and the text below it.
+      final bar = t.getRect(find.byType(AppBar));
+      expect(t.getRect(find.byType(WSky)).top, bar.top);
+      final intro = t.getRect(find.textContaining('A good mix of roles'));
+      expect(intro.top, greaterThanOrEqualTo(bar.bottom));
     });
 
     testWidgets('the suggestion line opens it too, in Mafia', (t) async {

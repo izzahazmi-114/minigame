@@ -208,7 +208,16 @@ class JamLevel {
 /// is a good level. Random layouts are rarely deep, so it climbs: keep the
 /// hardest layout so far, tweak it (take out or add vehicles), and keep the
 /// tweak when it is at least as hard. Start afresh when it stops improving.
-JamLevel generateLevel(int level, Random rng, {Duration budget = const Duration(milliseconds: 1500)}) {
+///
+/// [maxStates] caps one search. The budget is also checked inside each
+/// search once a level has been found, so the maker stops close to its
+/// budget instead of finishing a search that may take seconds.
+JamLevel generateLevel(
+  int level,
+  Random rng, {
+  Duration budget = const Duration(milliseconds: 1500),
+  int maxStates = 100000,
+}) {
   final clock = Stopwatch()..start();
   final (lo, hi) = targetBand(level);
   final count = min(6 + level ~/ 3, 13);
@@ -230,7 +239,15 @@ JamLevel generateLevel(int level, Random rng, {Duration budget = const Duration(
       }
       layout = _fill(tweaked, min(13, tweaked.length + 1 + rng.nextInt(2)), rng);
     }
-    final found = _pickFromComponent(layout, lo, hi, rng);
+    final found = _pickFromComponent(
+      layout,
+      lo,
+      hi,
+      rng,
+      maxStates: maxStates,
+      // Until something is found, finish each search: there must be a level.
+      outOfTime: hardest == null ? null : () => clock.elapsed >= budget,
+    );
     if (found != null) {
       final (vs, dist) = found;
       final candidate = JamLevel(JamBoard(vs), dist);
@@ -252,16 +269,27 @@ JamLevel generateLevel(int level, Random rng, {Duration budget = const Duration(
 
 /// How long the level maker may search. On phones it runs in the
 /// background while the player is busy with the level before, so it can take
-/// its time. On the web it shares the screen's thread, so it stays short.
+/// its time. On the web it shares the screen's thread, so it stays short
+/// (see also [webMaxStates]).
 Duration levelBudget(int level, {required bool web}) {
   if (web) return const Duration(milliseconds: 300);
   return Duration(milliseconds: level >= 16 ? 6000 : 3000);
 }
 
+/// The most positions one search may visit on the web. A search can't stop
+/// before it has found a first level, and on the web it blocks the screen,
+/// so it is kept small there.
+const int webMaxStates = 20000;
+
 /// Top-level wrapper so `compute` can run [generateLevel] off the main thread.
 JamLevel generateLevelIsolate((int, int, bool) args) {
   final (level, seed, web) = args;
-  return generateLevel(level, Random(seed), budget: levelBudget(level, web: web));
+  return generateLevel(
+    level,
+    Random(seed),
+    budget: levelBudget(level, web: web),
+    maxStates: web ? webMaxStates : 100000,
+  );
 }
 
 Vehicle _randomCar(Random rng) =>
@@ -302,9 +330,19 @@ List<Vehicle> _fill(List<Vehicle> start, int count, Random rng) {
 
 /// Explores every position reachable from [layout]. Returns a random
 /// position whose distance to a solved one is in [lo]..[hi], or else the
-/// farthest one. Null when no solved position is reachable or the search
-/// grows too large.
-(List<Vehicle>, int)? _pickFromComponent(List<Vehicle> layout, int lo, int hi, Random rng, {int maxStates = 100000}) {
+/// farthest one. Null when no solved position is reachable, the search grows
+/// past [maxStates], or [outOfTime] says to stop (checked every 1024 steps).
+(List<Vehicle>, int)? _pickFromComponent(
+  List<Vehicle> layout,
+  int lo,
+  int hi,
+  Random rng, {
+  int maxStates = 100000,
+  bool Function()? outOfTime,
+}) {
+  var steps = 0;
+  bool stop() => outOfTime != null && (++steps & 1023) == 0 && outOfTime();
+
   List<Vehicle> decode(int key) {
     final pos = List.filled(layout.length, 0);
     for (var i = layout.length - 1; i >= 0; i--) {
@@ -320,6 +358,7 @@ List<Vehicle> _fill(List<Vehicle> start, int count, Random rng) {
   final solved = <int>[];
   final queue = Queue<int>()..add(startKey);
   while (queue.isNotEmpty) {
+    if (stop()) return null;
     final key = queue.removeFirst();
     final vs = decode(key);
     if (isSolvedState(vs)) solved.add(key);
@@ -337,6 +376,7 @@ List<Vehicle> _fill(List<Vehicle> start, int count, Random rng) {
   final dist = <int, int>{for (final k in solved) k: 0};
   queue.addAll(solved);
   while (queue.isNotEmpty) {
+    if (stop()) return null;
     final key = queue.removeFirst();
     final d = dist[key]!;
     for (final (_, next) in neighbours(decode(key))) {

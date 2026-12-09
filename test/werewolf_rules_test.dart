@@ -9,6 +9,7 @@ import 'package:minigame/games/werewolf/werewolf_rules.dart';
 import 'package:minigame/games/werewolf/werewolf_save.dart';
 import 'package:minigame/games/werewolf/werewolf_screen.dart';
 import 'package:minigame/games/werewolf/werewolf_setup.dart';
+import 'package:minigame/games/werewolf/werewolf_style.dart';
 import 'package:minigame/games/werewolf/werewolf_theme.dart';
 
 void main() {
@@ -127,6 +128,18 @@ void main() {
         await pumpRules(t, theme);
         await allTexts(t);
         expect(t.takeException(), isNull, reason: theme.title);
+      }
+    });
+
+    testWidgets('the moon stays in the app bar, clear of the text', (t) async {
+      for (final theme in [WTheme.werewolf, WTheme.mafia]) {
+        await pumpRules(t, theme);
+        // The moon is drawn in the sky's top corner: the sky must start
+        // behind the app bar, and the text below it.
+        final bar = t.getRect(find.byType(AppBar));
+        expect(t.getRect(find.byType(WSky)).top, bar.top, reason: theme.title);
+        final first = t.getRect(find.text('How to play'));
+        expect(first.top, greaterThanOrEqualTo(bar.bottom), reason: theme.title);
       }
     });
 

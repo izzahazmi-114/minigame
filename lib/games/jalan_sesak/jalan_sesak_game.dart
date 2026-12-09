@@ -41,6 +41,11 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   static const double clearTime = 1.6;
   static const double hintTime = 1.5;
 
+  /// Seconds a new level is on screen before the next one is made. On the
+  /// web the level maker runs on the screen's thread, so starting it at once
+  /// froze the last picture (your car at the exit) while it worked.
+  static const double prefetchDelay = 0.5;
+
   final Future<JamLevel> Function(int level) _makeLevel;
   final ValueNotifier<String> status = ValueNotifier('');
 
@@ -54,6 +59,9 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   double _clearLeft = 0;
   int _request = 0;
   (int, Future<JamLevel>)? _next;
+
+  /// Seconds until the next level is made ahead; 0 when nothing is waiting.
+  double _prefetchIn = 0;
 
   /// The vehicle being dragged and how far along its lane, in world units.
   int? dragging;
@@ -96,11 +104,12 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
     loadLevel();
   }
 
-  /// Fetches the level for [level] (made ahead of time when possible), then
-  /// starts making the one after it.
+  /// Fetches the level for [level] (made ahead of time when possible). Once
+  /// it has been on screen for [prefetchDelay], the one after it is made.
   Future<void> loadLevel() async {
     final id = ++_request;
     _loading = true;
+    _prefetchIn = 0;
     current = null;
     dragging = null;
     status.value = 'Parking cars…';
@@ -124,7 +133,13 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
     _hintLeft = 0;
     _loading = false;
     _updateStatus();
+    _prefetchIn = prefetchDelay;
+  }
+
+  /// Starts making the level after this one, unless it is already coming.
+  void _makeNextAhead() {
     final nextLevel = level + 1;
+    if (current == null || _next?.$1 == nextLevel) return;
     _next = (nextLevel, _makeLevel(nextLevel)..ignore());
   }
 
@@ -206,6 +221,13 @@ class JalanSesakGame extends FlameGame with DragCallbacks, MiniGame<World> {
   @override
   void update(double dt) {
     super.update(dt);
+    if (_prefetchIn > 0) {
+      _prefetchIn -= dt;
+      if (_prefetchIn <= 0) {
+        _prefetchIn = 0;
+        _makeNextAhead();
+      }
+    }
     if (_hintLeft > 0) {
       _hintLeft -= dt;
       if (_hintLeft <= 0) hint = null;

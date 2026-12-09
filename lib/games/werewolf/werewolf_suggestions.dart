@@ -88,27 +88,32 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     return Scaffold(
       backgroundColor: t.nightSky.first,
       appBar: AppBar(
-        backgroundColor: t.nightSky.first,
+        backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text('🃏 Suggested roles', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
+      // The sky runs behind the app bar, so its moon sits in the bar's
+      // corner instead of over the page; the content starts below the bar.
+      extendBodyBehindAppBar: true,
       body: WSky(
         child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'A good mix of roles for each group size. You can still change any role in setup.',
-                    style: TextStyle(color: Colors.white70, fontSize: 15),
-                  ),
-                  for (final b in suggestionBands(t))
-                    _band(t, b, here: players != null && b.contains(players)),
-                ],
+          child: Padding(
+            padding: const EdgeInsets.only(top: kToolbarHeight),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'A good mix of roles for each group size. You can still change any role in setup.',
+                      style: TextStyle(color: Colors.white70, fontSize: 15),
+                    ),
+                    for (final b in suggestionBands(t))
+                      _band(t, b, here: players != null && b.contains(players)),
+                  ],
+                ),
               ),
             ),
           ),

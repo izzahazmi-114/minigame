@@ -12,7 +12,10 @@ import '../games/monsoon_run/monsoon_run_game.dart';
 import '../games/make24/make24_game.dart';
 import '../games/code_breaker/code_breaker_game.dart';
 import '../games/echo_lights/echo_lights_game.dart';
+import '../games/colour_trap/colour_trap_game.dart';
 import '../games/math_sprint/math_sprint_game.dart';
+import '../games/n_back/n_back_game.dart';
+import '../games/water_jugs/water_jugs_game.dart';
 import '../games/spell_it/spell_it_game.dart';
 import '../games/lava_leap/lava_leap_game.dart';
 import '../games/anagram/anagram_game.dart';
@@ -1478,6 +1481,77 @@ final List<_Entry> _brainPuzzles = [
           ('Best streak', '${game.sprint.bestStreak}'),
         ]),
       );
+    },
+  ),
+  _Entry(
+    title: 'Colour Trap',
+    subtitle: 'The word says RED but the ink is blue. Tap the ink colour, fast, before your brain trips you up!',
+    icon: Icons.palette,
+    colors: const [Color(0xFFFF4D4D), Color(0xFF2E2A45)],
+    accent: const Color(0xFFC07BFF),
+    scoreKey: 'colour_trap',
+    howToPlay: 'Tap the colour of the ink, not the word',
+    tips: const [
+      'You have 3 lives. A wrong tap, or too slow, loses one.',
+      'Each card has a timer bar, and it gets shorter every level.',
+      'Watch the rule above the card: sometimes it says tap the WORD.',
+      'From level 5 there are six colours; from level 7 the buttons move.',
+    ],
+    build: (e) {
+      final game = ColourTrapGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Right', '${game.trap.correct}'),
+          ('Level', '${game.trap.level}'),
+          ('Best streak', '${game.trap.bestStreak}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'N-Back',
+    subtitle: 'Squares light up one by one. Tap MATCH when one is the same as N steps back. How high can N go?',
+    icon: Icons.psychology,
+    colors: const [Color(0xFF4FC3F7), Color(0xFF10233A)],
+    accent: const Color(0xFF26A69A),
+    scoreKey: 'n_back',
+    howToPlay: 'Tap MATCH when the square is the same as N steps back',
+    tips: const [
+      'Start at 1-back: the same square as the one just before.',
+      'Pass a round with up to 3 mistakes and N goes up by one.',
+      'Say the squares to yourself under your breath to keep track.',
+      'Fail a round and you lose one of three lives.',
+    ],
+    build: (e) {
+      final game = NBackGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Best N', '${game.run.bestN}'),
+          ('Found', '${game.run.totalHits}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Water Jugs',
+    subtitle: 'Only a 5 litre jug and a 3 litre jug, but you need exactly 4 litres. Pour your way through 20 puzzles.',
+    icon: Icons.water_drop,
+    colors: const [Color(0xFF3FA9F5), Color(0xFF15334A)],
+    scoreKey: 'water_jugs',
+    howToPlay: 'Tap a jug, then the jug to pour into',
+    tips: const [
+      'A pour stops when the jug is empty or the other one is full.',
+      'Fill and Empty use the tap; some levels have no tap.',
+      'Solve in the fewest moves for 3 stars. A hint costs your stars.',
+      'Your level is saved: come back any time.',
+    ],
+    build: (e) {
+      final game = WaterJugsGame();
+      return e.screen(game, hud: StatusPill(game.status));
     },
   ),
   _Entry(

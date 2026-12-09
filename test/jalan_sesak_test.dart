@@ -127,6 +127,7 @@ void main() {
   });
 
   group('Jalan Sesak game', () {
+    final asked = <int>[];
     JamLevel fixed(int _) => JamLevel(blocked(), 2);
     JalanSesakGame make() => JalanSesakGame(makeLevel: (l) async => fixed(l));
 
@@ -217,11 +218,52 @@ void main() {
       expect(await HighScores.best('jalan_sesak'), 40);
     });
 
+    test('on the web the level maker keeps to its time, so the screen never freezes for long', () {
+      // Levels and seeds that took 1.5 to 3 seconds when one search could
+      // run on past the budget.
+      const slow = [(5, 3), (5, 7), (6, 6), (6, 10), (9, 1), (10, 7), (10, 11), (11, 0), (11, 4), (12, 6), (12, 10), (13, 1), (18, 0), (18, 9)];
+      for (final (level, s) in slow) {
+        final clock = Stopwatch()..start();
+        final l = generateLevelIsolate((level, s * 997 + level, true));
+        expect(clock.elapsedMilliseconds, lessThan(1000), reason: 'level $level seed $s');
+        expect(solve(l.board)!.length, l.fewest);
+        expect(l.fewest, greaterThan(0));
+      }
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
     test('level makers get a short budget on the web, where they share the screen thread', () {
       expect(levelBudget(3, web: false), const Duration(milliseconds: 3000));
       expect(levelBudget(16, web: false), const Duration(milliseconds: 6000));
       expect(levelBudget(3, web: true), const Duration(milliseconds: 300));
       expect(levelBudget(16, web: true), const Duration(milliseconds: 300));
+    });
+
+    testWithGame<JalanSesakGame>('the level after next is only made once the new level has been on screen a moment', () {
+      return JalanSesakGame(makeLevel: (l) {
+        asked.add(l);
+        return Future.value(fixed(l));
+      });
+    }, (g) async {
+      await g.ready();
+      asked.clear();
+      await g.loadLevel();
+      expect(asked, [1]);
+      // On the web the level maker runs on the screen's thread: starting it
+      // straight away froze the last picture (your car at the exit).
+      g.update(JalanSesakGame.prefetchDelay - 0.1);
+      expect(asked, [1]);
+      g.update(0.2);
+      expect(asked, [1, 2]);
+      g.update(5);
+      expect(asked, [1, 2], reason: 'asked once');
+      g.dragVehicle(1, 2);
+      g.dragVehicle(0, 4);
+      g.update(2);
+      await Future<void>.delayed(Duration.zero);
+      expect(g.level, 2);
+      expect(asked, [1, 2], reason: 'level 2 came from the one made ahead');
+      g.update(JalanSesakGame.prefetchDelay + 0.1);
+      expect(asked, [1, 2, 3]);
     });
 
     final slow = Completer<JamLevel>();
