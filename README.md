@@ -1,17 +1,40 @@
-# minigame
+# Mini Games
 
-A new Flutter project.
+96 free mini games in one app, built with Flutter and Flame.
 
-## Getting Started
+**Play in your browser:** https://izzahazmi-114.github.io/minigame/
 
-This project is a starting point for a Flutter application.
+![Home screen](docs/portfolio-screenshots/1-home-games.png)
 
-A few resources to get you started if this is your first Flutter project:
+## What's inside
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- **Games**: arcade, puzzle and word games, board and card classics (Chess, Sudoku, Reversi, Big Two) and brain puzzles.
+- **Permainan Malaysia**: kampung favourites such as Congkak, Gasing, Baling Selipar, Teh Tarik and Jalan Sesak.
+- **Mystery Stories**: spooky detective cases told through scenes and puzzles.
+- **Cooking Stories**: cosy recipes from Nenek's kitchen.
+- **Play Together**: pass-the-phone party games (Werewolf, Mafia, Imposter Word and more) and face-to-face two-player games.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Search, favourites, recently played games and best scores are all saved on your device. There's no account and nothing is uploaded.
+
+## Run it locally
+
+You need the [Flutter SDK](https://docs.flutter.dev/get-started/install).
+
+```bash
+flutter pub get
+flutter run -d chrome        # or pick a phone or emulator
+flutter test                 # run the tests
+```
+
+## Deploying
+
+Every push to `main` builds the web version and publishes it to GitHub Pages
+(see [.github/workflows/deploy.yml](.github/workflows/deploy.yml)).
+
+To build it yourself:
+
+```bash
+flutter build web --release --base-href /minigame/
+```
+
+The site is then in `build/web`.

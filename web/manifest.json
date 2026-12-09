@@ -1,11 +1,11 @@
 {
-    "name": "minigame",
-    "short_name": "minigame",
+    "name": "Mini Games",
+    "short_name": "Mini Games",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#14152B",
     "theme_color": "#14152B",
-    "description": "A new Flutter project.",
+    "description": "96 free mini games in your browser: puzzles, board games, Malaysian kampung games, spooky mystery stories, cooking stories and party games like Werewolf to play with friends on one phone.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

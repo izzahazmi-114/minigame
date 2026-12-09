@@ -97,6 +97,7 @@ import '../games/werewolf/werewolf_screen.dart';
 import '../games/werewolf/werewolf_theme.dart';
 import '../games/wau_glide/wau_glide_game.dart';
 import '../games/word_search/word_search_game.dart';
+import '../services/game_shelf.dart';
 import '../services/high_scores.dart';
 import '../cooking/ui/recipe_book.dart';
 import '../stories/ui/case_file.dart';
@@ -2062,12 +2063,36 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool get _cooking => _tab == HomeTab.cooking;
   bool get _friends => _tab == HomeTab.friends;
 
+  /// Favourites and recently played games, saved on the device.
+  GameShelf _shelf = GameShelf.empty();
+
+  /// What's typed in the Games tab search box.
+  final TextEditingController _search = TextEditingController();
+  String get _query => _search.text.trim();
+
   @override
   void initState() {
     super.initState();
     _loadBests();
     _loadTab();
+    _loadShelf();
   }
+
+  Future<void> _loadShelf() async {
+    final shelf = await GameShelf.load();
+    if (mounted) setState(() => _shelf = shelf);
+  }
+
+  Future<void> _toggleFavourite(_Entry e) async {
+    Sound.play(Sfx.pop, volume: 0.6);
+    await _shelf.toggleFavourite(e.scoreKey);
+    if (mounted) setState(() {});
+  }
+
+  /// The entries for [keys], skipping any game that no longer exists.
+  List<_Entry> _entriesFor(List<String> keys) => [
+    for (final k in keys) ..._allGames.where((e) => e.scoreKey == k),
+  ];
 
   Future<void> _loadTab() async {
     try {
@@ -2141,6 +2166,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     _intro.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -2154,6 +2180,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _open(_Entry entry) async {
     Sound.play(Sfx.select);
+    _shelf.played(entry.scoreKey);
     // Build once: a route's builder can run again on rebuilds, which would
     // otherwise start a fresh game mid-play.
     final screen = entry.build(entry);
@@ -2172,6 +2199,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
     );
     _loadBests();
+    if (mounted) setState(() {});
   }
 
   /// Fades and slides card [i] in shortly after the one before it.
@@ -2205,8 +2233,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     const RecipeBook()
                   else if (_friends)
                     ..._friendSections()
-                  else
-                    ..._sections(),
+                  else ...[
+                    _searchBox(),
+                    if (_query.isNotEmpty) ..._searchResults() else ...[..._shelfRows(), ..._sections()],
+                  ],
                 ],
               ),
             ),
@@ -2240,7 +2270,107 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _card(_Entry e) => _GameCard(entry: e, best: _bests[e.scoreKey] ?? 0, onTap: () => _open(e));
+  Widget _card(_Entry e) => _GameCard(
+    entry: e,
+    best: _bests[e.scoreKey] ?? 0,
+    favourite: _shelf.isFavourite(e.scoreKey),
+    onTap: () => _open(e),
+    onFavourite: () => _toggleFavourite(e),
+  );
+
+  Widget _searchBox() => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: TextField(
+      controller: _search,
+      onChanged: (_) => setState(() {}),
+      style: const TextStyle(color: Colors.white),
+      cursorColor: Colors.white,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search ${_allGames.length} games',
+        hintStyle: const TextStyle(color: Colors.white54),
+        prefixIcon: const Icon(Icons.search, color: Colors.white70),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close, color: Colors.white70),
+                onPressed: () => setState(_search.clear),
+              ),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.08),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(40), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(40),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+        ),
+      ),
+    ),
+  );
+
+  /// Every game whose title or description matches the search, in one grid.
+  List<Widget> _searchResults() {
+    final found = [
+      for (final e in _allGames)
+        if (GameShelf.matches(_query, e.title, e.subtitle)) e,
+    ];
+    if (found.isEmpty) {
+      return [
+        const SizedBox(height: 40),
+        const Icon(Icons.search_off_rounded, size: 48, color: Colors.white38),
+        const SizedBox(height: 8),
+        Text(
+          'No games match "$_query"',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white70, fontSize: 16),
+        ),
+      ];
+    }
+    return [
+      const SizedBox(height: 8),
+      Text(found.length == 1 ? '1 game found' : '${found.length} games found', style: const TextStyle(color: Colors.white70, fontSize: 14)),
+      const SizedBox(height: 12),
+      GridView.count(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (final e in found) _card(e)],
+      ),
+    ];
+  }
+
+  /// Favourites and recently played, each a sideways row of small cards.
+  List<Widget> _shelfRows() => [
+    for (final (title, icon, keys) in [
+      ('Favourites', Icons.favorite_rounded, _shelf.favourites),
+      ('Recently played', Icons.history_rounded, _shelf.recent),
+    ])
+      if (_entriesFor(keys) case final entries when entries.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Icon(icon, size: 18, color: Colors.white70),
+            const SizedBox(width: 6),
+            Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 140,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: entries.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => SizedBox(width: 140, child: _card(entries[i])),
+          ),
+        ),
+      ],
+  ];
 
   /// Every group of games: an optional heading, then a two-column grid of
   /// square cards so plenty fit on screen at once.
@@ -2355,11 +2485,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 }
 
 class _GameCard extends StatefulWidget {
-  const _GameCard({required this.entry, required this.best, required this.onTap});
+  const _GameCard({required this.entry, required this.best, required this.favourite, required this.onTap, required this.onFavourite});
 
   final _Entry entry;
   final int best;
+  final bool favourite;
   final VoidCallback onTap;
+  final VoidCallback onFavourite;
 
   @override
   State<_GameCard> createState() => _GameCardState();
@@ -2420,25 +2552,33 @@ class _GameCardState extends State<_GameCard> {
                                   child: Icon(e.icon, size: 26, color: Colors.white),
                                 ),
                                 const Spacer(),
-                                if (widget.best > 0)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.25),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.emoji_events_rounded, size: 12, color: Color(0xFFFFE08A)),
-                                        const SizedBox(width: 3),
-                                        Text(
-                                          '${widget.best}',
-                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    _FavouriteButton(on: widget.favourite, onTap: widget.onFavourite),
+                                    if (widget.best > 0) ...[
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withValues(alpha: 0.25),
+                                          borderRadius: BorderRadius.circular(20),
                                         ),
-                                      ],
-                                    ),
-                                  ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.emoji_events_rounded, size: 12, color: Color(0xFFFFE08A)),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              '${widget.best}',
+                                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ],
                             ),
                             const Spacer(),
@@ -2466,6 +2606,33 @@ class _GameCardState extends State<_GameCard> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The heart on a game card. Tapping it saves the game to Favourites
+/// without opening it.
+class _FavouriteButton extends StatelessWidget {
+  const _FavouriteButton({required this.on, required this.onTap});
+
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: on ? 'Remove from favourites' : 'Add to favourites',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.22), shape: BoxShape.circle),
+          child: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 17, color: on ? const Color(0xFFFF6B8A) : Colors.white),
         ),
       ),
     );
