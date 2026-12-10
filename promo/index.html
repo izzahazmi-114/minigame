@@ -59,7 +59,7 @@
       /* Caption block above the phone. */
       .top {
         position: absolute;
-        left: 110px;
+        left: 190px;
         right: 190px;
         top: 270px;
         height: 240px;
@@ -80,11 +80,11 @@
         letter-spacing: 0.02em;
       }
       .caption {
-        font-size: 60px;
+        font-size: 54px;
         line-height: 1.12;
         font-weight: 800;
         letter-spacing: -0.01em;
-        max-width: 760px;
+        max-width: 700px;
       }
 
       /* Phone frame, drawn in CSS. */
@@ -157,7 +157,7 @@
       /* Ending card. */
       #end {
         position: absolute;
-        left: 110px;
+        left: 210px;
         right: 210px;
         top: 260px;
         bottom: 520px;
@@ -199,7 +199,7 @@
       </div>
       <div id="cap-games" class="top clip" data-start="3" data-duration="6.1" data-track-index="1">
         <span class="chip" style="background: var(--games)">Games</span>
-        <div class="caption">Arcade, puzzles &amp; kampung classics</div>
+        <div class="caption">Arcade, puzzles &amp;<br />kampung classics</div>
       </div>
       <div id="cap-mystery" class="top clip" data-start="9" data-duration="6.1" data-track-index="1">
         <span class="chip" style="background: var(--mystery)">Mystery Stories</span>
@@ -239,7 +239,7 @@
       </div>
 
       <!-- Ending -->
-      <div id="end" class="clip" data-start="27.6" data-duration="3.4" data-track-index="1">
+      <div id="end" class="clip" data-start="27.3" data-duration="3.7" data-track-index="1">
         <img id="end-icon" src="assets/icon.png" alt="" />
         <div id="end-name">Mini Games</div>
         <div id="end-cta">Play free in your browser</div>
@@ -262,8 +262,8 @@
       <audio id="sfx-13" src="assets/sfx/pop.wav" data-start="20.1" data-duration="0.08" data-volume="0.3"></audio>
       <audio id="sfx-14" src="assets/sfx/tap.wav" data-start="21.35" data-duration="0.05" data-volume="0.4"></audio>
       <audio id="sfx-15" src="assets/sfx/flip.wav" data-start="23.1" data-duration="0.09" data-volume="0.35"></audio>
-      <audio id="sfx-16" src="assets/sfx/whoosh.wav" data-start="27.1" data-duration="0.35" data-volume="0.25"></audio>
-      <audio id="sfx-17" src="assets/sfx/ding.wav" data-start="28.2" data-duration="0.5" data-volume="0.35"></audio>
+      <audio id="sfx-16" src="assets/sfx/whoosh.wav" data-start="26.6" data-duration="0.35" data-volume="0.25"></audio>
+      <audio id="sfx-17" src="assets/sfx/ding.wav" data-start="27.9" data-duration="0.5" data-volume="0.35"></audio>
     </div>
 
     <script>
@@ -278,7 +278,7 @@
 
       // Phone eases in, then away before the ending.
       tl.fromTo('#phone', { y: 70 }, { y: 0, duration: 1.4, ease: calm }, 0);
-      tl.to('#phone', { opacity: 0, y: 120, duration: 0.9, ease: 'power2.in' }, 27.1);
+      tl.to('#phone', { opacity: 0, y: 120, duration: 0.9, ease: 'power2.in' }, 26.6); // gone before the last clip ends at 27.6
 
       // Each scene's clip fades in over the one before.
       [['#v-games', 3], ['#v-mystery', 9], ['#v-cooking', 15], ['#v-together', 21]].forEach(([id, t]) => {
@@ -294,10 +294,10 @@
       });
 
       // Ending: icon, name, then the call to action.
-      tl.fromTo('#end-icon', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.9, ease: calm }, 27.6);
-      tl.fromTo('#end-name', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 27.9);
-      tl.fromTo('#end-cta', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 28.2);
-      tl.fromTo('#end-url', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 28.4);
+      tl.fromTo('#end-icon', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.9, ease: calm }, 27.3);
+      tl.fromTo('#end-name', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 27.6);
+      tl.fromTo('#end-cta', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 27.9);
+      tl.fromTo('#end-url', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 28.1);
 
       window.__timelines['main'] = tl;
       tl.seek(0);

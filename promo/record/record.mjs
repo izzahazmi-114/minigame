@@ -12,18 +12,24 @@
 
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const clipsDir = join(here, '..', 'assets', 'clips');
 const framesDir = join(here, 'frames');
-const ffmpeg = process.env.FFMPEG ?? join(here, 'bin', 'ffmpeg');
+const localBin = (name) => join(here, 'bin', name);
+const ffmpeg = process.env.FFMPEG ?? (existsSync(localBin('ffmpeg')) ? localBin('ffmpeg') : 'ffmpeg');
+const ffprobe = process.env.FFPROBE ?? (existsSync(localBin('ffprobe')) ? localBin('ffprobe') : 'ffprobe');
 const url = process.env.APP_URL ?? 'http://localhost:8765/';
 
 const VIEW = { width: 393, height: 852 };
 const SIZE = { width: 786, height: 1704 };
+
+// The shortest each clip may be: its slot in index.html (data-media-start +
+// data-duration) plus 0.2s spare. Change these together with index.html.
+const MIN_SECONDS = { home: 3.8, games: 8.8, mystery: 7.2, cooking: 7.2, together: 6.8 };
 
 // Home tab buttons (y = 176).
 const TAB = { games: 60, mystery: 151, cooking: 241, friends: 331 };
@@ -83,6 +89,7 @@ const scenes = {
       await tap(x, 230); // drop a fruit where you tap along the top
       await wait(650);
     }
+    await wait(600);
     return [[s1, e1], [s2, at()]];
   },
 
@@ -97,7 +104,7 @@ const scenes = {
     const e1 = at();
     await wait(4800); // the chapter title fades into the first room (cut out)
     const s2 = at();
-    await wait(2600); // the storm scene and its first line
+    await wait(3100); // the storm scene and its first line
     return [[s1, e1], [s2, at()]];
   },
 
@@ -121,6 +128,7 @@ const scenes = {
       await drag(93, 520, 294, 470); // scoop Milo into the glass
       await wait(500);
     }
+    await wait(500);
     return [[s1, e1], [s2, at()]];
   },
 
@@ -136,7 +144,7 @@ const scenes = {
     const s2 = at();
     await wait(600);
     await scroll(500, 2400);
-    await wait(1000);
+    await wait(1500);
     return [[s1, e1], [s2, at()]];
   },
 };
@@ -204,9 +212,44 @@ function cut(frames, segments, dir, out) {
   ]);
 }
 
-mkdirSync(clipsDir, { recursive: true });
-const wanted = process.argv.slice(2);
-for (const name of wanted.length ? wanted : Object.keys(scenes)) {
-  await record(name);
+/** Length of a clip in seconds, read with ffprobe. */
+function duration(file) {
+  const out = execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]);
+  return Number(String(out).trim());
 }
-rmSync(framesDir, { recursive: true, force: true });
+
+/** Fails if any clip is missing or shorter than its slot needs. */
+function checkClips(names) {
+  const short = names.filter((n) => {
+    const file = join(clipsDir, `${n}.mp4`);
+    const secs = existsSync(file) ? duration(file) : 0;
+    const ok = secs >= MIN_SECONDS[n];
+    console.log(`${ok ? 'ok   ' : 'SHORT'} ${n}: ${secs.toFixed(2)}s (needs ${MIN_SECONDS[n]}s)`);
+    return !ok;
+  });
+  if (short.length) {
+    console.error(`Too short: ${short.join(', ')}. Lengthen the scene's final wait and record again.`);
+    process.exit(1);
+  }
+}
+
+const args = process.argv.slice(2);
+const checkOnly = args[0] === '--check';
+const wanted = (checkOnly ? args.slice(1) : args);
+const names = wanted.length ? wanted : Object.keys(scenes);
+const unknown = names.filter((n) => !scenes[n]);
+if (unknown.length) {
+  console.error(`Unknown clip: ${unknown.join(', ')}. Clips: ${Object.keys(scenes).join(', ')}`);
+  process.exit(1);
+}
+execFileSync(ffmpeg, ['-version']); // fail fast if FFmpeg is missing, before any recording
+
+if (!checkOnly) {
+  mkdirSync(clipsDir, { recursive: true });
+  try {
+    for (const name of names) await record(name);
+  } finally {
+    rmSync(framesDir, { recursive: true, force: true });
+  }
+}
+checkClips(names);
