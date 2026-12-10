@@ -4,3 +4,6 @@ assets/clips/
 *.mp4
 *.webm
 .hyperframes/
+record/node_modules/
+record/bin/
+record/frames/
