@@ -3,58 +3,303 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1080, height=1920" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=block" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
-      /* Placeholders: replace all three with the film's own palette and display face. */
+      /* Calm pastel ground; ink and tab accents taken from the app's own tabs. */
       :root {
-        --ground: #000;
-        --ink: #ffffff;
-        --font-display: sans-serif;
+        --ink: #2b2350;
+        --ink-soft: #5d5683;
+        --games: #6c4bf4;
+        --mystery: #b4473f;
+        --cooking: #d97a2b;
+        --together: #1a9a83;
+        --font: 'Nunito', system-ui, sans-serif;
+        /* Phone: the 786x1704 clips shown at 0.75 under a 50px status bar. */
+        --screen-w: 590px;
+        --bar-h: 50px;
+        --screen-h: calc(1278px + var(--bar-h));
+        --bezel: 18px;
       }
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-      }
-      html,
-      body {
-        margin: 0;
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
         width: 1080px;
         height: 1920px;
         overflow: hidden;
-        background: var(--ground);
+        background: #f3eefe;
       }
       #root {
+        position: relative;
         width: 100%;
         height: 100%;
+        overflow: hidden;
+        font-family: var(--font);
+        color: var(--ink);
+      }
+
+      /* Background: a large soft gradient that drifts slowly, plus two blurred glows. */
+      #ground {
+        position: absolute;
+        inset: -40%;
+        background: linear-gradient(160deg, #efe8ff 0%, #ffe9df 35%, #e4f6ee 65%, #ece6ff 100%);
+      }
+      .glow {
+        position: absolute;
+        width: 760px;
+        height: 760px;
+        border-radius: 50%;
+        filter: blur(120px);
+        opacity: 0.55;
+      }
+      #glow-a { left: -260px; top: 120px; background: #cfc0ff; }
+      #glow-b { right: -280px; bottom: 80px; background: #ffd3bf; }
+
+      /* Caption block above the phone. */
+      .top {
+        position: absolute;
+        left: 110px;
+        right: 190px;
+        top: 270px;
+        height: 240px;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        font-family: var(--font-display);
+        gap: 22px;
+        text-align: center;
       }
-      #title {
-        color: var(--ink);
-        font-size: 72px;
-        font-weight: 600;
-        letter-spacing: -0.03em;
+      .chip {
+        display: inline-block;
+        padding: 10px 28px;
+        border-radius: 999px;
+        color: #fff;
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+      .caption {
+        font-size: 60px;
+        line-height: 1.12;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        max-width: 760px;
+      }
+
+      /* Phone frame, drawn in CSS. */
+      #phone {
+        position: absolute;
+        left: 50%;
+        top: 540px;
+        width: calc(var(--screen-w) + 2 * var(--bezel));
+        height: calc(var(--screen-h) + 2 * var(--bezel));
+        margin-left: calc(-0.5 * (var(--screen-w) + 2 * var(--bezel)));
+        padding: var(--bezel);
+        border-radius: 84px;
+        background: linear-gradient(145deg, #2f2c3d, #14121c);
+        box-shadow:
+          0 0 0 3px #4a4659 inset,
+          0 50px 90px rgba(60, 40, 120, 0.28),
+          0 18px 36px rgba(60, 40, 120, 0.18);
+      }
+      #screen {
+        position: relative;
+        width: var(--screen-w);
+        height: var(--screen-h);
+        border-radius: 66px;
+        overflow: hidden;
+        background: #191730;
+      }
+      #screen video {
+        position: absolute;
+        left: 0;
+        top: var(--bar-h);
+        width: 100%;
+        height: calc(100% - var(--bar-h));
+        object-fit: cover;
+      }
+      #status {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: var(--bar-h);
+        padding: 0 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #0c0b12;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 800;
+        z-index: 9;
+      }
+      #status .icons { display: flex; gap: 8px; align-items: center; }
+      #status .bars { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
+      #status .bars i { display: block; width: 4px; background: #fff; border-radius: 1px; }
+      #status .battery {
+        width: 30px; height: 14px; border: 2px solid #fff; border-radius: 4px; padding: 1px;
+      }
+      #status .battery b { display: block; width: 80%; height: 100%; background: #fff; border-radius: 1px; }
+      #notch {
+        position: absolute;
+        top: 9px;
+        left: 50%;
+        width: 120px;
+        height: 32px;
+        margin-left: -60px;
+        border-radius: 22px;
+        background: #0c0b12;
+        z-index: 10;
+      }
+
+      /* Ending card. */
+      #end {
+        position: absolute;
+        left: 110px;
+        right: 210px;
+        top: 260px;
+        bottom: 520px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        text-align: center;
+      }
+      #end img {
+        width: 240px;
+        height: 240px;
+        border-radius: 56px;
+        box-shadow: 0 30px 60px rgba(60, 40, 120, 0.25);
+      }
+      #end-name { font-size: 76px; font-weight: 800; letter-spacing: -0.02em; margin-top: 18px; }
+      #end-cta { font-size: 40px; font-weight: 700; color: var(--ink-soft); }
+      #end-url {
+        margin-top: 10px;
+        padding: 16px 36px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.75);
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--games);
       }
     </style>
   </head>
   <body>
-    <div
-      id="root"
-      data-composition-id="main"
-      data-start="0"
-      data-duration="10"
-      data-width="1080"
-      data-height="1920"
-    >
-      <h1 id="title" class="clip" data-start="0" data-duration="10" data-track-index="0">Title</h1>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="31" data-width="1080" data-height="1920">
+      <div id="ground"></div>
+      <div id="glow-a" class="glow" data-layout-allow-overflow></div>
+      <div id="glow-b" class="glow" data-layout-allow-overflow></div>
+
+      <!-- Captions, one block per scene -->
+      <div id="cap-intro" class="top clip" data-start="0" data-duration="3.1" data-track-index="1">
+        <div class="caption">96 mini games.<br />One app.</div>
+      </div>
+      <div id="cap-games" class="top clip" data-start="3" data-duration="6.1" data-track-index="1">
+        <span class="chip" style="background: var(--games)">Games</span>
+        <div class="caption">Arcade, puzzles &amp; kampung classics</div>
+      </div>
+      <div id="cap-mystery" class="top clip" data-start="9" data-duration="6.1" data-track-index="1">
+        <span class="chip" style="background: var(--mystery)">Mystery Stories</span>
+        <div class="caption">Solve cosy mystery cases</div>
+      </div>
+      <div id="cap-cooking" class="top clip" data-start="15" data-duration="6.1" data-track-index="1">
+        <span class="chip" style="background: var(--cooking)">Cooking Stories</span>
+        <div class="caption">Cook with Nenek</div>
+      </div>
+      <div id="cap-together" class="top clip" data-start="21" data-duration="6.4" data-track-index="1">
+        <span class="chip" style="background: var(--together)">Play Together</span>
+        <div class="caption">Party games on one phone</div>
+      </div>
+
+      <!-- Phone with the recorded app clips; each clip overlaps the next by 0.6s for a crossfade -->
+      <div id="phone">
+        <div id="screen">
+          <video id="v-home" class="clip" src="assets/clips/home.mp4" muted playsinline
+            data-start="0" data-duration="3.6" data-track-index="3"></video>
+          <video id="v-games" class="clip" src="assets/clips/games.mp4" muted playsinline
+            data-start="3" data-duration="6.6" data-media-start="2" data-track-index="4"></video>
+          <video id="v-mystery" class="clip" src="assets/clips/mystery.mp4" muted playsinline
+            data-start="9" data-duration="6.6" data-media-start="0.4" data-track-index="3"></video>
+          <video id="v-cooking" class="clip" src="assets/clips/cooking.mp4" muted playsinline
+            data-start="15" data-duration="6.6" data-media-start="0.4" data-track-index="4"></video>
+          <video id="v-together" class="clip" src="assets/clips/together.mp4" muted playsinline
+            data-start="21" data-duration="6.6" data-track-index="3"></video>
+          <div id="status" data-layout-ignore>
+            <span>9:41</span>
+            <span class="icons">
+              <span class="bars"><i style="height: 5px"></i><i style="height: 8px"></i><i style="height: 11px"></i><i style="height: 14px"></i></span>
+              <span class="battery"><b></b></span>
+            </span>
+          </div>
+          <div id="notch"></div>
+        </div>
+      </div>
+
+      <!-- Ending -->
+      <div id="end" class="clip" data-start="27.6" data-duration="3.4" data-track-index="1">
+        <img id="end-icon" src="assets/icon.png" alt="" />
+        <div id="end-name">Mini Games</div>
+        <div id="end-cta">Play free in your browser</div>
+        <div id="end-url">izzahazmi-114.github.io/minigame</div>
+      </div>
+
+      <!-- Soft sound effects, timed to what happens on screen -->
+      <audio id="sfx-01" src="assets/sfx/whoosh.wav" data-start="0.15" data-duration="0.35" data-volume="0.3"></audio>
+      <audio id="sfx-02" src="assets/sfx/tap.wav" data-start="3.0" data-duration="0.05" data-volume="0.4"></audio>
+      <audio id="sfx-03" src="assets/sfx/tap.wav" data-start="4.25" data-duration="0.05" data-volume="0.35"></audio>
+      <audio id="sfx-04" src="assets/sfx/click.wav" data-start="5.2" data-duration="0.03" data-volume="0.35"></audio>
+      <audio id="sfx-05" src="assets/sfx/pop.wav" data-start="6.65" data-duration="0.08" data-volume="0.3"></audio>
+      <audio id="sfx-06" src="assets/sfx/pop.wav" data-start="7.65" data-duration="0.08" data-volume="0.3"></audio>
+      <audio id="sfx-07" src="assets/sfx/pop.wav" data-start="8.65" data-duration="0.08" data-volume="0.3"></audio>
+      <audio id="sfx-08" src="assets/sfx/tap.wav" data-start="9.0" data-duration="0.05" data-volume="0.4"></audio>
+      <audio id="sfx-09" src="assets/sfx/tap.wav" data-start="10.9" data-duration="0.05" data-volume="0.35"></audio>
+      <audio id="sfx-10" src="assets/sfx/click.wav" data-start="12.55" data-duration="0.03" data-volume="0.35"></audio>
+      <audio id="sfx-11" src="assets/sfx/tap.wav" data-start="15.0" data-duration="0.05" data-volume="0.4"></audio>
+      <audio id="sfx-12" src="assets/sfx/tap.wav" data-start="16.85" data-duration="0.05" data-volume="0.35"></audio>
+      <audio id="sfx-13" src="assets/sfx/pop.wav" data-start="20.1" data-duration="0.08" data-volume="0.3"></audio>
+      <audio id="sfx-14" src="assets/sfx/tap.wav" data-start="21.35" data-duration="0.05" data-volume="0.4"></audio>
+      <audio id="sfx-15" src="assets/sfx/flip.wav" data-start="23.1" data-duration="0.09" data-volume="0.35"></audio>
+      <audio id="sfx-16" src="assets/sfx/whoosh.wav" data-start="27.1" data-duration="0.35" data-volume="0.25"></audio>
+      <audio id="sfx-17" src="assets/sfx/ding.wav" data-start="28.2" data-duration="0.5" data-volume="0.35"></audio>
     </div>
+
     <script>
+      window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
-      // Example: tl.fromTo("#title", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0);
-      window.__timelines["main"] = tl;
+      const calm = 'power2.out';
+
+      // Background drifts the whole time.
+      tl.fromTo('#ground', { x: -60, y: -40, rotation: -4 }, { x: 60, y: 40, rotation: 4, duration: 31, ease: 'sine.inOut' }, 0);
+      tl.fromTo('#glow-a', { x: 0, y: 0 }, { x: 160, y: 220, duration: 31, ease: 'sine.inOut' }, 0);
+      tl.fromTo('#glow-b', { x: 0, y: 0 }, { x: -180, y: -240, duration: 31, ease: 'sine.inOut' }, 0);
+
+      // Phone eases in, then away before the ending.
+      tl.fromTo('#phone', { y: 70 }, { y: 0, duration: 1.4, ease: calm }, 0);
+      tl.to('#phone', { opacity: 0, y: 120, duration: 0.9, ease: 'power2.in' }, 27.1);
+
+      // Each scene's clip fades in over the one before.
+      [['#v-games', 3], ['#v-mystery', 9], ['#v-cooking', 15], ['#v-together', 21]].forEach(([id, t]) => {
+        tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'sine.inOut' }, t);
+      });
+
+      // Captions rise in gently and fade out before the next scene.
+      tl.fromTo('#cap-intro', { y: 16 }, { y: 0, duration: 1.2, ease: calm }, 0); // on screen from the first frame
+      tl.to('#cap-intro', { opacity: 0, y: -12, duration: 0.5, ease: 'sine.in' }, 2.6);
+      [['#cap-games', 3.1, 8.6], ['#cap-mystery', 9.1, 14.6], ['#cap-cooking', 15.1, 20.6], ['#cap-together', 21.1, 26.9]].forEach(([id, inAt, outAt]) => {
+        tl.fromTo(id, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, inAt);
+        tl.to(id, { opacity: 0, y: -12, duration: 0.5, ease: 'sine.in' }, outAt);
+      });
+
+      // Ending: icon, name, then the call to action.
+      tl.fromTo('#end-icon', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.9, ease: calm }, 27.6);
+      tl.fromTo('#end-name', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 27.9);
+      tl.fromTo('#end-cta', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 28.2);
+      tl.fromTo('#end-url', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: calm }, 28.4);
+
+      window.__timelines['main'] = tl;
       tl.seek(0);
     </script>
   </body>
