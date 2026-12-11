@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/shape_turn/shape_turn_game.dart';
 import 'package:minigame/games/shape_turn/shape_turn_logic.dart';
+import 'package:minigame/games/quick_count/quick_count_logic.dart';
 import 'package:minigame/main.dart';
 import 'package:minigame/services/high_scores.dart';
 import 'package:minigame/shared/mini_game.dart';
@@ -126,6 +127,92 @@ void main() {
     test('card time runs from 6 s down to 3.2 s', () {
       expect(ShapeTurn.cardTime(1), 6.0);
       expect(ShapeTurn.cardTime(8), closeTo(3.2, 1e-9));
+    });
+  });
+
+  group('Quick Count rules', () {
+    test('ranges and flash times follow the spec', () {
+      expect(QuickCount.rangeFor(1), (1, 5));
+      expect(QuickCount.rangeFor(4), (5, 12));
+      expect(QuickCount.rangeFor(8), (12, 25));
+      expect(QuickCount.flashTime(1), 1.5);
+      expect(QuickCount.flashTime(8), 0.5);
+      expect([for (var l = 1; l <= 8; l++) if (QuickCount.twoColours(l)) l], [5, 6, 8]);
+    });
+
+    test('dots stay in the area and never touch', () {
+      final c = QuickCount(rng: Random(5));
+      for (var level = 1; level <= 8; level++) {
+        final (lo, hi) = QuickCount.rangeFor(level);
+        for (var i = 0; i < 30; i++) {
+          final q = c.make(level);
+          final r = q.radius;
+          expect(q.dots.length, inInclusiveRange(lo, hi));
+          for (var a = 0; a < q.dots.length; a++) {
+            final d = q.dots[a];
+            expect(d.x, inInclusiveRange(r, QuickCount.areaWidth - r));
+            expect(d.y, inInclusiveRange(r, QuickCount.areaHeight - r));
+            for (var b = a + 1; b < q.dots.length; b++) {
+              final e = q.dots[b];
+              final dist = sqrt(pow(d.x - e.x, 2) + pow(d.y - e.y, 2));
+              expect(dist, greaterThanOrEqualTo(4 * r - 1e-9));
+            }
+          }
+        }
+      }
+    });
+
+    test('two-colour questions ask about a colour that is there', () {
+      final c = QuickCount(rng: Random(8));
+      for (var level = 1; level <= 8; level++) {
+        for (var i = 0; i < 30; i++) {
+          final q = c.make(level);
+          if (QuickCount.twoColours(level)) {
+            expect(q.ask, isNotNull);
+            expect(q.answer, greaterThanOrEqualTo(1));
+            expect(q.dots.where((d) => d.colour != q.ask).length, greaterThanOrEqualTo(1));
+          } else {
+            expect(q.ask, isNull);
+            expect(q.answer, q.dots.length);
+          }
+          expect(q.choices, contains(q.answer));
+        }
+      }
+    });
+
+    test('choices are four, different, near and include the answer', () {
+      final rng = Random(6);
+      for (var answer = 1; answer <= 25; answer++) {
+        final cs = QuickCount.choicesFor(answer, rng);
+        expect(cs.length, 4);
+        expect(cs.toSet().length, 4);
+        expect(cs, contains(answer));
+        for (final c in cs) {
+          expect(c, greaterThanOrEqualTo(1));
+          expect((c - answer).abs(), lessThanOrEqualTo(3));
+        }
+      }
+    });
+
+    test('scoring, lives and levels', () {
+      final c = QuickCount(rng: Random(9));
+      expect(c.points, 10);
+      expect(c.answer(c.question.answer), CountResult.correct);
+      expect(c.streak, 1);
+      c.next();
+      expect(c.answer(c.question.answer + 1), CountResult.wrong);
+      expect(c.lives, 2);
+      expect(c.streak, 0);
+      for (var i = 0; i < 3; i++) {
+        c.next();
+        c.answer(c.question.answer);
+      }
+      expect(c.level, 2);
+      for (var i = 0; i < 24; i++) {
+        c.next();
+        c.answer(c.question.answer);
+      }
+      expect(c.level, 8);
     });
   });
 
