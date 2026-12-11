@@ -18,6 +18,7 @@ import '../games/n_back/n_back_game.dart';
 import '../games/water_jugs/water_jugs_game.dart';
 import '../games/shape_turn/shape_turn_game.dart';
 import '../games/quick_count/quick_count_game.dart';
+import '../games/kira_duit/kira_duit_game.dart';
 import '../games/spell_it/spell_it_game.dart';
 import '../games/lava_leap/lava_leap_game.dart';
 import '../games/anagram/anagram_game.dart';
@@ -1607,6 +1608,33 @@ final List<_Entry> _brainPuzzles = [
           ('Right', '${game.count.correct}'),
           ('Level', '${game.count.level}'),
           ('Best streak', '${game.count.bestStreak}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Kira Duit',
+    subtitle: 'Run the stall! Pay the exact price, then give customers the right baki in ringgit and sen.',
+    icon: Icons.payments,
+    colors: const [Color(0xFF2E9E5B), Color(0xFF13261B)],
+    accent: const Color(0xFF7CFFB2),
+    scoreKey: 'kira_duit',
+    howToPlay: 'Tap notes and coins to make the exact amount',
+    tips: const [
+      'Tap money in the tray to put it on the counter; tap it again to take it back.',
+      'From level 4 the customer pays with a note. Work out the baki yourself!',
+      'Use as few notes and coins as you can for a Tepat! bonus.',
+      'If a customer waits too long they walk off and you lose a life.',
+    ],
+    build: (e) {
+      final game = KiraDuitGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Served', '${game.stall.served}'),
+          ('Level', '${game.stall.level}'),
+          ('Tepat!', '${game.stall.tepat}'),
         ]),
       );
     },

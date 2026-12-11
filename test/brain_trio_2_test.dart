@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/shape_turn/shape_turn_game.dart';
 import 'package:minigame/games/shape_turn/shape_turn_logic.dart';
+import 'package:minigame/games/kira_duit/kira_duit_game.dart';
 import 'package:minigame/games/kira_duit/kira_duit_logic.dart';
 import 'package:minigame/games/quick_count/quick_count_game.dart';
 import 'package:minigame/games/quick_count/quick_count_logic.dart';
@@ -467,6 +468,84 @@ void main() {
     });
   });
 
+  group('Kira Duit game', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    KiraDuitGame make() => KiraDuitGame(rng: Random(12));
+
+    /// Serves a RM1 customer and steps past the "served" moment.
+    void serveOne(KiraDuitGame g) {
+      g.stall.customer = const Customer([100]);
+      g.tapTray(100);
+      expect(g.phase, StallPhase.served);
+      g.update(KiraDuitGame.servedTime + 0.01);
+    }
+
+    testWithGame<KiraDuitGame>('paying the exact price serves the customer and scores', make, (g) async {
+      await g.ready();
+      g.stall.customer = const Customer([600]);
+      g.tapTray(500);
+      expect(g.phase, StallPhase.serving);
+      g.tapTray(100);
+      expect(g.phase, StallPhase.served);
+      expect(g.score.value, 10 + 25 + 5);
+      g.tapTray(100);
+      expect(g.stall.counter, [500, 100], reason: 'no taps while "served" shows');
+      g.update(KiraDuitGame.servedTime + 0.01);
+      expect(g.phase, StallPhase.serving);
+      expect(g.stall.counter, isEmpty);
+      expect(g.timeLeft, closeTo(KiraDuit.customerTime(1), 0.01));
+    });
+
+    testWithGame<KiraDuitGame>('taking a piece back and Clear both work while serving', make, (g) async {
+      await g.ready();
+      g.stall.customer = const Customer([900]);
+      g.tapTray(500);
+      g.tapTray(100);
+      g.tapCounter(0);
+      expect(g.stall.counter, [100]);
+      g.clearCounter();
+      expect(g.stall.counter, isEmpty);
+    });
+
+    testWithGame<KiraDuitGame>('running out of time costs a life and shows the answer', make, (g) async {
+      await g.ready();
+      g.update(KiraDuit.customerTime(1) + 0.01);
+      expect(g.phase, StallPhase.walkedOff);
+      expect(g.stall.lives, 2);
+      expect(g.revealWay.fold<int>(0, (a, b) => a + b), g.stall.customer.target);
+      g.tapTray(100);
+      expect(g.stall.counter, isEmpty);
+      g.update(KiraDuitGame.revealTime + 0.01);
+      expect(g.phase, StallPhase.serving);
+    });
+
+    testWithGame<KiraDuitGame>('after level-up the next customer gets the new level time', make, (g) async {
+      await g.ready();
+      for (var i = 0; i < 4; i++) {
+        serveOne(g);
+      }
+      expect(g.stall.level, 2);
+      expect(g.timeLeft, closeTo(KiraDuit.customerTime(2), 0.01));
+    });
+
+    testWithGame<KiraDuitGame>('losing the last life ends the game, saves the best; restart starts clean', make, (g) async {
+      await g.ready();
+      serveOne(g);
+      for (var i = 0; i < 20 && !g.isGameOver.value; i++) {
+        g.update(30);
+      }
+      expect(g.stall.lives, 0);
+      expect(g.isGameOver.value, isTrue);
+      expect(g.status.value, 'Out of lives! 1 served');
+      await Future<void>.delayed(Duration.zero);
+      expect(await HighScores.best('kira_duit'), greaterThan(0));
+      g.restart();
+      expect(g.phase, StallPhase.serving);
+      expect(g.stall.lives, 3);
+      expect(g.stall.counter, isEmpty);
+    });
+  });
+
   group('On the real game screen', () {
     Future<void> open(WidgetTester tester, MiniGame g, String title, ValueNotifier<String> status) async {
       tester.view.physicalSize = const Size(420, 760);
@@ -503,6 +582,30 @@ void main() {
       expect(screen(g, QuickCountGame.answerRect(3).bottomCenter).dy, lessThan(760));
     });
 
+    testWidgets('Kira Duit: the customer card sits below the top bar; real taps pay and clear', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final g = KiraDuitGame(rng: Random(1));
+      await open(tester, g, 'Kira Duit', g.status);
+      expect(tester.takeException(), isNull);
+      expect(screen(g, KiraDuitGame.heartCenter(0)).dy, greaterThan(120));
+      expect(screen(g, KiraDuitGame.customerCard.topCenter).dy, greaterThan(120));
+      g.stall.customer = const Customer([600]);
+      final tray = KiraDuit.trayFor(1);
+      Future<void> tap(Offset world) async {
+        await tester.tapAt(screen(g, world));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await tap(g.trayRect(tray.indexOf(100), tray.length).center);
+      expect(g.stall.counter, [100]);
+      await tap(KiraDuitGame.clearButton.center);
+      expect(g.stall.counter, isEmpty);
+      await tap(g.trayRect(tray.indexOf(500), tray.length).center);
+      await tap(g.trayRect(tray.indexOf(100), tray.length).center);
+      expect(g.phase, StallPhase.served);
+      expect(screen(g, g.trayRect(9, 10).bottomCenter).dy, lessThan(760));
+    });
+
     testWidgets('Shape Turn: hearts below the top bar; a real tap answers', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final g = ShapeTurnGame(rng: Random(1));
@@ -520,7 +623,7 @@ void main() {
   testWidgets('the new games are on the Games tab', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MiniGamesApp());
-    for (final title in ['Shape Turn', 'Quick Count']) {
+    for (final title in ['Shape Turn', 'Quick Count', 'Kira Duit']) {
       await tester.scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(title), findsOneWidget);
     }
