@@ -496,6 +496,18 @@ void main() {
       expect(g.timeLeft, closeTo(KiraDuit.customerTime(1), 0.01));
     });
 
+    testWithGame<KiraDuitGame>('overpaying, then taking a piece off the counter to exact, serves', make, (g) async {
+      await g.ready();
+      g.stall.customer = const Customer([500]);
+      g.tapTray(100);
+      g.tapTray(500);
+      expect(g.stall.tooMuch, isTrue);
+      g.tapCounter(0);
+      expect(g.stall.counter, [500]);
+      expect(g.phase, StallPhase.served);
+      expect(g.stall.served, 1);
+    });
+
     testWithGame<KiraDuitGame>('taking a piece back and Clear both work while serving', make, (g) async {
       await g.ready();
       g.stall.customer = const Customer([900]);

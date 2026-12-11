@@ -1621,7 +1621,7 @@ final List<_Entry> _brainPuzzles = [
     scoreKey: 'kira_duit',
     howToPlay: 'Tap notes and coins to make the exact amount',
     tips: const [
-      'Tap money in the tray to put it on the counter; tap it again to take it back.',
+      'Tap money in the tray to put it on the counter; tap it on the counter to take it back.',
       'From level 4 the customer pays with a note. Work out the baki yourself!',
       'Use as few notes and coins as you can for a Tepat! bonus.',
       'If a customer waits too long they walk off and you lose a life.',

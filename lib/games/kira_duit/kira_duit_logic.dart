@@ -115,9 +115,12 @@ class KiraDuit {
     return counterTotal == customer.target;
   }
 
-  /// Takes piece [index] back off the counter.
-  void take(int index) {
-    if (index >= 0 && index < counter.length) counter.removeAt(index);
+  /// Takes piece [index] back off the counter. Returns true when the
+  /// counter now equals the target (after paying too much).
+  bool take(int index) {
+    if (index < 0 || index >= counter.length) return false;
+    counter.removeAt(index);
+    return counterTotal == customer.target;
   }
 
   void clear() => counter.clear();

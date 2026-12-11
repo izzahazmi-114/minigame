@@ -123,8 +123,9 @@ class KiraDuitGame extends FlameGame with TapCallbacks, MiniGame<World> {
 
   void tapCounter(int index) {
     if (!_canTap) return;
-    stall.take(index);
+    final done = stall.take(index);
     sfx(Sfx.tap, volume: 0.4);
+    if (done) _serve();
   }
 
   void clearCounter() {
@@ -304,7 +305,7 @@ class KiraDuitView extends Component with HasGameReference<KiraDuitGame> {
         ..color = const Color(0x55FFFFFF)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5);
-      drawCenteredText(canvas, 'RM${sen ~/ 100}', r.center, size: r.height * 0.36, color: const Color(0xFFFFFFFF), weight: FontWeight.w900);
+      drawCenteredText(canvas, 'RM${sen ~/ 100}', r.center, size: r.height * 0.32, color: const Color(0xFFFFFFFF), weight: FontWeight.w900);
     } else {
       final radius = min(r.width, r.height) / 2 * 0.92;
       final golden = sen >= 20;
