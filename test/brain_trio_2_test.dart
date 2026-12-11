@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/shape_turn/shape_turn_game.dart';
 import 'package:minigame/games/shape_turn/shape_turn_logic.dart';
+import 'package:minigame/games/kira_duit/kira_duit_logic.dart';
 import 'package:minigame/games/quick_count/quick_count_game.dart';
 import 'package:minigame/games/quick_count/quick_count_logic.dart';
 import 'package:minigame/main.dart';
@@ -214,6 +215,115 @@ void main() {
         c.answer(c.question.answer);
       }
       expect(c.level, 8);
+    });
+  });
+
+  group('Kira Duit rules', () {
+    test('ringgit are written the Malaysian way', () {
+      expect(rm(370), 'RM 3.70');
+      expect(rm(1000), 'RM 10');
+      expect(rm(5), 'RM 0.05');
+      expect(rm(10050), 'RM 100.50');
+    });
+
+    test('fewest pieces is greedy', () {
+      expect(KiraDuit.fewestWay(360, allMoney), [100, 100, 100, 50, 10]);
+      expect(KiraDuit.fewestPieces(995, allMoney), 9);
+      expect(KiraDuit.fewestWay(900, [100, 500]), [500, 100, 100, 100, 100]);
+    });
+
+    test("every customer can be paid from that level's tray", () {
+      final k = KiraDuit(rng: Random(7));
+      int smallestAbove(int total, List<int> notes) => notes.firstWhere((n) => n > total);
+      for (var level = 1; level <= 8; level++) {
+        for (var i = 0; i < 200; i++) {
+          final c = k.make(level);
+          final t = c.target;
+          expect(t, greaterThan(0));
+          expect(t % 5, 0);
+          expect(KiraDuit.fewestWay(t, KiraDuit.trayFor(level)).fold<int>(0, (a, b) => a + b), t, reason: 'level $level, target $t');
+          switch (level) {
+            case 1:
+              expect(t % 100 == 0 && t <= 900, isTrue);
+            case 2:
+              expect(t % 10 == 0 && t < 1000, isTrue);
+            case 3:
+              expect(t, lessThan(2000));
+            case 4 || 5:
+              expect(c.prices.length, 1);
+              expect(c.prices.single, lessThan(5000));
+              expect(c.paidWith, smallestAbove(c.total, [100, 500, 1000, 2000, 5000]));
+            case 6 || 7:
+              expect(c.prices.length, 2);
+              expect(c.paidWith, smallestAbove(c.total, [2000, 5000, 10000]));
+            case 8:
+              expect(c.prices.length, 3);
+              expect(c.paidWith, smallestAbove(c.total, [5000, 10000]));
+          }
+          expect(c.wantsChange, level >= 4);
+          if (level >= 4) expect(c.paidWith!, greaterThan(c.total));
+        }
+      }
+    });
+
+    test('overpaying shows too much; taking back to exact serves', () {
+      final k = KiraDuit(rng: Random(1))..customer = const Customer([300]);
+      expect(k.put(500), isFalse);
+      expect(k.tooMuch, isTrue);
+      k.take(0);
+      expect(k.tooMuch, isFalse);
+      expect(k.put(100), isFalse);
+      expect(k.put(100), isFalse);
+      expect(k.put(100), isTrue);
+      expect(k.counterTotal, 300);
+    });
+
+    test('money not in the tray, or past 20 pieces, is refused', () {
+      final k = KiraDuit(rng: Random(1));
+      expect(k.put(50), isFalse);
+      expect(k.counter, isEmpty);
+      k.customer = const Customer([900]);
+      for (var i = 0; i < 25; i++) {
+        k.put(100);
+      }
+      expect(k.counter.length, KiraDuit.maxCounter);
+      k.clear();
+      expect(k.counter, isEmpty);
+    });
+
+    test('serving scores level, seconds left and the Tepat bonus', () {
+      final k = KiraDuit(rng: Random(1))..customer = const Customer([700]);
+      k.put(500);
+      k.put(100);
+      expect(k.put(100), isTrue);
+      expect(k.serve(12.7), 10 + 12 + 5);
+      expect(k.lastTepat, isTrue);
+      expect(k.tepat, 1);
+      expect(k.served, 1);
+      k.next();
+      expect(k.counter, isEmpty);
+      k.customer = const Customer([700]);
+      for (var i = 0; i < 7; i++) {
+        k.put(100);
+      }
+      expect(k.serve(3.2), 13);
+      expect(k.lastTepat, isFalse);
+      expect(k.tepat, 1);
+    });
+
+    test('walking off costs a life; levels every 4 served; times shrink', () {
+      final k = KiraDuit(rng: Random(1));
+      k.walkOff();
+      expect(k.lives, 2);
+      for (var i = 0; i < 4; i++) {
+        k.customer = const Customer([100]);
+        k.put(100);
+        k.serve(5);
+        k.next();
+      }
+      expect(k.level, 2);
+      expect(KiraDuit.customerTime(1), 25);
+      expect(KiraDuit.customerTime(8), 14.5);
     });
   });
 
