@@ -16,6 +16,7 @@ import '../games/colour_trap/colour_trap_game.dart';
 import '../games/math_sprint/math_sprint_game.dart';
 import '../games/n_back/n_back_game.dart';
 import '../games/water_jugs/water_jugs_game.dart';
+import '../games/shape_turn/shape_turn_game.dart';
 import '../games/spell_it/spell_it_game.dart';
 import '../games/lava_leap/lava_leap_game.dart';
 import '../games/anagram/anagram_game.dart';
@@ -1553,6 +1554,33 @@ final List<_Entry> _brainPuzzles = [
     build: (e) {
       final game = WaterJugsGame();
       return e.screen(game, hud: StatusPill(game.status));
+    },
+  ),
+  _Entry(
+    title: 'Shape Turn',
+    subtitle: 'Is it the same shape, just turned, or its mirror image? Spin it in your head before time runs out.',
+    icon: Icons.rotate_90_degrees_ccw,
+    colors: const [Color(0xFF7C4DFF), Color(0xFF1E1840)],
+    accent: const Color(0xFFB388FF),
+    scoreKey: 'shape_turn',
+    howToPlay: 'Is the shape turned, or mirrored?',
+    tips: const [
+      'You have 3 lives. A wrong tap, or too slow, loses one.',
+      'A mirror image can never be turned to fit, however you spin it.',
+      'From level 5, pick the one shape out of three that matches.',
+      'Get one wrong and watch the shape turn back to see why.',
+    ],
+    build: (e) {
+      final game = ShapeTurnGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Right', '${game.turn.correct}'),
+          ('Level', '${game.turn.level}'),
+          ('Best streak', '${game.turn.bestStreak}'),
+        ]),
+      );
     },
   ),
   _Entry(

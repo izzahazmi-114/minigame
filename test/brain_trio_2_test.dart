@@ -1,7 +1,17 @@
 import 'dart:math';
 
+import 'package:flame/extensions.dart';
+import 'package:flame/game.dart';
+import 'package:flame_test/flame_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minigame/games/shape_turn/shape_turn_game.dart';
 import 'package:minigame/games/shape_turn/shape_turn_logic.dart';
+import 'package:minigame/main.dart';
+import 'package:minigame/services/high_scores.dart';
+import 'package:minigame/shared/mini_game.dart';
+import 'package:minigame/ui/game_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// True when every cell of [s] can be reached from the first by edge steps.
 bool joined(Shape s) {
@@ -117,5 +127,115 @@ void main() {
       expect(ShapeTurn.cardTime(1), 6.0);
       expect(ShapeTurn.cardTime(8), closeTo(3.2, 1e-9));
     });
+  });
+
+  group('Shape Turn game', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    ShapeTurnGame make() => ShapeTurnGame(rng: Random(9));
+
+    testWithGame<ShapeTurnGame>('a right answer scores; taps during the flash do nothing; a wrong tap loses a life', make, (g) async {
+      await g.ready();
+      g.answer(g.turn.question.correctChoice);
+      expect(g.score.value, 10);
+      expect(g.flash, TurnResult.correct);
+      g.answer(g.turn.question.correctChoice);
+      expect(g.turn.correct, 1, reason: 'no answers while the last one shows');
+      g.update(0.3);
+      expect(g.flash, isNull);
+      final wrong = (g.turn.question.correctChoice + 1) % g.turn.choiceCount;
+      g.answer(wrong);
+      expect(g.flash, TurnResult.wrong);
+      expect(g.turn.lives, 2);
+      g.answer(wrong);
+      expect(g.turn.lives, 2);
+    });
+
+    testWithGame<ShapeTurnGame>('the reveal turns the shape over 0.6 s', make, (g) async {
+      await g.ready();
+      g.answer((g.turn.question.correctChoice + 1) % g.turn.choiceCount);
+      expect(g.revealSpin, 0);
+      g.update(0.3);
+      expect(g.revealSpin, closeTo(0.5, 0.01));
+      g.update(0.4);
+      expect(g.revealSpin, 1.0);
+    });
+
+    testWithGame<ShapeTurnGame>('a card left too long loses a life; the next card gets the new level time', make, (g) async {
+      await g.ready();
+      g.update(ShapeTurn.cardTime(1) - 0.1);
+      expect(g.turn.lives, 3);
+      g.update(0.2);
+      expect(g.flash, TurnResult.timeout);
+      expect(g.turn.lives, 2);
+      g.update(1.1);
+      expect(g.flash, isNull);
+      expect(g.cardLeft, closeTo(ShapeTurn.cardTime(1), 0.01));
+      for (var i = 0; i < 5; i++) {
+        g.answer(g.turn.question.correctChoice);
+        g.update(0.3);
+      }
+      expect(g.turn.level, 2);
+      expect(g.cardLeft, closeTo(ShapeTurn.cardTime(2), 0.01));
+    });
+
+    testWithGame<ShapeTurnGame>('losing the last life ends the game, saves the best; restart starts clean', make, (g) async {
+      await g.ready();
+      g.answer(g.turn.question.correctChoice);
+      for (var i = 0; i < 40 && !g.isGameOver.value; i++) {
+        g.update(1);
+      }
+      expect(g.turn.lives, 0);
+      expect(g.isGameOver.value, isTrue);
+      expect(g.status.value, 'Out of lives! 1 right');
+      await Future<void>.delayed(Duration.zero);
+      expect(await HighScores.best('shape_turn'), 10);
+      g.restart();
+      expect(g.turn.lives, 3);
+      expect(g.turn.level, 1);
+      expect(g.flash, isNull);
+      expect(g.score.value, 0);
+    });
+  });
+
+  group('On the real game screen', () {
+    Future<void> open(WidgetTester tester, MiniGame g, String title, ValueNotifier<String> status) async {
+      tester.view.physicalSize = const Size(420, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: GameScreen(game: g, title: title, accent: const Color(0xFF26C6DA), howToPlay: 'How', extraHud: StatusPill(status)),
+      ));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.tap(find.text('Tap to play'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Offset screen(FlameGame g, Offset world) => g.camera.localToGlobal(Vector2(world.dx, world.dy)).toOffset();
+
+    testWidgets('Shape Turn: hearts below the top bar; a real tap answers', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final g = ShapeTurnGame(rng: Random(1));
+      await open(tester, g, 'Shape Turn', g.status);
+      expect(tester.takeException(), isNull);
+      expect(screen(g, ShapeTurnGame.heartCenter(0)).dy, greaterThan(120), reason: 'lives');
+      await tester.tapAt(screen(g, g.choiceRect(g.turn.question.correctChoice, g.turn.choiceCount).center));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(g.turn.correct, 1);
+      expect(screen(g, g.choiceRect(1, 2).bottomCenter).dy, lessThan(760));
+      expect(screen(g, g.choiceRect(2, 3).bottomCenter).dy, lessThan(760));
+    });
+  });
+
+  testWidgets('the new games are on the Games tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MiniGamesApp());
+    for (final title in ['Shape Turn']) {
+      await tester.scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text(title), findsOneWidget);
+    }
   });
 }
