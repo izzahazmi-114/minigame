@@ -2427,8 +2427,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     ];
   }
 
-  /// Favourites and recently played, each a sideways row of small cards.
-  List<Widget> _shelfRows() => [
+  /// Favourites and recently played, each a sideways row of small cards,
+  /// with the same gap below them as before every other section.
+  List<Widget> _shelfRows() {
+    final rows = _shelfRowWidgets();
+    return rows.isEmpty ? rows : [...rows, const SizedBox(height: 26)];
+  }
+
+  List<Widget> _shelfRowWidgets() => [
     for (final (title, icon, keys) in [
       ('Favourites', Icons.favorite_rounded, _shelf.favourites),
       ('Recently played', Icons.history_rounded, _shelf.recent),

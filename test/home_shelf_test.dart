@@ -56,4 +56,18 @@ void main() {
     expect(find.text('Favourites'), findsOneWidget);
     expect(find.text('Recently played'), findsOneWidget);
   });
+
+  testWidgets('the Recently played row has room before the games below it', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'shelf_recent': ['chess'],
+    });
+    await pumpHome(tester);
+    final shelf = find.ancestor(
+      of: find.text('Chess').first,
+      matching: find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal),
+    );
+    final shelfBottom = tester.getBottomLeft(shelf).dy;
+    final gridTop = tester.getTopLeft(find.byType(GridView).first).dy;
+    expect(gridTop - shelfBottom, greaterThanOrEqualTo(20));
+  });
 }
