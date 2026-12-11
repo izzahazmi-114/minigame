@@ -17,6 +17,7 @@ import '../games/math_sprint/math_sprint_game.dart';
 import '../games/n_back/n_back_game.dart';
 import '../games/water_jugs/water_jugs_game.dart';
 import '../games/shape_turn/shape_turn_game.dart';
+import '../games/quick_count/quick_count_game.dart';
 import '../games/spell_it/spell_it_game.dart';
 import '../games/lava_leap/lava_leap_game.dart';
 import '../games/anagram/anagram_game.dart';
@@ -1579,6 +1580,33 @@ final List<_Entry> _brainPuzzles = [
           ('Right', '${game.turn.correct}'),
           ('Level', '${game.turn.level}'),
           ('Best streak', '${game.turn.bestStreak}'),
+        ]),
+      );
+    },
+  ),
+  _Entry(
+    title: 'Quick Count',
+    subtitle: 'Dots flash for a blink. How many were there? No time to count one by one!',
+    icon: Icons.grain,
+    colors: const [Color(0xFFFFB300), Color(0xFF2B2110)],
+    accent: const Color(0xFFFFD54F),
+    scoreKey: 'quick_count',
+    howToPlay: 'Watch the dots, then pick how many',
+    tips: const [
+      'You have 3 lives. A wrong answer loses one.',
+      'Look for little groups of 2, 3 and 4, then add them up.',
+      'From level 5 there are two colours. Count only the one asked for.',
+      'Take your time to answer. Only the flash is fast.',
+    ],
+    build: (e) {
+      final game = QuickCountGame();
+      return e.screen(
+        game,
+        hud: StatusPill(game.status),
+        results: () => _ResultStats([
+          ('Right', '${game.count.correct}'),
+          ('Level', '${game.count.level}'),
+          ('Best streak', '${game.count.bestStreak}'),
         ]),
       );
     },

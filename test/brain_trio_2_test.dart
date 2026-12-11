@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minigame/games/shape_turn/shape_turn_game.dart';
 import 'package:minigame/games/shape_turn/shape_turn_logic.dart';
+import 'package:minigame/games/quick_count/quick_count_game.dart';
 import 'package:minigame/games/quick_count/quick_count_logic.dart';
 import 'package:minigame/main.dart';
 import 'package:minigame/services/high_scores.dart';
@@ -284,6 +285,78 @@ void main() {
     });
   });
 
+  group('Quick Count game', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+    QuickCountGame make() => QuickCountGame(rng: Random(11));
+
+    /// Steps through "Ready…" and the flash to the answer buttons.
+    void toAnswer(QuickCountGame g) {
+      g.update(QuickCountGame.readyTime + 0.01);
+      g.update(QuickCount.flashTime(g.count.level) + 0.01);
+      expect(g.phase, CountPhase.answer);
+    }
+
+    int rightIndex(QuickCountGame g) => g.count.question.choices.indexOf(g.count.question.answer);
+
+    testWithGame<QuickCountGame>('ready, then the dots flash, then you answer; early taps do nothing', make, (g) async {
+      await g.ready();
+      expect(g.phase, CountPhase.ready);
+      expect(g.dotsVisible, isFalse);
+      g.answer(rightIndex(g));
+      expect(g.count.correct, 0);
+      g.update(QuickCountGame.readyTime + 0.01);
+      expect(g.phase, CountPhase.flash);
+      expect(g.dotsVisible, isTrue);
+      g.answer(rightIndex(g));
+      expect(g.count.correct, 0);
+      expect(g.count.lives, 3);
+      g.update(QuickCount.flashTime(1) + 0.01);
+      expect(g.phase, CountPhase.answer);
+      expect(g.dotsVisible, isFalse);
+    });
+
+    testWithGame<QuickCountGame>('a right answer scores; a wrong one shows the dots again and costs a life', make, (g) async {
+      await g.ready();
+      toAnswer(g);
+      g.answer(rightIndex(g));
+      expect(g.score.value, 10);
+      expect(g.phase, CountPhase.reveal);
+      expect(g.dotsVisible, isFalse);
+      g.update(0.31);
+      expect(g.phase, CountPhase.ready);
+      toAnswer(g);
+      final wrong = (rightIndex(g) + 1) % 4;
+      g.answer(wrong);
+      expect(g.count.lives, 2);
+      expect(g.dotsVisible, isTrue);
+      g.answer(wrong);
+      expect(g.count.lives, 2);
+      g.update(1.01);
+      expect(g.phase, CountPhase.ready);
+    });
+
+    testWithGame<QuickCountGame>('losing the last life ends the game, saves the best; restart starts clean', make, (g) async {
+      await g.ready();
+      toAnswer(g);
+      g.answer(rightIndex(g));
+      g.update(0.31);
+      for (var i = 0; i < 3; i++) {
+        toAnswer(g);
+        g.answer((rightIndex(g) + 1) % 4);
+        g.update(1.01);
+      }
+      g.update(1);
+      expect(g.isGameOver.value, isTrue);
+      expect(g.status.value, 'Out of lives! 1 right');
+      await Future<void>.delayed(Duration.zero);
+      expect(await HighScores.best('quick_count'), 10);
+      g.restart();
+      expect(g.phase, CountPhase.ready);
+      expect(g.count.lives, 3);
+      expect(g.count.level, 1);
+    });
+  });
+
   group('On the real game screen', () {
     Future<void> open(WidgetTester tester, MiniGame g, String title, ValueNotifier<String> status) async {
       tester.view.physicalSize = const Size(420, 760);
@@ -303,6 +376,23 @@ void main() {
 
     Offset screen(FlameGame g, Offset world) => g.camera.localToGlobal(Vector2(world.dx, world.dy)).toOffset();
 
+    testWidgets('Quick Count: the dots sit below the top bar; a real tap answers', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final g = QuickCountGame(rng: Random(1));
+      await open(tester, g, 'Quick Count', g.status);
+      expect(tester.takeException(), isNull);
+      expect(screen(g, QuickCountGame.area.topLeft).dy, greaterThan(120));
+      expect(screen(g, QuickCountGame.heartCenter(0)).dy, greaterThan(120));
+      while (g.phase != CountPhase.answer) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final right = g.count.question.choices.indexOf(g.count.question.answer);
+      await tester.tapAt(screen(g, QuickCountGame.answerRect(right).center));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(g.count.correct, 1);
+      expect(screen(g, QuickCountGame.answerRect(3).bottomCenter).dy, lessThan(760));
+    });
+
     testWidgets('Shape Turn: hearts below the top bar; a real tap answers', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final g = ShapeTurnGame(rng: Random(1));
@@ -320,7 +410,7 @@ void main() {
   testWidgets('the new games are on the Games tab', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MiniGamesApp());
-    for (final title in ['Shape Turn']) {
+    for (final title in ['Shape Turn', 'Quick Count']) {
       await tester.scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text(title), findsOneWidget);
     }
